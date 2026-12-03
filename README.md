@@ -144,6 +144,10 @@ artclaw-imagegen/
 - 每个 `hosts/<host>/` 自带 `README.md` 与 `AGENTS.md`，第一句写清「这个目录只服务 X，不是 X 请回根目录 / 去你自己的目录」；
 - 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档与发版脚本思路。
 
+## 已知缺陷 / 路线图
+
+见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)：agent 端建工具、智能工具与网页端的缺项、审美风格、以及「最近生成」漏图的原因与修法，都写在那里。
+
 ## 许可
 
 AGPL-3.0-or-later。改了这个插件并让别人通过网络使用，就要把改动也开源。
