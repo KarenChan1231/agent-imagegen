@@ -118,7 +118,7 @@ node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当
 
 **告警不受 `--verbose` 控制**：文档漂移那条（见下）即使不带 `--verbose` 也会把 `behind the tree: …` 印出来，没有漂移时则一个字都不打。发布前最需要它说话的时刻，人恰恰不会记得加 `--verbose`。
 
-**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：四条打包检查 `skip`，汇总为 `30/30 checks passed (4 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余三条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但四行同样的话只会把它淹掉。
+**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：四条打包检查 `skip`，汇总为 `30/30 checks passed (4 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余三条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但四行同样的话只会把它淹掉。汇总行把两种计数分开写死（`30/31 checks passed (1 failed, 3 pack checks skipped — no ../dist)`），免得有人把 `30/31` 读成"少跑了一条"。
 
 不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
 

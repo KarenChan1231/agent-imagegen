@@ -679,9 +679,16 @@ await check('prompt: an empty style list tells the agent to send nothing', async
 // ---------------------------------------------------------------------------
 rmSync(scratch, { recursive: true, force: true })
 const skipped = results.filter((row) => row.skipped === true).length
+// The tallies are spelled out rather than implied: "30/31 passed" next to a
+// plain "30/30" reads like one check went missing, when the truth is "one of 31
+// failed and three were skipped". Anyone grepping this line should not have to
+// deduce which.
+const bits = []
+if (failures) bits.push(`${failures} failed`)
+if (skipped) bits.push(`${skipped} pack checks skipped — no ../dist`)
 console.log(
   `\n${results.length - failures - skipped}/${results.length - skipped} checks passed` +
-    (skipped ? ` (${skipped} pack checks skipped — no ../dist)` : ''),
+    (bits.length ? ` (${bits.join(', ')})` : ''),
 )
 if (failures) {
   console.log('selftest FAILED')
