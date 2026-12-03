@@ -27,12 +27,16 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 | 创作记录 / 历史 run 列表 | 只能看当前这一次 run |
 | 字段逐条说明文案 | 有字段 `description`，但网页那套逐字段解释（"提取轮廓、曲线、边角、纹理与设计风格"）是 UI 硬编码，社区工具里拿不到 |
 
-### 3. 网页版审美风格 —— 半开
+### 3. 网页版审美风格 —— 读已接、写仍未开
 
 已开放：`list_library_styles` / `get_library_style` / `read_library_image` / `extract_style`（从画布节点或组提炼）/ `style_action`（save / cancel）。
 **没有**：`create_style` / `update_style` / `delete_style` / `copy_public_style` / preview / restore。服务端 `server/aesthetic.mjs` 里有这些 REST 端点，MCP 层没接。
 
-另外**面板没接风格选择**：`styleRunIds` / `libraryStyleIds` 目前只出现在提示词里（"锚图定下来后抽成风格再复用"），UI 上没有选择器，用户得靠对话让 agent 挑。
+**面板的选择器 v0.12.0 已接**：`/styles` 读账号风格库（5 分钟缓存），面板一行下拉最多选 3 个 `libraryStyleIds`，跟着 `mori_generate_image` 提交，由平台解析——不需要平台再开任何写接口。剩下两块没接，都因为缺写接口：
+- **提炼/保存风格**（`extract_style` → `style_action save`）：能让用户"拿这张图当风格"存进库。技术上现在就能做，但提炼要跑一次异步分析、会花积分，面板得配一套进度与失败回滚，留到 P1 之后。
+- **`styleRunIds`（临时风格，不入库）**：只在一次任务内有效，用户看不见、也没法命名；面板的持久选择用风格库更合适，所以没做。
+
+搜索是按**名字 + 一句说明**在本地过滤的：平台不提供风格缩略图，77 个风格里区分"复古未来主义"和"复古未来主义 2"只能靠说明文字。
 
 ### 4. 「最近生成」有时漏图 —— v0.11.0 已修，剩余风险见下
 
@@ -90,5 +94,6 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 | 优先级 | 事项 |
 |---|---|
 | **已修 v0.11.0** | #4 `/sync` 画布来源（记住交给 agent 的画布、多画布、按名字认领、年轻画布首见即报、回前台立即拉）；#13 `scripts/selftest.mjs`（29 项，`--strict` 供发版用）；顺带修 `readState()` 把解析结果当 patch 传导致每次读盘清空全部会话覆盖的 bug |
-| **P1** | #3 面板加风格选择器（纯前端 + `generate_image` 参数，不依赖平台开写接口）；#2 表单缺项（`rules` 一开就能补联动） |
+| **已修 v0.12.0** | #3 面板审美风格选择器（`/styles` + 最多 3 个 `libraryStyleIds` 跟着 `generate_image` 走，不依赖平台写接口）；selftest 加到 33 项（风格夹取、`/styles` 无凭据形状、提示词带不带 `libraryStyleIds`） |
+| **P1** | #3 剩下的两块：提炼并保存风格（`extract_style` → `style_action`，要配异步进度与失败回滚）；#2 表单缺项（`rules` 一开就能补联动） |
 | **P2** | #1 建工具（等平台）；#15 npm 分发（`plugin_manager install_bundle` 一条命令装，更新交给 DSH）；#7 硬闸门（等平台批量接口） |

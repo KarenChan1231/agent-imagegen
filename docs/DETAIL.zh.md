@@ -49,6 +49,7 @@ mori 侧：
 - **质量**：只在该模型声明了档位时出现。香蕉系列没有档位，传了也会被忽略，所以干脆不显示。
 - **画布**：生图结果会追加到某一张画布上，所以画布是一个**目的参数**而不是渲染参数——它排在平台切换器下面、所有渲染控件之前。**只有两种模式，不做名称解析**：①**新建**（下拉停在「新建画布」时，输入框里的名字直接用来 `mori_create_canvas` 新建一张，**即使平台上已有同名画布也照样新建**——mori 允许重名，复用同名画布等于把新图追加到别人的板上）；输入框默认填当前会话标题、随会话保存，留空或非法（超长/纯空白）都退回会话名，模型则在面板没给名字时自己起一个短名新建。②**钉住**（下拉选中已有画布）：输入框变灰只读、显示那张画布的名字，模型只用这个 id，不新建不改名；要改名字必须先切回「新建画布」。钉住**不会改动**你为「新建」输入的名字——切回「新建画布」时输入框还是你原来打的那个，不会变成刚点过的那张画布名。列表由 Host 直连平台取（`mori_list_canvases`，15 秒缓存；点刷新按钮强制穿透缓存），每条显示 `名字 · 最近改动时间`（1 分钟内「刚刚改过」、1 小时内「N 分钟前改过」、当天「N 小时前改过」、一周内「N 天前改过」，再早则显示 `MM-DD`），被平台视为默认的那张标 `· 默认`。不显示 revision 和节点数——它们答不出"这是不是我昨天画的那张"。revision 只在内部用：真正提交时模型会重新读一次当前 revision，撞了 409 会重读再交。钉住的画布万一进了回收站，那一行会转橘色提示换一张，提示词里也写明允许换但要说明换成了哪张。
 - **张数**：1–4。
+- **审美风格**（v0.12.0 起）：一行下拉，读的是账号自己的风格库（`mori_list_library_styles`，Host 直连、5 分钟缓存），**最多选 3 个**——平台 `libraryStyleIds` 就收 3 个。选中的 id 随着 `mori_generate_image` 一起提交，**由平台解析成实际风格**，插件不下载、不缓存、不复制风格的任何内容，所以没有"风格库授权"以外的写接口需求。下拉里每一行带一句风格说明（悬停看全）；两套很像的风格靠这句话区分，而不靠缩略图——平台接口不提供缩略图，为了画个列表去拉 77 份快照不划算。上面有搜索框（名字 + 说明都搜）、选满 3 个后未选项置灰并标「已满 3 个」、末尾一行「清空已选风格」。**`mori_quote_image` 不带风格**（它只收 settings，是 strict schema），风格只在生成那一步生效，所以报价不会因为选风格而变。风格只决定观感与质感，prompt 里该怎么描述形态、结构、CMF 还怎么写。
 
 两平台共同：
 
@@ -128,9 +129,9 @@ node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当
 
 ## 实现
 
-- **Host**（`index.js`）：`webServer` prefix 路由 `/artclaw-imagegen/api`（`state` / `set` / `quote` / `sync` / `canvases` / `canvas/create` / `gallery` / `push` / `clear` / `img` / `preview` / `assets` / `asset/import` / `tools` / `tool` / `tool/prepare` / `tool/handoff` / `tool/run` / `tool/status` / `tool/cancel` / `balance` / `save/*` / `update/check` / `update/apply`）；两个平台的目录集中在 `PLATFORMS`（模型、比例、分辨率、能力开关、预算字段名、工具前缀、端点、凭据变量名），`/state` 一次返回两套，切换不需要二次请求；`quote` 与 `canvases` 用 `moriCall` 直连 `morinet.chat/mcp`（读 `.credentials.yaml` 的 `MORI_MCP_TOKEN`，SSE 帧按最后一帧 `data:` 解析），不经过 DSH 的 MCP 客户端；`systemPrompt.section` 注入控制条文本，按当前平台走 `artclawPrompt` 或 `moriPrompt`，并在 `agent/created` 里用该会话的 scoped ctx 注册同名 section，注册成功后全局 section 自动静音（同名不会互相覆盖，两段都进提示词就等于两个平台打架）；`$DSH_HOME/artclaw-imagegen/pending` 投递目录每 1.5 秒 drain 一次，把新图并入 `gallery.json`。
+- **Host**（`index.js`）：`webServer` prefix 路由 `/artclaw-imagegen/api`（`state` / `set` / `quote` / `sync` / `canvases` / `canvas/create` / `styles` / `gallery` / `push` / `clear` / `img` / `preview` / `assets` / `asset/import` / `tools` / `tool` / `tool/prepare` / `tool/handoff` / `tool/run` / `tool/status` / `tool/cancel` / `balance` / `save/*` / `update/check` / `update/apply`）；两个平台的目录集中在 `PLATFORMS`（模型、比例、分辨率、能力开关、预算字段名、工具前缀、端点、凭据变量名），`/state` 一次返回两套，切换不需要二次请求；`quote` / `canvases` / `styles` 用 `moriCall` 直连 `morinet.chat/mcp`（读 `.credentials.yaml` 的 `MORI_MCP_TOKEN`，SSE 帧按最后一帧 `data:` 解析），不经过 DSH 的 MCP 客户端；`systemPrompt.section` 注入控制条文本，按当前平台走 `artclawPrompt` 或 `moriPrompt`，并在 `agent/created` 里用该会话的 scoped ctx 注册同名 section，注册成功后全局 section 自动静音（同名不会互相覆盖，两段都进提示词就等于两个平台打架）；`$DSH_HOME/artclaw-imagegen/pending` 投递目录每 1.5 秒 drain 一次，把新图并入 `gallery.json`。
 - **Client**（`client.js`）：注册 `conversation.composer.dock`（会话内）与 `shell.overlay`（首页 hero 行）；面板用 `createPortal` 挂到 `document.body`，按输入框位置上下自适应，避免撑出视口；平台主色靠 `--aci-acc` 一套变量在 `.is-mori` 上整体覆写，控件语法差异（网格 / 滑杆）由平台能力开关决定。
-- 数据落在 `$DSH_HOME/artclaw-imagegen/`：`state.json`（含每会话的 `platform` / `policy` / `canvasId` / `agentCanvasId` / `toolPlan` 覆盖）、`gallery.json`、`gallery/`、`media/`、`pending/`。会话覆盖会跨 Host 重启保留，`SESSION_LIMIT` 40 条、按最近使用淘汰。
+- 数据落在 `$DSH_HOME/artclaw-imagegen/`：`state.json`（含每会话的 `platform` / `policy` / `canvasId` / `agentCanvasId` / `toolPlan` / `libraryStyleIds` 覆盖）、`gallery.json`、`gallery/`、`media/`、`pending/`。会话覆盖会跨 Host 重启保留，`SESSION_LIMIT` 40 条、按最近使用淘汰。
 
 
 ## 主题

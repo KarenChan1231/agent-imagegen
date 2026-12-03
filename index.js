@@ -426,6 +426,39 @@ async function listCanvases(fresh = false) {
   return value
 }
 
+/**
+ * 审美风格库 (aesthetic library). The platform resolves the styles itself when
+ * `libraryStyleIds` arrives on generate_image, so the panel only needs the
+ * catalogue: id + name + the one-line description that tells two similar styles
+ * apart. No thumbnails — `mori_list_library_styles` does not publish any, and
+ * fetching 77 snapshots to draw a dropdown would burn the library scope for
+ * nothing.
+ */
+const LIBRARY_STYLE_LIMIT = 3
+const STYLES_TTL_MS = 5 * 60_000
+const styleCache = new Map()
+
+async function listStyles(fresh = false) {
+  const hit = styleCache.get('list')
+  if (!fresh && hit && Date.now() - hit.at < STYLES_TTL_MS) return hit.value
+  const call = await moriCall('mori_list_library_styles', {})
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const rows = Array.isArray(call.value.styles) ? call.value.styles : []
+  const value = {
+    ok: true,
+    styles: rows.map((row) => ({
+      id: String(row.id ?? ''),
+      name: String(row.name ?? ''),
+      description: String(row.description ?? ''),
+      // public = shipped with the account, private = the user's own copy.
+      scope: String(row.scope ?? ''),
+      references: Number(row.referenceCount) || 0,
+    })).filter((row) => row.id !== ''),
+  }
+  styleCache.set('list', { at: Date.now(), value })
+  return value
+}
+
 // ---------------------------------------------------------------------------
 // Smart tools (智能工具)
 //
@@ -1267,6 +1300,10 @@ const DEFAULTS = {
   // sentence in the conversation, so the generation shows up as a real tool call
   // and survives closing the panel.
   toolPlan: null,
+  // mori only:审美风格库 ids (mori_list_library_styles), at most 3. They ride
+  // along as `libraryStyleIds` on mori_generate_image; the platform does the
+  // rest, so this is the one style feature that needs no write API of our own.
+  libraryStyleIds: [],
   count: 1,
   maxEstimatedCost: 200,
   // Snapshot the user typed in from the artclaw site; the ledger only knows
@@ -1452,6 +1489,19 @@ function normalize(patch, base) {
   // id at all (it makes every poll read the wrong canvas and report nothing).
   if (typeof p.agentCanvasId === 'string') next.agentCanvasId = p.agentCanvasId.trim()
   if (typeof next.agentCanvasId !== 'string' || next.agentCanvasId.length > 120) next.agentCanvasId = ''
+  // Aesthetic library ids are opaque platform uuids. Unlike canvas ids they come
+  // straight from `mori_list_library_styles`, so a stale one is only a dead
+  // style — sanitised by shape, capped at the 3 the platform accepts.
+  if (Array.isArray(p.libraryStyleIds)) {
+    next.libraryStyleIds = [...new Set(p.libraryStyleIds
+      .filter((id) => typeof id === 'string')
+      .map((id) => id.trim().slice(0, 120))
+      .filter((id) => id !== ''))].slice(0, LIBRARY_STYLE_LIMIT)
+  }
+  if (!Array.isArray(next.libraryStyleIds)) next.libraryStyleIds = []
+  next.libraryStyleIds = next.libraryStyleIds
+    .filter((id) => typeof id === 'string' && id !== '')
+    .slice(0, LIBRARY_STYLE_LIMIT)
   if (p.toolPlan !== undefined) {
     const plan = p.toolPlan
     const usable = plan && typeof plan === 'object'
@@ -1477,7 +1527,7 @@ function normalize(patch, base) {
 }
 
 /** Settings a conversation may override; everything else stays account-wide. */
-const SESSION_KEYS = ['platform', 'policy', 'model', 'ratio', 'resolution', 'mode', 'quality', 'count', 'canvasId', 'canvasName', 'agentCanvasId', 'toolPlan', 'maxEstimatedCost', 'remembered', 'saveDir']
+const SESSION_KEYS = ['platform', 'policy', 'model', 'ratio', 'resolution', 'mode', 'quality', 'count', 'canvasId', 'canvasName', 'agentCanvasId', 'toolPlan', 'libraryStyleIds', 'maxEstimatedCost', 'remembered', 'saveDir']
 const SESSION_LIMIT = 40
 
 function sessionMap(state) {
@@ -1700,6 +1750,10 @@ function paramLines(state) {
       : state.canvasName
         ? `新建「${state.canvasName}」`
         : '新建（名字由你定）'}`)
+    const styles = Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
+    lines.push(styles.length
+      ? `- 审美风格库：${styles.length} 个（${styles.join('、')}）`
+      : '- 审美风格库：未选')
   }
   lines.push(`- 单次预算上限：${state.maxEstimatedCost} ${platform.budgetUnit}`)
   return lines
@@ -2007,6 +2061,20 @@ function moriPrompt(state, policy, banned) {
       ].join('\n')
     : ''
 
+  // Aesthetic styles the user picked in the panel. They are platform catalogue
+  // ids, resolved server-side, and only `mori_generate_image` accepts them
+  // (quote_image is strict-schema `settings` only) — so they go on the generate
+  // call and nowhere else.
+  const styleIds = Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
+  const styleLine = styleIds.length
+    ? [
+        `**审美风格库已选 ${styleIds.length} 个：** \`${styleIds.join('`、`')}\`。`,
+        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（最多 3 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
+        '风格只决定观感与质感，不替代 prompt 里对形态、结构、CMF 的描述——prompt 该怎么写还怎么写。',
+        '风格库需要 `mori:library` 权限；报「请授权审美风格与智能工具库」时，是账号没开这个 scope，如实告诉用户，不要偷偷去掉风格重试。',
+      ].join('\n')
+    : '面板没选审美风格：**不要**自己编 `libraryStyleIds`，也不要传占位值——不传就是平台的默认观感。'
+
   const flow = [
     '执行方式（顺序不能乱）：',
     '',
@@ -2018,7 +2086,9 @@ function moriPrompt(state, policy, banned) {
     '6. `mori_get_job` 轮询，完成后 `mori_read_image` 看预览。',
     '',
     canvasLine,
-    planLine === '' ? '' : planLine,    '',
+    planLine === '' ? '' : planLine,
+    styleLine,
+    '',
     '**settings 是 strict schema**：里面只能有 model / aspect / resolution / quality / count。多带 `mode`、`channel` 或任何 artclaw 的字段都会 400。',
     '',
     qualityLine,
@@ -2552,6 +2622,14 @@ export function apply(ctx, config) {
         // canvas created two seconds ago is exactly why the user pressed it.
         const body = await readJsonBody(req)
         const value = await listCanvases(body && body.fresh === true)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'styles') {
+        // The catalogue, not a selection: it changes only when the user keeps or
+        // deletes a style on the site, so the 5 min cache is enough.
+        const body = await readJsonBody(req)
+        const value = await listStyles(body && body.fresh === true)
         return send(res, 200, { ok: true, value })
       }
 

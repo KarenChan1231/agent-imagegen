@@ -133,6 +133,13 @@ window.__ModuleLoader__.load({
       'panel.platform.offline': '这个平台的 MCP 还没接上，切换后不会生图',
       'panel.platform.switch': '切换到',
       'panel.quality': '质量',
+      'panel.styles': '审美风格',
+      'styles.none': '不指定（平台默认观感）',
+      'styles.loading': '读取风格库…',
+      'styles.search': '搜索风格名或说明',
+      'styles.full': '已满 3 个',
+      'styles.empty': '风格库里还没有可用的风格',
+      'styles.clear': '清空已选风格',
       'panel.summary': '当前参数',
       'panel.quote.pending': '按次报价',
       'panel.quote.hint': 'mori 的价格随模型与分辨率变，出图前我会先报价再扣积分',
@@ -276,6 +283,13 @@ window.__ModuleLoader__.load({
       'panel.platform.offline': 'This platform’s MCP is not connected yet — switching will not generate',
       'panel.platform.switch': 'Switch to',
       'panel.quality': 'Quality',
+      'panel.styles': 'Aesthetic style',
+      'styles.none': 'None (platform default look)',
+      'styles.loading': 'Reading the style library…',
+      'styles.search': 'Search a style name or description',
+      'styles.full': '3 is the limit',
+      'styles.empty': 'The library has no saved styles yet',
+      'styles.clear': 'Clear the picked styles',
       'panel.summary': 'Current',
       'panel.quote.pending': 'Quoted per run',
       'panel.quote.hint': 'mori prices vary by model and resolution; I quote before anything is charged',
@@ -1534,6 +1548,48 @@ window.__ModuleLoader__.load({
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [canvasesReady, canvasTick])
+
+      // The aesthetic library is a read-only catalogue the platform resolves for
+      // us at generate time, so the panel only needs the names. Fetched lazily,
+      // once, and only for mori — artclaw has no such axis.
+      const [styleOpen, setStyleOpen] = useState(false)
+      const [styleList, setStyleList] = useState(null)
+      const [styleQuery, setStyleQuery] = useState('')
+      const stylesReady = isMori && Boolean(state) && policy !== 'off'
+      useEffect(() => {
+        if (!stylesReady) {
+          setStyleList(null)
+          return undefined
+        }
+        let alive = true
+        call('styles', {})
+          .then((value) => {
+            if (!alive) return
+            setStyleList(value && value.ok && Array.isArray(value.styles) ? value.styles : [])
+          })
+          .catch(() => {
+            if (alive) setStyleList([])
+          })
+        return () => {
+          alive = false
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [stylesReady])
+
+      // Selected styles survive on the Host, so the panel only maps ids to names
+      // and lets the platform do the resolving. An id the catalogue no longer
+      // lists falls back to its first 8 characters instead of disappearing — a
+      // vanished chip would look like the click did nothing.
+      const styleIds = state && Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
+      const styleNames = styleIds.map((id) => {
+        const hit = (styleList || []).find((row) => row.id === id)
+        return hit && hit.name ? hit.name : String(id).slice(0, 8)
+      })
+      const toggleStyle = (id) => {
+        const picked = styleIds.includes(id)
+        if (!picked && styleIds.length >= 3) return
+        patch({ libraryStyleIds: picked ? styleIds.filter((row) => row !== id) : styleIds.concat(id) })
+      }
 
       // Creating the canvas here, not in the agent: the name the user typed is
       // the name the board must have, and a plan that says "make one called X"
@@ -2902,6 +2958,78 @@ window.__ModuleLoader__.load({
                   labelOf: (value) => qualityLabels[value] || value,
                   onChange: (quality) => patch({ quality }),
                 }),
+              )
+            : null,
+
+          // Aesthetic styles are catalogued by the platform, so this is a picker
+          // over ids, not a text field: three at most, and the description is
+          // what tells two similar-looking styles apart.
+          isMori
+            ? h('div', { className: 'aci-field aci-lockable' },
+                h('span', { className: 'aci-label' }, t('panel.styles')),
+                h('button', {
+                  type: 'button',
+                  className: 'aci-mdl' + (styleOpen ? ' is-open' : ''),
+                  onClick: () => setStyleOpen((prev) => !prev),
+                },
+                  h('span', { className: 'aci-mdl-txt' },
+                    styleIds.length
+                      ? `${styleNames.join(' · ')}`
+                      : (styleList === null ? t('styles.loading') : t('styles.none'))),
+                  h('span', { className: 'aci-mdl-cv' },
+                    h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', fill: 'none' },
+                      h('path', { d: 'M2 4L5 7L8 4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                    ),
+                  ),
+                ),
+                styleOpen
+                  ? h('div', { className: 'aci-mlist' },
+                      h('input', {
+                        className: 'aci-tk-input',
+                        type: 'text',
+                        placeholder: t('styles.search'),
+                        value: styleQuery,
+                        onChange: (event) => setStyleQuery(event.target.value),
+                      }),
+                      (styleList || [])
+                        .filter((row) => (styleQuery.trim() === ''
+                          ? true
+                          : `${row.name} ${row.description}`.toLowerCase().includes(styleQuery.trim().toLowerCase())))
+                        .slice(0, 60)
+                        .map((row) => {
+                          const picked = styleIds.includes(row.id)
+                          return h('button', {
+                            key: row.id,
+                            type: 'button',
+                            className: 'aci-mitem' + (picked ? ' is-active' : ''),
+                            disabled: !picked && styleIds.length >= 3,
+                            title: row.description || row.name,
+                            onClick: () => toggleStyle(row.id),
+                          },
+                            h('span', { className: 'aci-mitem-name' }, row.name || String(row.id).slice(0, 8)),
+                            picked
+                              ? h('span', { className: 'aci-mitem-tick' },
+                                  h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none' },
+                                    h('path', { d: 'M3 8.6l3.2 3.2L13 4.9', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                                  ),
+                                )
+                              : (styleIds.length >= 3
+                                  ? h('span', { className: 'aci-mitem-tag' }, t('styles.full'))
+                                  : null),
+                          )
+                        }),
+                      styleList && styleList.length === 0
+                        ? h('div', { className: 'aci-mitem-tag' }, t('styles.empty'))
+                        : null,
+                      styleIds.length
+                        ? h('button', {
+                            type: 'button',
+                            className: 'aci-mitem',
+                            onClick: () => patch({ libraryStyleIds: [] }),
+                          }, h('span', { className: 'aci-mitem-name' }, t('styles.clear')))
+                        : null,
+                    )
+                  : null,
               )
             : null,
 

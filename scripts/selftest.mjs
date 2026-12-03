@@ -82,6 +82,7 @@ function readJson(file) {
 
 const pkg = readJson(join(root, 'package.json'))
 const mod = await import('../index.js')
+const __test = mod.__test ?? {}
 const { canvasCandidates, youngCanvasIds, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
 const { readState, writeState, settingsOf } = mod.__test ?? {}
 
@@ -518,19 +519,25 @@ await check('route: a guarded ctx rejects a non-local request', async () => {
   return '403 / 200'
 })
 
+// Assemble the prompt exactly the way the Host does for one conversation: the
+// agent/created listener registers a scoped section and text() is what the
+// model would actually read. Listener 0 belongs to the first apply(), which owns
+// the live state; later applies (the guarded ctx) keep their own closures.
+function sectionTextFor(sessionId) {
+  const scoped = { text: null }
+  handlers['agent/created'][0].call(
+    { ctx: stubCtx({ systemPrompt: { section: (section) => ((scoped.text = section), () => {}) } }) },
+    { agent: { id: sessionId, ctx: null } },
+  )
+  assert(scoped.text !== null, 'the scoped section was not registered')
+  return scoped.text.text()
+}
+
 await check('prompt: a scoped section is registered per agent', () => {
   assert(sections.length > 0, 'no systemPrompt section was registered')
   assert(Array.isArray(handlers['agent/created']) && handlers['agent/created'].length > 0, 'agent/created listener')
-  const scoped = { text: null }
-  // Listener 0 belongs to the first apply(), which owns the live state; later
-  // applies (the guarded ctx below) keep their own closures.
-  handlers['agent/created'][0].call(
-    { ctx: stubCtx({ systemPrompt: { section: (section) => ((scoped.text = section), () => {}) } }) },
-    { agent: { id: 'selftest-agent', ctx: null } },
-  )
-  assert(scoped.text !== null, 'the scoped section was not registered')
-  assertEqual(typeof scoped.text.text, 'function', 'the scoped section has no text()')
-  assertEqual(typeof scoped.text.text(), 'string', 'text() must return a string')
+  const text = sectionTextFor('selftest-agent')
+  assertEqual(typeof text, 'string', 'text() must return a string')
   return 'registered'
 })
 
@@ -539,12 +546,7 @@ await check('prompt: assembling it remembers the canvas handed to the agent', as
   // say the id and remember it — that memory is what the gallery poll reads.
   const id = 'selftest-remember'
   await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', canvasId: 'canvas-remembered' } })
-  const scoped = { text: null }
-  handlers['agent/created'][0].call(
-    { ctx: stubCtx({ systemPrompt: { section: (section) => ((scoped.text = section), () => {}) } }) },
-    { agent: { id, ctx: null } },
-  )
-  const text = scoped.text.text()
+  const text = sectionTextFor(id)
   assert(text.includes('canvas-remembered'), 'the prompt must name the pinned canvas')
   const disk = readJson(join(scratch, 'artclaw-imagegen', 'state.json'))
   assertEqual(disk.sessions[id]?.agentCanvasId, 'canvas-remembered', 'the host must remember it for the poll')
@@ -557,6 +559,58 @@ await check('prompt: the remembered canvas is what sync reads first', async () =
   assertEqual(reply.status, 200, 'status')
   assertEqual(reply.json?.value?.canvasIds, ['canvas-remembered'], 'sync must follow the agent board')
   return 'canvas-remembered'
+})
+
+// ---------------------------------------------------------------------------
+// aesthetic styles (libraryStyleIds)
+// ---------------------------------------------------------------------------
+await check('styles: the host clamps the picked ids to three unique ones', () => {
+  const patch = { libraryStyleIds: ['a', ' a ', 'b', 'c', 'd', 42, '', null] }
+  const once = __test.normalize(patch, { ...__test.DEFAULTS })
+  assertEqual(once.libraryStyleIds, ['a', 'b', 'c'], 'trimmed, de-duplicated, capped at 3')
+  // The field is a list, so a stale id must survive a read/write round trip
+  // rather than being treated as a form error.
+  const kept = __test.normalize({}, { ...__test.DEFAULTS, libraryStyleIds: ['x', 'y'] })
+  assertEqual(kept.libraryStyleIds, ['x', 'y'], 'an untouched list is kept')
+  const dropped = __test.normalize({ libraryStyleIds: 'not-a-list' }, { ...__test.DEFAULTS, libraryStyleIds: ['x'] })
+  assertEqual(dropped.libraryStyleIds, ['x'], 'a non-array patch is ignored, not fatal')
+  return 'a,b,c'
+})
+
+await check('styles: the route answers with no-credential when the platform is unreachable', async () => {
+  const reply = await call('styles', {})
+  assertEqual(reply.status, 200, 'status')
+  const value = reply.json?.value
+  assert(value && value.ok === false, 'value.ok must be false without a token')
+  assert(typeof value.reason === 'string' && value.reason !== '', 'a reason must come back')
+  return value.reason
+})
+
+await check('prompt: the picked styles reach the generate call', async () => {
+  const id = 'selftest-styles'
+  await call('set', {
+    session: id,
+    patch: {
+      platform: 'mori',
+      policy: 'manual',
+      canvasId: 'canvas-styled',
+      libraryStyleIds: ['style-one', 'style-two'],
+    },
+  })
+  const text = sectionTextFor(id)
+  assert(text.includes('libraryStyleIds'), 'the prompt must name the argument')
+  assert(text.includes('style-one') && text.includes('style-two'), 'both ids must be listed')
+  assert(text.includes('canvas-styled'), 'the canvas must still be named')
+  return 'two styles on generate'
+})
+
+await check('prompt: an empty style list tells the agent to send nothing', async () => {
+  const id = 'selftest-styles-empty'
+  await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', libraryStyleIds: [] } })
+  const text = sectionTextFor(id)
+  assert(!text.includes('libraryStyleIds: ['), 'no argument must be prescribed')
+  assert(text.includes('不要'), 'the prompt must say not to invent ids')
+  return 'silent'
 })
 
 // ---------------------------------------------------------------------------
