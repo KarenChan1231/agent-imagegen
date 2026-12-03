@@ -52,6 +52,7 @@ execFileSync('powershell.exe', [
   `Compress-Archive -Path '${join(pluginDir, 'index.js')}','${join(pluginDir, 'client.js')}',` +
   `'${join(pluginDir, 'package.json')}','${join(pluginDir, 'cordis.patch.yml')}',` +
   `'${join(pluginDir, 'icon.svg')}','${join(pluginDir, 'LICENSE')}','${join(pluginDir, 'README.md')}',` +
+  `'${join(pluginDir, 'AGENTS.md')}',` +
   `'${join(pluginDir, 'locale')}','${join(pluginDir, 'docs')}' ` +
   `-DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`,
 ], { stdio: 'inherit' })

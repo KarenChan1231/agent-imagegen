@@ -1,0 +1,49 @@
+# AGENTS.md
+
+给自动安装 / 自动维护这个仓库的 agent 看的短文件。人去看 `README.md`。
+
+## 这个仓库是什么
+
+`artclaw-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
+仓库根目录**只服务 DSH**。其它宿主（Codex / WorkBuddy …）的版本在 `hosts/<host>/`，没有就是还没做。
+
+## 装之前的硬判定
+
+1. `$DSH_HOME`（默认 `~/.dsh`）存在，且 `profiles/` 下有目录 → 是 DSH，继续。
+2. 不存在 → 不是 DSH。**停下**，去 `hosts/` 找对应宿主；那里没有就说「这个宿主还没做」。
+3. 不要把这个仓库装进非 DSH 的宿主，装进去也跑不起来（它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务）。
+
+## 装
+
+```bash
+git clone https://github.com/KarenChan1231/artclaw-imagegen.git <DEST>
+```
+
+`<DSH_HOME>/profiles/<profile>/package.json` 加依赖：
+
+```json
+"@local/artclaw-imagegen": "file:<DEST>"
+```
+
+同一个 profile 的 `cordis.patch.yml` 追加：
+
+```yaml
+- insert: [{ id: artclaw-imagegen, name: '@local/artclaw-imagegen' }]
+```
+
+重启 DSH（Host 半边是从磁盘加载的，必须新进程）。
+
+## 验
+
+`<GUI>/artclaw-imagegen/api/state` → `403` 说明路由在（缺宿主注入的本地头，正常）；`404` 说明没装上。
+
+## 边界
+
+- 插件不含任何 token。凭据在用户自己的 `<DSH_HOME>/.credentials.yaml`，通过 Host 级 patch 的 `${credential:NAME}` 引用。**不要替用户生成或写入 token。**
+- 不要碰 `state.json`（运行时状态，含会话 id 与本地下载目录）。
+- 不要改动用户 `cordis.patch.yml` 里已有的其它 MCP 行，只追加自己的。
+- 更新走插件自己的 `/api/update/apply`（校验 sha256 + 备份 + 原地替换），不要手写 `rm -rf` 式替换。
+
+## 许可
+
+AGPL-3.0-or-later。改动后若提供网络服务，需同时提供源码。
