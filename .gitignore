@@ -5,6 +5,10 @@ node_modules/
 dist/
 *.log
 *.zip
+# ...except the published packs: jsDelivr can only serve what git actually has,
+# and GitHub raw / release assets are unreachable from mainland networks.
+!releases/
+!releases/*.zip
 latest.local.json
 
 # never commit local runtime state (holds session ids and your save folders)
