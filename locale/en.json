@@ -2,6 +2,6 @@
   "meta": {
     "title": "Image strip",
     "description": "One strip under the composer that switches between artclaw and mori and presets each platform's native model, ratio, resolution, quality, channel and batch size.",
-    "detail": "detail/DETAIL.en.md"
+    "detail": "docs/DETAIL.md"
   }
 }

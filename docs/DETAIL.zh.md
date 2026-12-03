@@ -121,21 +121,21 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 ## 自测
 
 ```bash
-node scripts/selftest.mjs            # 40 项，全绿才算过
+node scripts/selftest.mjs            # 41 项，全绿才算过
 node scripts/selftest.mjs --verbose  # 逐项打印每条结论（不加就只报失败与告警）
 node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
 ```
 
 **告警不受 `--verbose` 控制**：文档漂移那条（见下）即使不带 `--verbose` 也会把 `behind the tree: …` 印出来，没有漂移时则一个字都不打。发布前最需要它说话的时刻，人恰恰不会记得加 `--verbose`。
 
-**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `35/35 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`35/36 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
+**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `36/36 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`36/37 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
 
 不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
 
 - `node --check index.js` / `client.js`——模板字符串里一个反引号、一个多余括号都在这里断。
-- `package.json` 的 name / exports / `dsh.bundle` + `dsh.client`，以及 `latest.json` 与 `package.json` 版本一致、`latest.json` 的 `url` **必须指向 jsDelivr 且文件名与版本一致**（手改 feed 时最容易漏），以及 `docs/DETAIL.md` 与 `docs/DETAIL.zh.md` 逐字一致（同一份正文两个文件名，分歧是静默的）。
-- 拿 `../dist/` 里最新的真 zip，用插件自己的 `unzipTo` 解开，检查 8 个必备条目（含 `docs/DETAIL.md`），并确认包里**没有** `releases/` 目录——那里面是历次发布的包，打进去等于每次发版体积翻倍；版本相同还逐字比对 `index.js` / `client.js`（`--strict` 时不一致即失败）。
-- 包里那六份文档（`README.md` / `AGENTS.md` / `KNOWN-LIMITATIONS.md` / `docs/DETAIL.md` / `docs/DETAIL.zh.md` / `docs/DETAIL.en.md`）与工作树的差异**只报不判**：文档修复是单独 commit、单独 push 的，本来就早于下一次打包，所以这条即使在 `--strict` 下也只打印 `behind the tree: …`。它挡的是"以为在测最新文档，其实读的是旧包"。
+- `package.json` 的 name / exports / `dsh.bundle` + `dsh.client`，以及 `latest.json` 与 `package.json` 版本一致、`latest.json` 的 `url` **必须指向 jsDelivr 且文件名与版本一致**（手改 feed 时最容易漏），以及每个 `locale/*.json` 都必须声明 `meta.detail`、该路径真实存在、名字也得对（英文是 `docs/DETAIL.md`，其它语言是 `docs/DETAIL.<语言>.md`），还有 `DETAIL.md` 必须是英文正文、`DETAIL.zh.md` 必须是中文（按 CJK 占比判，允许英文页引用中文界面串）。宿主只加载声明里那个路径，所以"声明错地址"和"页面不存在"在它眼里是同一件事。
+- 拿 `../dist/` 里最新的真 zip，用插件自己的 `unzipTo` 解开，检查 9 个必备条目（含两份详情文档与两个语言包），并核对"包里语言包声明的路径在包里真实存在"，并确认包里**没有** `releases/` 目录——那里面是历次发布的包，打进去等于每次发版体积翻倍；版本相同还逐字比对 `index.js` / `client.js`（`--strict` 时不一致即失败）。
+- 包里那七份文档（`README.md` / `AGENTS.md` / `KNOWN-LIMITATIONS.md` / `docs/DETAIL.md` / `docs/DETAIL.zh.md` / `locale/en.json` / `locale/zh.json`）与工作树的差异**只报不判**：文档修复是单独 commit、单独 push 的，本来就早于下一次打包，所以这条即使在 `--strict` 下也只打印 `behind the tree: …`。它挡的是"以为在测最新文档，其实读的是旧包"。
 - 纯函数：`canvasCandidates` 的优先级与上限、`youngCanvasIds`、`normalize`（`agentCanvasId` 清洗、`toolPlan.canvasId`、会话隔离）、`promptText`（关掉时必须一个字都不注入）、`cmpVersion`。
 - 磁盘往返：写一份带会话覆盖的 state 再读回来，确认覆盖没有被 `readState` 吃掉（这条防的是曾经的 `readState` 把解析结果当 patch 传、每次读盘都清空所有会话覆盖的 bug）。
 - 真路由（用 stub cordis ctx 直接调 handler）：`state` / `set` / `sync`（空、多画布、单画布）/ `gallery` / `push` / `clear` / `img` 越界 403 / 未知方法 404 / 非本地请求 403、以及 scoped section 注册与"组装提示词时记住画布"。

@@ -1,9 +1,9 @@
 {
-  "version": "0.12.3",
-  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.3/releases/artclaw-imagegen-0.12.3.zip",
-  "sha256": "236ad58f880edaf9ed40bf88cfe2abc6d8d139d3892b73927c5b9550a7bef089",
-  "size": 149426,
-  "publishedAt": "2026-12-03T09:42:44.695Z",
-  "notes": "更新：读 tag 别名，下载钉在版本 tag 上\n\n上一版的双镜像有个时间差问题：jsDelivr 会缓存分支引用（`@main`）约 12 小时，且 purge 每小时只能生效一次——发布后的半天里，用户拉到的还是上一版 `latest.json`，面板显示\"已是最新\"。更糟的是下载地址也写在 `@main` 上，而 `@main` 的快照是发布前的树，新包在里面根本不存在，点更新会拿到 404，不是\"等一会儿就好\"。\n\n- 检查更新先读 `@latest`（tag 别名，即时），再 `@main`（滞后但兜底），最后 GitHub raw。三个源全失败才报 network，失败详情会分别点名三个镜像。\n- `latest.json` 的下载地址改为不可变的 tag 路径 `@v<版本>`，不再受任何缓存影响。发版脚本同步改了拼接方式，并且不再对 zip 做 purge（tag 路径本身不可变，没有旧副本可清）。\n- 自测新增两条断言：下载地址必须钉在 `@v<版本>`；feed 的第一个镜像必须是 `@latest` 而不是分支引用——防止下次有人\"顺手改回 @main\"。\n",
+  "version": "0.12.4",
+  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.4/releases/artclaw-imagegen-0.12.4.zip",
+  "sha256": "a9f9f3664eeb1d4a436153899aae255c0139199be8ff7b7c47299fd1bcd890bf",
+  "size": 138900,
+  "publishedAt": "2026-12-03T09:48:00.374Z",
+  "notes": "详情页：把 DETAIL.md 还给英文，并让语言包声明真实路径\n\n「插件声明的详细介绍文件无效」不是因为我们没声明，而是声明指错了地址。\n\n- `locale/en.json` 与 `locale/zh.json` 里的 `meta.detail` 一直写着 `detail/DETAIL.en.md` 和 `detail/DETAIL.zh.md`——`detail/` 这个目录从来没存在过，文档在 `docs/`。宿主照声明去加载，加载不到就报那句话。\n- 布局按宿主规范归位：`docs/DETAIL.md` 是**英文默认档**，`docs/DETAIL.zh.md` 是中文（非英语一律 `DETAIL.<语言>.md`）。原来中文正文占着默认档、英文反叫 `DETAIL.en.md`，方向是反的。\n- `DETAIL.en.md` 删除：规范只认 `DETAIL.md` 与 `DETAIL.<语言>.md`，多留一份英文别名只会多一处要同步的正文。\n- 自测补三条这类「宿主契约」断言：每个语言包都必须声明 `meta.detail` 且该路径真实存在（这条是本次红点的守卫）；`DETAIL.md` 必须是英文正文、`DETAIL.zh.md` 必须是中文（按 CJK 占比判，允许英文页引用中文界面串）；打包检查额外核对「包里语言包声明的路径在包里存在」——文件在、声明错，正是这次漏掉的那一类。\n",
   "minDsh": ""
 }

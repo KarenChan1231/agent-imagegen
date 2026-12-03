@@ -209,18 +209,55 @@ await check('feed: the first mirror is the @latest tag, not a branch', () => {
   return `${mirrors.length} mirrors, first @latest`
 })
 
-// DSH's plugin detail page reads exactly one file, docs/DETAIL.md, and says the
-// declared detail document is invalid when it is missing. DETAIL.zh.md carries the
-// same body under a language-specific name, so the two are one document with two
-// filenames — and two copies of one document drift in silence. Keep them identical.
-await check('docs: DETAIL.md mirrors DETAIL.zh.md', () => {
-  const single = readFileSync(join(root, 'docs', 'DETAIL.md'), 'utf8')
+// The plugin detail page does not look for docs/DETAIL.md on its own: the host
+// reads meta.detail out of locale/<lang>.json and loads exactly that path, saying
+// "the declared detail document is invalid" when it is missing. This shipped once
+// pointing at detail/DETAIL.en.md — a directory that never existed — and no check
+// noticed, because everything we asserted was "the file is there", never "the host
+// would find it". So: every locale must declare a path, and that path must exist.
+await check('locale: every locale declares a detail document that exists', () => {
+  const localeDir = join(root, 'locale')
+  const names = readdirSync(localeDir).filter((name) => name.endsWith('.json')).sort()
+  assert(names.length > 0, 'locale/ holds no .json files')
+  const seen = []
+  for (const name of names) {
+    const lang = name.replace(/\.json$/, '')
+    const meta = readJson(join(localeDir, name)).meta || {}
+    const detail = String(meta.detail || '')
+    assert(detail !== '', `locale/${name} declares no meta.detail — the host would show no detail page`)
+    assert(
+      existsSync(join(root, detail)),
+      `locale/${name} points at ${detail}, which does not exist — the host reports "invalid detail document"`,
+    )
+    // The host's convention: English is the bare default, every other language
+    // carries its tag, so a language file can never silently serve English.
+    const want = lang === 'en' ? 'docs/DETAIL.md' : `docs/DETAIL.${lang}.md`
+    assert(
+      detail === want,
+      `locale/${name} declares ${detail} — expected ${want} (DETAIL.md is the English default, other languages are DETAIL.<lang>.md)`,
+    )
+    seen.push(`${lang}→${detail}`)
+  }
+  return seen.join(', ')
+})
+
+// The two detail documents must not be the same document: DETAIL.md once held the
+// Chinese body under the English filename. Ratio, not a hard zero — the English
+// page is allowed to quote Chinese UI strings.
+await check('docs: DETAIL.md is the English default, DETAIL.zh.md the Chinese one', () => {
+  const cjk = (text) => (text.match(/[\u3400-\u9FFF\u3000-\u303F\uFF00-\uFFEF]/g) || []).length
+  const share = (text) => cjk(text) / Math.max(1, text.length)
+  const en = readFileSync(join(root, 'docs', 'DETAIL.md'), 'utf8')
   const zh = readFileSync(join(root, 'docs', 'DETAIL.zh.md'), 'utf8')
   assert(
-    single === zh,
-    'docs/DETAIL.md and docs/DETAIL.zh.md differ — refresh the copy: node -e "require(\'fs\').writeFileSync(\'docs/DETAIL.md\', require(\'fs\').readFileSync(\'docs/DETAIL.zh.md\',\'utf8\'))"',
+    share(en) < 0.05,
+    `docs/DETAIL.md is ${(share(en) * 100).toFixed(1)}% CJK — it is the English default, the Chinese body belongs in DETAIL.zh.md`,
   )
-  return 'one body, two filenames'
+  assert(
+    share(zh) > 0.2,
+    `docs/DETAIL.zh.md is only ${(share(zh) * 100).toFixed(1)}% CJK — the Chinese body is not there`,
+  )
+  return `default ${(share(en) * 100).toFixed(1)}% CJK, zh ${(share(zh) * 100).toFixed(1)}%`
 })
 
 // ---------------------------------------------------------------------------
@@ -279,8 +316,21 @@ await check('zip: unpacks with the plugin reader', () => {
     // DSH reads a single docs/DETAIL.md for the plugin detail page; without it
     // the page says the declared detail file is invalid.
     'docs/DETAIL.md',
+    'docs/DETAIL.zh.md',
   ]
   for (const rel of need) assert(existsSync(join(out, rel)), `zip is missing ${rel}`)
+  // …and the path each locale *declares* must exist inside the pack, which is the
+  // half this project shipped wrong once: the files were there, the declaration
+  // pointed somewhere else, and the detail page said "invalid".
+  for (const name of readdirSync(join(out, 'locale'))) {
+    if (!name.endsWith('.json')) continue
+    const detail = String((readJson(join(out, 'locale', name)).meta || {}).detail || '')
+    assert(detail !== '', `packed locale/${name} declares no meta.detail`)
+    assert(
+      existsSync(join(out, detail)),
+      `packed locale/${name} declares ${detail}, which the pack does not contain`,
+    )
+  }
   return `${need.length} entries, inner version ${readJson(join(out, 'package.json')).version}`
 })
 
@@ -303,7 +353,7 @@ await check('zip: carries no published packs', () => {
 await check('zip: the shipped documents are not older than the tree', () => {
   if (zipPath === '') return skipPack()
   const out = join(scratch, 'unzipped')
-  const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.en.md']
+  const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'locale/en.json', 'locale/zh.json']
   const behind = []
   for (const file of docs) {
     let packed
