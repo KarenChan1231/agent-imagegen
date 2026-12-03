@@ -459,6 +459,26 @@ async function listStyles(fresh = false) {
   return value
 }
 
+/**
+ * A row of the catalogue carries only `referenceCount`; the asset ids behind
+ * that count live in `mori_get_library_style`, so a thumbnail costs one extra
+ * round trip per style. Cached by id — the panel asks on hover, and the same
+ * three or four styles get asked again and again.
+ */
+async function styleCover(styleId) {
+  const key = `cover:${styleId}`
+  const hit = styleCache.get(key)
+  if (hit && Date.now() - hit.at < STYLES_TTL_MS) return hit.value
+  const call = await moriCall('mori_get_library_style', { styleId })
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const detail = call.value && call.value.style ? call.value.style : (call.value || {})
+  const refs = Array.isArray(detail.referenceIds) ? detail.referenceIds : []
+  const cover = String(detail.coverAssetId ?? '') || String(refs[0] ?? '')
+  const value = cover === '' ? { ok: false, reason: 'no-cover' } : { ok: true, cover }
+  styleCache.set(key, { at: Date.now(), value })
+  return value
+}
+
 // ---------------------------------------------------------------------------
 // Smart tools (智能工具)
 //
@@ -679,11 +699,13 @@ async function cancelToolRun(canvasId, runId) {
 }
 
 /**
- * `mori_read_image` answers with an image content block, not with JSON, so it
- * needs its own call path: moriCall() deliberately treats "no text payload" as
- * a bad response.
+ * The read tools answer with an image content block, not with JSON, so they
+ * need their own call path: moriCall() deliberately treats "no text payload" as
+ * a bad response. Two tools land here: `mori_read_image` (canvas asset, needs a
+ * canvas id) and `mori_read_library_image` (aesthetic-style reference, asset id
+ * only — no canvas involved).
  */
-async function moriImage(assetId, canvasId) {
+async function imageBlock(toolName, args) {
   const platform = PLATFORMS.mori
   const token = readCredential(platform.tokenName)
   if (!token) return { ok: false, reason: 'no-credential' }
@@ -699,7 +721,7 @@ async function moriImage(assetId, canvasId) {
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
-        params: { name: 'mori_read_image', arguments: { canvasId, assetId, mode: 'preview' } },
+        params: { name: toolName, arguments: args },
       }),
       signal: AbortSignal.timeout(TOOL_TIMEOUT_MS),
     })
@@ -722,8 +744,21 @@ async function moriImage(assetId, canvasId) {
   }
 }
 
+async function moriImage(assetId, canvasId) {
+  return imageBlock('mori_read_image', { canvasId, assetId, mode: 'preview' })
+}
+
+/**
+ * A style's reference images are library assets, so this is the one read that
+ * takes no canvas: `mori_read_library_image` accepts the asset id alone.
+ */
+async function moriLibraryImage(assetId) {
+  return imageBlock('mori_read_library_image', { assetId })
+}
+
 /**
  * The original bytes are reachable now: `mode:'original'` answers with a
+
  * Bearer-authenticated media URL (e.g. 4096×4096, ~5 MB) instead of the ≤1024 px
  * preview. Fetch it straight from the URL it hands back.
  */
@@ -2451,6 +2486,60 @@ export function apply(ctx, config) {
         return serveFileBytes(res, file)
       }
 
+      // GET only: the hover thumbnail of one aesthetic style. A catalogue row
+      // does not carry an asset id, so the style is resolved to its cover first
+      // (cached per style), then the library image is fetched once and cached on
+      // disk exactly like /preview. Not gallery-whitelisted — these library
+      // assets never pass through this panel.
+      if (method === 'style/preview') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use GET' } })
+        }
+        let assetId = search.get('asset') ?? ''
+        if (assetId === '') {
+          const styleId = search.get('style') ?? ''
+          if (styleId === '') {
+            return send(res, 400, {
+              ok: false,
+              error: { code: 'bad-request', message: 'missing style or asset' },
+            })
+          }
+          const cover = await styleCover(styleId)
+          if (!cover.ok) {
+            return send(res, 404, {
+              ok: false,
+              error: { code: 'no-cover', message: String(cover.reason ?? 'no-cover') },
+            })
+          }
+          assetId = cover.cover
+        }
+        const dir = join(dataDir(), 'previews')
+        for (const hit of ['.jpg', '.png']) {
+          const cached = join(dir, `style-${assetId}${hit}`)
+          if (existsSync(cached)) return serveFileBytes(res, cached)
+        }
+        const image = await moriLibraryImage(assetId)
+        if (!image.ok) {
+          return send(res, 502, {
+            ok: false,
+            error: { code: 'preview-failed', message: String(image.reason ?? 'unknown') },
+          })
+        }
+        const ext = image.mime === 'image/png' ? '.png' : '.jpg'
+        const file = join(dir, `style-${assetId}${ext}`)
+        try {
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(file, Buffer.from(image.data, 'base64'))
+        } catch {
+          return send(res, 500, { ok: false, error: { code: 'internal', message: 'cannot cache preview' } })
+        }
+        return serveFileBytes(res, file)
+      }
+
+      // Three routes read bytes instead of taking a JSON body: /img and
+      // /preview serve gallery and canvas assets, /style/preview serves the
+      // cover of a catalogued style. They were handled above, where the method
+      // is still checked per route so a POST to them says "use GET".
       if (req.method !== 'POST') {
         return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use POST' } })
       }

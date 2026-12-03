@@ -647,6 +647,25 @@ await check('styles: the route answers with no-credential when the platform is u
   return value.reason
 })
 
+await check('styles: the thumbnail route asks for a style and is GET only', async () => {
+  const bare = await call('style/preview', {}, { method: 'GET' })
+  assertEqual(bare.status, 400, 'a request naming neither style nor asset is a bad request')
+  const posted = await call('style/preview', {}, { method: 'POST', query: '?style=x' })
+  assertEqual(posted.status, 405, 'POST to a byte route')
+  return '400 + 405'
+})
+
+await check('styles: a thumbnail with no resolvable cover fails quietly', async () => {
+  // No credential in the scratch home, so the style cannot be resolved. The
+  // panel hides the image on any non-200, so this must be a clean status and a
+  // reason, not a thrown error.
+  const reply = await call('style/preview', {}, { method: 'GET', query: '?style=no-such-style' })
+  assert(reply.status >= 400, `expected an error status, got ${reply.status}`)
+  assert(reply.json && reply.json.ok === false, 'body must say ok:false')
+  assert(typeof reply.json?.error?.message === 'string' && reply.json.error.message !== '', 'a reason must come back')
+  return `${reply.status} ${reply.json.error.message}`
+})
+
 await check('prompt: the picked styles reach the generate call', async () => {
   const id = 'selftest-styles'
   await call('set', {

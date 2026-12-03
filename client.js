@@ -769,6 +769,14 @@ window.__ModuleLoader__.load({
   max-width:min(260px,100%);max-height:220px;object-fit:contain;border-radius:10px;
   border:1px solid var(--aci-line-hi);background:#000;pointer-events:none;z-index:60;
   box-shadow:0 12px 30px rgba(0,0,0,.75)}
+/* The style thumbnail is fixed, not absolute: the picker sits inside a panel
+   that scrolls, and an absolutely positioned child would be clipped by it at
+   the panel edge. Coordinates come from the panel box, so the peek lands beside
+   the panel and never covers the list the pointer is moving through. */
+.aci-style-peek{position:fixed;z-index:80;pointer-events:none;padding:4px;border-radius:10px;
+  border:1px solid var(--aci-line-hi);background:#000;box-shadow:0 14px 34px rgba(0,0,0,.7)}
+.aci-style-peek img{display:block;width:auto;height:auto;max-width:min(260px,100%);
+  max-height:220px;object-fit:contain;border-radius:6px}
 .aci-tk-prepare,.aci-tk-run{width:100%;padding:7px 10px;border-radius:9px;font:inherit;font-size:11px;
   cursor:pointer;border:1px solid var(--aci-acc-border);color:var(--aci-acc);
   background:rgba(var(--aci-acc-rgb),.10)}
@@ -874,6 +882,20 @@ window.__ModuleLoader__.load({
         const url = new URL('artclaw-imagegen/api/preview', BASE)
         url.searchParams.set('canvas', canvasId)
         url.searchParams.set('asset', assetId)
+        return url.href
+      } catch {
+        return ''
+      }
+    }
+
+    // A style has no asset id of its own in the catalogue, so the request names
+    // the style and the Host resolves its cover. style-preview is a separate
+    // route from preview: a library image belongs to no canvas.
+    function stylePreviewSrc(styleId) {
+      if (typeof styleId !== 'string' || styleId === '') return ''
+      try {
+        const url = new URL('artclaw-imagegen/api/style/preview', BASE)
+        url.searchParams.set('style', styleId)
         return url.href
       } catch {
         return ''
@@ -1555,6 +1577,11 @@ window.__ModuleLoader__.load({
       const [styleOpen, setStyleOpen] = useState(false)
       const [styleList, setStyleList] = useState(null)
       const [styleQuery, setStyleQuery] = useState('')
+      // Names alone do not say what a style looks like, so hovering a row shows
+      // its cover. The peek is null until a hover lands, and an id whose image
+      // failed is remembered so it never asks again.
+      const [stylePeek, setStylePeek] = useState(null)
+      const [stylePeekBad, setStylePeekBad] = useState({})
       const stylesReady = isMori && Boolean(state) && policy !== 'off'
       useEffect(() => {
         if (!stylesReady) {
@@ -1589,6 +1616,30 @@ window.__ModuleLoader__.load({
         const picked = styleIds.includes(id)
         if (!picked && styleIds.length >= 3) return
         patch({ libraryStyleIds: picked ? styleIds.filter((row) => row !== id) : styleIds.concat(id) })
+      }
+
+      // A style thumbnail is one style -> one cover -> one image, so it is
+      // fetched on hover and cached on both sides after that. A style without a
+      // cover, or a fetch that fails, shows nothing at all: a broken-image icon
+      // inside a picker reads as a broken picker.
+      const peekStyle = (id, event) => {
+        if (typeof id !== 'string' || id === '' || stylePeekBad[id]) {
+          setStylePeek(null)
+          return
+        }
+        const node = event && event.currentTarget
+        const panel = node && typeof node.closest === 'function' ? node.closest('.aci-panel') : null
+        if (!panel) {
+          setStylePeek({ id, src: stylePreviewSrc(id), left: 8, top: 8 })
+          return
+        }
+        const box = panel.getBoundingClientRect()
+        const width = 268
+        const height = 236
+        let left = box.left - width - 12
+        if (left < 8) left = Math.max(8, Math.min(window.innerWidth - width - 8, box.right + 12))
+        const top = Math.max(8, Math.min(box.top, window.innerHeight - height - 8))
+        setStylePeek({ id, src: stylePreviewSrc(id), left, top })
       }
 
       // Creating the canvas here, not in the agent: the name the user typed is
@@ -2851,6 +2902,103 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'aci-warn' }, t(isMori ? 'panel.noMcp.mori' : 'panel.noMcp'))
             : null,
 
+          // Aesthetic styles are catalogued by the platform, so this is a picker
+          // over ids, not a text field: three at most, and the description is
+          // what tells two similar-looking styles apart. The name still does not
+          // say what a style looks like, so hovering a row shows its cover.
+          isMori
+            ? h('div', { className: 'aci-field aci-lockable' },
+                h('span', { className: 'aci-label' }, t('panel.styles')),
+                h('button', {
+                  type: 'button',
+                  className: 'aci-mdl' + (styleOpen ? ' is-open' : ''),
+                  onClick: () => {
+                    setStylePeek(null)
+                    setStyleOpen((prev) => !prev)
+                  },
+                  onMouseEnter: styleIds.length ? (event) => peekStyle(styleIds[0], event) : undefined,
+                  onMouseLeave: styleIds.length ? () => setStylePeek(null) : undefined,
+                },
+                  h('span', { className: 'aci-mdl-txt' },
+                    styleIds.length
+                      ? `${styleNames.join(' · ')}`
+                      : (styleList === null ? t('styles.loading') : t('styles.none'))),
+                  h('span', { className: 'aci-mdl-cv' },
+                    h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', fill: 'none' },
+                      h('path', { d: 'M2 4L5 7L8 4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                    ),
+                  ),
+                ),
+                styleOpen
+                  ? h('div', { className: 'aci-mlist' },
+                      h('input', {
+                        className: 'aci-tk-input',
+                        type: 'text',
+                        placeholder: t('styles.search'),
+                        value: styleQuery,
+                        onChange: (event) => setStyleQuery(event.target.value),
+                      }),
+                      (styleList || [])
+                        .filter((row) => (styleQuery.trim() === ''
+                          ? true
+                          : `${row.name} ${row.description}`.toLowerCase().includes(styleQuery.trim().toLowerCase())))
+                        .slice(0, 60)
+                        .map((row) => {
+                          const picked = styleIds.includes(row.id)
+                          return h('button', {
+                            key: row.id,
+                            type: 'button',
+                            className: 'aci-mitem' + (picked ? ' is-active' : ''),
+                            disabled: !picked && styleIds.length >= 3,
+                            title: row.description || row.name,
+                            onClick: () => toggleStyle(row.id),
+                            onMouseEnter: (event) => peekStyle(row.id, event),
+                            onMouseLeave: () => setStylePeek(null),
+                          },
+                            h('span', { className: 'aci-mitem-name' }, row.name || String(row.id).slice(0, 8)),
+                            picked
+                              ? h('span', { className: 'aci-mitem-tick' },
+                                  h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none' },
+                                    h('path', { d: 'M3 8.6l3.2 3.2L13 4.9', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                                  ),
+                                )
+                              : (styleIds.length >= 3
+                                  ? h('span', { className: 'aci-mitem-tag' }, t('styles.full'))
+                                  : null),
+                          )
+                        }),
+                      styleList && styleList.length === 0
+                        ? h('div', { className: 'aci-mitem-tag' }, t('styles.empty'))
+                        : null,
+                      styleIds.length
+                        ? h('button', {
+                            type: 'button',
+                            className: 'aci-mitem',
+                            onClick: () => patch({ libraryStyleIds: [] }),
+                          }, h('span', { className: 'aci-mitem-name' }, t('styles.clear')))
+                        : null,
+                    )
+                  : null,
+                stylePeek && stylePeek.src
+                  ? h('div', {
+                      className: 'aci-style-peek',
+                      style: { left: `${stylePeek.left}px`, top: `${stylePeek.top}px` },
+                    },
+                      h('img', {
+                        src: stylePeek.src,
+                        alt: '',
+                        draggable: false,
+                        onError: () => {
+                          const failed = stylePeek.id
+                          setStylePeek(null)
+                          setStylePeekBad((prev) => ({ ...prev, [failed]: true }))
+                        },
+                      }),
+                    )
+                  : null,
+              )
+            : null,
+
           h('div', { className: 'aci-field aci-lockable' },
             h('span', { className: 'aci-label' }, t('panel.model')),
             h('button', {
@@ -2961,77 +3109,6 @@ window.__ModuleLoader__.load({
               )
             : null,
 
-          // Aesthetic styles are catalogued by the platform, so this is a picker
-          // over ids, not a text field: three at most, and the description is
-          // what tells two similar-looking styles apart.
-          isMori
-            ? h('div', { className: 'aci-field aci-lockable' },
-                h('span', { className: 'aci-label' }, t('panel.styles')),
-                h('button', {
-                  type: 'button',
-                  className: 'aci-mdl' + (styleOpen ? ' is-open' : ''),
-                  onClick: () => setStyleOpen((prev) => !prev),
-                },
-                  h('span', { className: 'aci-mdl-txt' },
-                    styleIds.length
-                      ? `${styleNames.join(' · ')}`
-                      : (styleList === null ? t('styles.loading') : t('styles.none'))),
-                  h('span', { className: 'aci-mdl-cv' },
-                    h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', fill: 'none' },
-                      h('path', { d: 'M2 4L5 7L8 4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                    ),
-                  ),
-                ),
-                styleOpen
-                  ? h('div', { className: 'aci-mlist' },
-                      h('input', {
-                        className: 'aci-tk-input',
-                        type: 'text',
-                        placeholder: t('styles.search'),
-                        value: styleQuery,
-                        onChange: (event) => setStyleQuery(event.target.value),
-                      }),
-                      (styleList || [])
-                        .filter((row) => (styleQuery.trim() === ''
-                          ? true
-                          : `${row.name} ${row.description}`.toLowerCase().includes(styleQuery.trim().toLowerCase())))
-                        .slice(0, 60)
-                        .map((row) => {
-                          const picked = styleIds.includes(row.id)
-                          return h('button', {
-                            key: row.id,
-                            type: 'button',
-                            className: 'aci-mitem' + (picked ? ' is-active' : ''),
-                            disabled: !picked && styleIds.length >= 3,
-                            title: row.description || row.name,
-                            onClick: () => toggleStyle(row.id),
-                          },
-                            h('span', { className: 'aci-mitem-name' }, row.name || String(row.id).slice(0, 8)),
-                            picked
-                              ? h('span', { className: 'aci-mitem-tick' },
-                                  h('svg', { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none' },
-                                    h('path', { d: 'M3 8.6l3.2 3.2L13 4.9', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-                                  ),
-                                )
-                              : (styleIds.length >= 3
-                                  ? h('span', { className: 'aci-mitem-tag' }, t('styles.full'))
-                                  : null),
-                          )
-                        }),
-                      styleList && styleList.length === 0
-                        ? h('div', { className: 'aci-mitem-tag' }, t('styles.empty'))
-                        : null,
-                      styleIds.length
-                        ? h('button', {
-                            type: 'button',
-                            className: 'aci-mitem',
-                            onClick: () => patch({ libraryStyleIds: [] }),
-                          }, h('span', { className: 'aci-mitem-name' }, t('styles.clear')))
-                        : null,
-                    )
-                  : null,
-              )
-            : null,
 
           platform.hasChannel
             ? h('div', { className: 'aci-field aci-lockable' },

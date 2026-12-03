@@ -43,7 +43,9 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 4. 状态放会话级（`styleRun: {runId, phase, at}`）；Host 重启后只提示"上次提炼没做完"，**不自动重试**（会重复花积分）。
 5. 平台**没有** `delete_style`，所以不能"提炼完自动入库"——一旦入库用户就删不掉，必须由用户明确点保存。
 
-搜索是按**名字 + 一句说明**在本地过滤的：平台不提供风格缩略图，77 个风格里区分"复古未来主义"和"复古未来主义 2"只能靠说明文字。
+搜索是按**名字 + 一句说明**在本地过滤的：77 个风格里区分"复古未来主义"和"复古未来主义 2"仍要靠说明文字，缩略图只回答"长什么样"，不回答"和隔壁那条差在哪"。
+
+**缩略图 v0.12.1 已接（悬停预览）**：列表接口每行只有 `referenceCount`，asset id 在 `mori_get_library_style` 里（`coverAssetId` / `referenceIds[]`），所以 `GET /style/preview?style=<id>` 由 Host 解析封面 → `mori_read_library_image` 取 ≤1024px 字节 → 缓存到 `$DSH_HOME/artclaw-imagegen/previews/style-<asset>.jpg`，之后同一张直接吐盘。面板只在这一行被 hover 时请求，所以打开 77 条的下拉不会变成 77 次取图。没有封面 / 取图失败 / 无凭据都静默到"没有缩略图"，不会让下拉报错。
 
 ### 4. 「最近生成」有时漏图 —— v0.11.0 已修，剩余风险见下
 
