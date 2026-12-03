@@ -130,7 +130,7 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 
 发版清单（四步，缺一步用户都收不到）：
 
-1. `node scripts/release.mjs <version>` —— 打 zip 到 `../dist/` 与 `releases/`、写 `latest.json`（`url` + `sources` 三条）、purge `@latest` 的 feed、**逐源实测可达性**并打印每条的 `状态码 / 字节 / 耗时`。判据是"至少一条通且 sha 对"，不是"第一条通"——jsDelivr 对 `.zip` 每次都 301 回 raw，预热对它无效。
+1. `node scripts/release.mjs <version>` —— 打 zip 到 `../dist/` 与 `releases/`、写 `latest.json`（`url` + `sources` 三条）、purge `@latest` 的 feed、**逐源实测可达性**并打印每条的 `状态码 / 字节 / 耗时`。判据是"至少一条通且 sha 对"。301 表示 CDN 正在回源（缓存数十秒后才直出），脚本会记 `warming` 并在 30 秒后自动重试一次。只想看"这台机器打出来的包是不是同一个"：`node scripts/release.mjs --pack-only out.zip` 连跑两次比 sha。
 2. `git add -A && git commit -m "release v<version>"`。
 3. `git tag -a v<version> -m "v<version>"` —— **脚本不会替你打 tag**。
 4. `git push` **和** `git push origin v<version>` —— commit 推送不等于 tag 推送；tag 不推，`@latest` 不移动，用户会安静地看到上一版的 feed。
@@ -141,13 +141,13 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
 
 ```bash
-node scripts/selftest.mjs            # 43 项，全绿才算过
+node scripts/selftest.mjs            # 45 项，全绿才算过
 node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
 ```
 
 `--strict` 会自己把"包里那六份文档比工作树旧"这件事**印出来**（`behind the tree: …`），不依赖 `--verbose`：发布前最需要它说话的时刻，恰恰不会记得加 `--verbose`。文档漂移只报不判——文档修复是单独 commit/push 的，本来就早于下一次打包。加 `--verbose` 才会逐项打印每条的结论。
 
-**裸 clone 没有 `../dist` 时不报红**：五条打包检查会 `skip`，汇总写成 `38/38 checks passed (5 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿五行同样的话淹掉它；汇总行会把两种计数分开写清：`38/39 checks passed (1 failed, 4 pack checks skipped — no ../dist)`。
+**裸 clone 没有 `../dist` 时不报红**：五条打包检查会 `skip`，汇总写成 `39/39 checks passed (5 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿五行同样的话淹掉它；汇总行会把两种计数分开写清：`39/40 checks passed (1 failed, 4 pack checks skipped — no ../dist)`。
 
 覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
 

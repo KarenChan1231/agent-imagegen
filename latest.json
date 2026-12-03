@@ -1,14 +1,14 @@
 {
-  "version": "0.12.6",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.6/artclaw-imagegen-0.12.6.zip",
+  "version": "0.12.7",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.7/artclaw-imagegen-0.12.7.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.6/artclaw-imagegen-0.12.6.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.6/releases/artclaw-imagegen-0.12.6.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.6/releases/artclaw-imagegen-0.12.6.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.7/artclaw-imagegen-0.12.7.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.7/releases/artclaw-imagegen-0.12.7.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.7/releases/artclaw-imagegen-0.12.7.zip"
   ],
-  "sha256": "4744f39f8189acb0148bbb92738398cbfbdc0754c3efb08d47fb4445dd8c1b0a",
-  "size": 141143,
-  "publishedAt": "2026-12-03T09:58:19.360Z",
-  "notes": "更新：把真正能下的一条排到第一\n\n上一版给 zip 找了三个镜像，但顺序是照\"直觉\"排的：jsDelivr 打头。实测（关掉代理，模拟没开 Clash）它每次都 301 回 `raw.githubusercontent.com` ——**jsDelivr 对 `.zip` 根本不做缓存，所以\"预热 CDN\"是假的**，打头只会让每次更新先失败一轮。\n\n- `sources` 改为：**GitHub Release 资产 → jsDelivr → raw**。判据不是\"哪个快\"，是哪条在无代理时能下：实测资产 200 / 140,757 B / 7.9 s / sha 对，另两条一个 301、一个不可达。`url` 跟着等于第一条。\n- 发版脚本不再\"只拉第一个源\"，改为**逐源实测并打印每一条的状态码、字节数、耗时**，至少一条通且 sha 对才算过。以前那条永远拉的是 jsDelivr，等于永远拉不通。\n- 文档改回实测结论：`KNOWN-LIMITATIONS.md` 第 16 条重写（原来那句\"CDN 预热后直出 200\"是错的）；README 发版清单加第 5 步——**建 release 时把 zip 作为资产上传**，没有资产第一条就是永久 404，而无代理的用户只有这条能下。\n- 自测加两条：`sources[0]` 必须是 `/releases/download/` 形态、`release.mjs` 的镜像顺序不能把 jsDelivr 挪回第一。\n",
+  "sha256": "d5f01ce14b2c84e761c8b6379b58f6278ab9e7c3aa61ef067cf810ceff21d8e9",
+  "size": 143366,
+  "publishedAt": "2026-12-03T10:04:42.810Z",
+  "notes": "更新：包变成可复现的，jsDelivr 的机制也写准了\n\n**包以前是不可复现的**：`Compress-Archive` 把每个文件的 mtime 写进 zip，而 `git checkout` 恢复 `releases/*.zip` 会把 mtime 刷成\"现在\"——同一棵树连打三次，三个 sha。后果不是\"有点吵\"：脚本会把新 sha 写进 `latest.json`，线上资产还是旧的，**只要有人重跑一次发版脚本，feed 与资产就永久错配，用户更新必定 sha 校验失败**。\n\n现在 `release.mjs` 自己写 zip（不再调 PowerShell）：entry 按路径排序、时间戳固定、压缩级别固定。连打三次实测同一个 sha（`537f5c3c…` / 142,286 B），插件自己的 `unzipTo` 解这个包也逐字节一致（含中文文档与 locale）。自测新增 `pack: two builds of the same tree produce the same zip`，这条才是真守卫。\n\n**jsDelivr 的机制我上一版写错了，这版按双向实测重写**：它**会**缓存 `.zip`，但首次请求未缓存的包会 301 回源，回源成功后直出 200，**生效有数十秒延迟**——\"刚拉通就立刻复测看到 301\"不等于\"永不缓存\"。同一版双向实测：直连时只有 release 资产稳（200 / 3.4 s / sha 对），走代理时它反而 000，而 jsDelivr 与 raw 反过来。三条源是互补，不是排序。\n\n- `warm()`：301 记作 `warming`（正在回源），30 秒后自动重试一次，不立刻判失败；判定仍是\"至少一条通且 sha 对\"；打印里 301 单独说明，不再和 `000` 混成一类。\n- `KNOWN-LIMITATIONS.md` 第 16 条第三版：双向实测表 + 机制说明 + 一条新限制（`releases/` 只留最近 2 版，所以钉旧版本的 `@v<旧>` 会 404；feed 只指最新，正常更新不受影响）。\n- `known` 文档与 README 同步；手工验一次\"这台机器打出来的包是不是同一个\"：`node scripts/release.mjs --pack-only out.zip` 跑两次比 sha。\n",
   "minDsh": ""
 }

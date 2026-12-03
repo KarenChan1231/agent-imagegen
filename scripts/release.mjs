@@ -9,8 +9,12 @@
  *   releases/artclaw-imagegen-<version>.zip  进仓库，给 jsDelivr
  *   latest.json                              version / url / sha256 / size / notes / publishedAt
  *
- * 为什么要有 releases/：jsDelivr 只能镜像 git 里真实存在的文件，而 GitHub raw
- * 与 release assets 在国内网络下不可达。所以包必须进仓库，url 指向 jsDelivr。
+ * 为什么要有 releases/：jsDelivr 只能镜像 git 里真实存在的文件。三条源各有各的死法
+ * （见表 packSources），互补才有意义：release 资产在走代理时可能失败，jsDelivr 与 raw
+ * 在没有代理时未必可达，直连时资产最稳。
+ *
+ * 包是可复现的：entry 按路径排序、时间戳固定、压缩级别固定，同一棵树连打两次 sha 相同
+ * ——这条由 selftest 守着，因为不可复现的包会让 feed 与线上资产永久错配。
  *
  * 打完会自动 purge 一次 jsDelivr 缓存（只警告，不会中断发版）。
  *
@@ -33,7 +37,8 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
+import { crc32, deflateRawSync } from 'node:zlib'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pluginDir = resolve(here, '..')
@@ -45,7 +50,8 @@ const KEEP_PACKS = 2
 
 const pkgPath = join(pluginDir, 'package.json')
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
-const wanted = process.argv[2]
+const packOnlyAt = process.argv.indexOf('--pack-only')
+const wanted = process.argv[2] && process.argv[2] !== '--pack-only' ? process.argv[2] : ''
 if (wanted) {
   pkg.version = wanted
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
@@ -72,45 +78,143 @@ mkdirSync(distDir, { recursive: true })
 mkdirSync(packDir, { recursive: true })
 const zipName = `artclaw-imagegen-${version}.zip`
 const zipPath = join(distDir, zipName)
-if (existsSync(zipPath)) writeFileSync(zipPath, Buffer.alloc(0))
 
-// Compress-Archive 会把目录一起打进去，插件解压后需要能找到 artclaw-imagegen/index.js。
-// 显式列文件，不要用 'releases' 或工作区通配：那会把已发布的包再打进新包，体积翻倍。
-execFileSync('powershell.exe', [
-  '-NoProfile', '-Command',
-  `Compress-Archive -Path '${join(pluginDir, 'index.js')}','${join(pluginDir, 'client.js')}',` +
-  `'${join(pluginDir, 'package.json')}','${join(pluginDir, 'cordis.patch.yml')}',` +
-  `'${join(pluginDir, 'icon.svg')}','${join(pluginDir, 'LICENSE')}','${join(pluginDir, 'README.md')}',` +
-  `'${join(pluginDir, 'AGENTS.md')}','${join(pluginDir, 'KNOWN-LIMITATIONS.md')}',` +
-  `'${join(pluginDir, 'locale')}','${join(pluginDir, 'docs')}' ` +
-  `-DestinationPath '${zipPath}' -CompressionLevel Optimal -Force`,
-], { stdio: 'inherit' })
+// 打包自己写，不用 Compress-Archive：.NET 那个会把每个文件的 mtime 写进 zip，
+// 而 git checkout 恢复 releases/*.zip 会把 mtime 刷成「现在」——于是同一棵树连打
+// 三次得到三个 sha，feed 与线上资产就永久错配，用户更新必定校验失败。
+// 这里 entry 按路径排序、时间戳固定成 2020-01-01、压缩级别固定，结果是纯函数。
+const DOS_DATE = ((2020 - 1980) << 9) | (1 << 5) | 1
+const DOS_TIME = 0
 
-const sha = await new Promise((ok, fail) => {
-  const hash = createHash('sha256')
-  createReadStream(zipPath)
-    .on('data', (chunk) => hash.update(chunk))
-    .on('end', () => ok(hash.digest('hex')))
-    .on('error', fail)
-})
-const size = statSync(zipPath).size
+/** Every file that belongs in the pack, sorted by its path inside the zip. */
+function packEntries() {
+  const names = [
+    'index.js',
+    'client.js',
+    'package.json',
+    'cordis.patch.yml',
+    'icon.svg',
+    'LICENSE',
+    'README.md',
+    'AGENTS.md',
+    'KNOWN-LIMITATIONS.md',
+  ]
+  const walk = (rel) => {
+    const entries = readdirSync(join(pluginDir, rel), { withFileTypes: true })
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const entry of entries) {
+      const child = `${rel}/${entry.name}`
+      if (entry.isDirectory()) walk(child)
+      else if (entry.isFile()) names.push(child)
+    }
+  }
+  // 显式列目录，不要用 'releases' 或工作区通配：那会把已发布的包再打进新包，体积翻倍。
+  walk('locale')
+  walk('docs')
+  names.sort()
+  return names.map((name) => ({ name, data: readFileSync(join(pluginDir, ...name.split('/'))) }))
+}
+
+/** A zip with no clock and no filesystem metadata in it. */
+function buildZip(entries) {
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const entry of entries) {
+    const nameBytes = Buffer.from(entry.name, 'utf8')
+    const deflated = deflateRawSync(entry.data, { level: 9 })
+    const stored = deflated.length >= entry.data.length
+    const body = stored ? entry.data : deflated
+    const method = stored ? 0 : 8
+    const crc = crc32(entry.data) >>> 0
+
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(method, 8)
+    local.writeUInt16LE(DOS_TIME, 10)
+    local.writeUInt16LE(DOS_DATE, 12)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(body.length, 18)
+    local.writeUInt32LE(entry.data.length, 22)
+    local.writeUInt16LE(nameBytes.length, 26)
+    local.writeUInt16LE(0, 28)
+
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(method, 10)
+    central.writeUInt16LE(DOS_TIME, 12)
+    central.writeUInt16LE(DOS_DATE, 14)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(body.length, 20)
+    central.writeUInt32LE(entry.data.length, 24)
+    central.writeUInt16LE(nameBytes.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(offset, 42)
+
+    locals.push(local, nameBytes, body)
+    centrals.push(central, nameBytes)
+    offset += local.length + nameBytes.length + body.length
+  }
+  const directory = Buffer.concat(centrals)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(0, 4)
+  eocd.writeUInt16LE(0, 6)
+  eocd.writeUInt16LE(entries.length, 8)
+  eocd.writeUInt16LE(entries.length, 10)
+  eocd.writeUInt32LE(directory.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  eocd.writeUInt16LE(0, 20)
+  return Buffer.concat([...locals, directory, eocd])
+}
+
+const packBytes = buildZip(packEntries())
+if (packOnlyAt >= 0) {
+  // 只打包，不写 feed、不预热、不动 package.json：selftest 用它连打两次比 sha，
+  // 也让人能手工验一次「这台机器打出来的包是不是同一个」。
+  const out = process.argv[packOnlyAt + 1]
+  if (!out) {
+    console.error('--pack-only 需要一个输出路径')
+    process.exit(1)
+  }
+  writeFileSync(out, packBytes)
+  console.log(`pack-only ${out} ${packBytes.length} B ${createHash('sha256').update(packBytes).digest('hex')}`)
+  process.exit(0)
+}
+writeFileSync(zipPath, packBytes)
+
+const sha = createHash('sha256').update(packBytes).digest('hex')
+const size = packBytes.length
 
 copyFileSync(zipPath, join(packDir, zipName))
 
 /**
  * Every host that carries this zip, in the order the plugin tries them.
  *
- * The order is measured, not assumed. Without any system proxy (the common case in
- * mainland China):
+ * Measured both ways on the same release (v0.12.6, 141,143 B):
  *
- *   github.com/.../releases/download/...   200, 140 kB, ~8 s, sha ok   <- works
- *   cdn.jsdelivr.net                       301 to raw every single time  <- dead
- *   raw.githubusercontent.com              unreachable                  <- dead
+ *                        with proxy                    without proxy
+ *   release asset        000, 3.1 s, failed            200, 141 kB, 3.4 s, sha ok
+ *   cdn.jsdelivr.net     200, 2.5 s, sha ok            200, 141 kB, 1.6 s, sha ok
+ *   raw.githubusercontent 200, 0.7 s, sha ok            000, 0.02 s, unreachable
  *
- * jsDelivr does **not** cache .zip files: it redirects them to raw on every request,
- * forever. Warming the CDN therefore cannot help, and putting it first means every
- * update starts by failing. The GitHub release asset only works because the pack is
- * uploaded as a release asset — skip that upload and source 1 is a hard 404.
+ * So no single URL is "the one that works": the asset is the one that survives a
+ * direct connection, jsDelivr is the one that survives a proxied one. That is what
+ * the list is for, and why the client tries all of them instead of trusting the first.
+ *
+ * jsDelivr *does* cache .zip — but the first request for an uncached pack answers 301
+ * to raw (fetching it from origin needs raw to be reachable), and the cached 200 only
+ * appears tens of seconds later. Warming therefore works, it just cannot be confirmed
+ * in the same breath: read a 301 as "still fetching from origin, ask again shortly".
  */
 const packSources = [
   `https://github.com/${repo}/releases/download/v${version}/${zipName}`,
@@ -253,6 +357,16 @@ function warmCurl(url) {
   }
 }
 
+/** Ask a mirror whether it is going to redirect us (a 301 means "not cached yet"). */
+async function warmProbe(url) {
+  try {
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    return response.status
+  } catch {
+    return 0
+  }
+}
+
 async function warmOne(url) {
   const proxy = proxyEnv()
   const order = proxy ? [warmCurl, warmFetch] : [warmFetch, warmCurl]
@@ -262,27 +376,45 @@ async function warmOne(url) {
     if (result.ok) return result
     reasons.push(result.why)
   }
-  return { ok: false, status: 0, ms: 0, why: reasons.join(' / ') }
+  // A redirect is the CDN populating itself from origin, not a dead mirror: it is
+  // worth one retry rather than a red line that reads like a broken release.
+  const probe = await warmProbe(url)
+  if (probe >= 300 && probe < 400) {
+    return { ok: false, warming: true, status: probe, ms: 0, why: `${probe} — still fetching from origin` }
+  }
+  return { ok: false, status: probe, ms: 0, why: reasons.join(' / ') }
+}
+
+const RETRY_AFTER_MS = 30_000
+async function warmAll() {
+  const results = []
+  for (const url of packSources) results.push(await warmOne(url))
+  const stuck = results.filter((result) => !result.ok && result.warming)
+  if (results.every((result) => !result.ok) && stuck.length > 0) {
+    console.log(`warm    ${stuck.length} mirror(s) are still fetching from origin — retrying in ${RETRY_AFTER_MS / 1000} s`)
+    await new Promise((done) => setTimeout(done, RETRY_AFTER_MS))
+    for (const [index, result] of results.entries()) {
+      if (result.ok || !result.warming) continue
+      results[index] = await warmOne(packSources[index])
+    }
+  }
+  return results
 }
 
 console.log(`\nwarm    ${zipName} (${proxyEnv() ? `proxy ${proxyEnv()}` : 'no proxy in env'})`)
-const measured = []
-for (const [index, url] of packSources.entries()) {
-  const result = await warmOne(url)
-  measured.push(result.ok)
+const measured = await warmAll()
+for (const [index, result] of measured.entries()) {
   const size = result.ok ? `${result.bytes} B` : '-'
   const status = result.status ? String(result.status) : '000'
-  const how = result.ok ? 'ok' : result.why
-  console.log(`warm    ${index + 1}. ${mirrorLabel(url).padEnd(14)} ${status.padStart(3)}  ${size.padStart(10)}  ${String(result.ms).padStart(6)} ms  ${how}`)
+  const how = result.ok ? 'ok' : result.warming ? `${result.why} (not a failure)` : result.why
+  console.log(`warm    ${index + 1}. ${mirrorLabel(packSources[index]).padEnd(14)} ${status.padStart(3)}  ${size.padStart(10)}  ${String(result.ms).padStart(6)} ms  ${how}`)
 }
 
-if (measured.some(Boolean)) {
+if (measured.some((result) => result.ok)) {
   console.log('warm    at least one mirror serves the pack and the sha256 matches')
-} else if (proxyEnv()) {
-  console.log('warm    FAILED: no mirror answered through the configured proxy — check the proxy, then rerun this line by hand')
 } else {
-  console.log('warm    FAILED: no mirror answered without a proxy')
-  console.log('warm    note — npm-ci users without a proxy will fail at the download step; the release asset is the only mirror that normally survives, so make sure the zip is uploaded as a release asset')
+  console.log('warm    FAILED: no mirror served the pack with the right sha256')
+  console.log('warm    check in order: is the zip uploaded as a release asset, is the tag pushed, is there a proxy in env')
 }
 
 console.log('')

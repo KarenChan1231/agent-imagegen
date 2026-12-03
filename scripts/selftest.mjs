@@ -14,6 +14,7 @@
  * Exit code 0 = every check passed.
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -240,6 +241,42 @@ await check('feed: jsDelivr is a fallback, never the first source', () => {
 // The mirror list is a fallback chain - release asset first, then jsDelivr, then
 // raw - so the reader keeps the given order and only drops duplicates. Sorting it
 // by preference instead would silently undo the measurement the order encodes.
+// Reproducible builds are not a nicety. release.mjs writes the sha256 of the pack it
+// just built into latest.json, so a pack whose bytes drift between runs makes the feed
+// describe one file while the release asset is another - and every update then fails its
+// sha check with nothing in the UI to explain why.
+await check('pack: two builds of the same tree produce the same zip', () => {
+  const release = join(root, 'scripts', 'release.mjs')
+  const outA = join(tmpdir(), `aci-pack-a-${process.pid}.zip`)
+  const outB = join(tmpdir(), `aci-pack-b-${process.pid}.zip`)
+  const build = (out) => {
+    const result = spawnSync(process.execPath, [release, '--pack-only', out], { stdio: 'ignore' })
+    if (result.error) throw new Error(`could not run release.mjs: ${result.error.message}`)
+    if (result.status !== 0) throw new Error(`release.mjs --pack-only exited ${result.status}`)
+    return readFileSync(out)
+  }
+  try {
+    const first = build(outA)
+    const second = build(outB)
+    assert(first.length === second.length, `two builds differ in size: ${first.length} vs ${second.length} B`)
+    const shaFirst = createHash('sha256').update(first).digest('hex')
+    const shaSecond = createHash('sha256').update(second).digest('hex')
+    assert(
+      shaFirst === shaSecond,
+      `two builds differ (${shaFirst.slice(0, 12)}… vs ${shaSecond.slice(0, 12)}…) - the zip carries a file timestamp or an unstable entry order`,
+    )
+    return `${shaFirst.slice(0, 12)}… twice, ${first.length} B`
+  } finally {
+    for (const file of [outA, outB]) {
+      try {
+        rmSync(file, { force: true })
+      } catch {
+        /* a leftover temp pack is not worth failing a check over */
+      }
+    }
+  }
+})
+
 await check('feed: the mirror list is read in order and de-duplicated', () => {
   const read = __test.updateSources
   assert(typeof read === 'function', 'index.js no longer exports updateSources through __test')
@@ -335,16 +372,68 @@ await check('docs: DETAIL.md is the English default, DETAIL.zh.md the Chinese on
 // the plugin's own reader — the same code /update/apply runs.
 // ---------------------------------------------------------------------------
 const distDir = resolve(root, '..', 'dist')
-const zipPath = (() => {
-  if (!existsSync(distDir)) return ''
-  const names = readdirSync(distDir).filter((name) => /^artclaw-imagegen-\d+\.\d+\.\d+\.zip$/.test(name))
-  const ranked = names
-    .map((name) => ({ name, v: name.match(/(\d+)\.(\d+)\.(\d+)/).slice(1).map(Number) }))
-    .sort((a, b) => a.v[0] - b.v[0] || a.v[1] - b.v[1] || a.v[2] - b.v[2])
-  return ranked.length ? join(distDir, ranked[ranked.length - 1].name) : ''
-})()
+// Two copies exist and they are not the same thing: ../dist is the local archive,
+// releases/ is the one git carries and jsDelivr serves. Either can be clobbered on
+// its own (a concurrent build truncates the dist copy first, then writes), so the
+// checks below look at whatever is there and say so when the two disagree.
+const PACK_NAME = /^artclaw-imagegen-(\d+)\.(\d+)\.(\d+)\.zip$/
+function packsIn(dir) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .map((name) => ({ name, at: join(dir, name), match: PACK_NAME.exec(name) }))
+    .filter((row) => row.match)
+    .map((row) => ({ ...row, v: row.match.slice(1).map(Number), size: statSync(row.at).size }))
+}
+const distPacks = packsIn(distDir)
+const committedPacks = packsIn(join(root, 'releases'))
+const allPacks = [...distPacks, ...committedPacks]
+const newest = allPacks.length
+  ? allPacks.reduce((best, row) => (row.v[0] - best.v[0] || row.v[1] - best.v[1] || row.v[2] - best.v[2]) > 0 ? row : best)
+  : null
+// Same version in both places: prefer the copy that has bytes, so one truncated
+// file does not make five unrelated checks fail.
+const zipPath = newest
+  ? (() => {
+      const sameVersion = allPacks.filter((row) => row.v.join('.') === newest.v.join('.'))
+      const usable = sameVersion.filter((row) => row.size > 0)
+      return (usable[0] || sameVersion[0]).at
+    })()
+  : ''
 
-const NO_PACK = `no artclaw-imagegen-x.y.z.zip in ${distDir} — build one with node scripts/release.mjs <version>`
+const NO_PACK = 'no artclaw-imagegen-x.y.z.zip in ' + distDir + " or " + join(root, 'releases') + ' — build one with node scripts/release.mjs <version>'
+
+// The two copies of one version must be the same file. A truncated dist (a build
+// killed mid-write, or two builds racing on one machine) is invisible until
+// somebody ships the wrong bytes.
+await check('pack: the dist copy and the committed copy agree', () => {
+  const byVersion = new Map()
+  for (const row of allPacks) {
+    const key = row.v.join('.')
+    byVersion.set(key, [...(byVersion.get(key) || []), row])
+  }
+  const shipped = new Set(newest ? [newest.v.join('.')] : [])
+  const shared = [...byVersion.entries()].filter(([version, rows]) => rows.length > 1 && shipped.has(version))
+  if (shared.length === 0) return SKIP
+  // Older packs predate the deterministic packer (they carry file mtimes), so only the
+  // version in flight is comparable — comparing a v0.12.6 pair would always differ.
+  const problems = []
+  for (const [version, rows] of shared) {
+    const sizes = new Set(rows.map((row) => row.size))
+    if (sizes.size > 1) {
+      const listed = rows.map((row) => row.name + ' ' + row.size + ' B').join(' vs ')
+      problems.push('v' + version + ': ' + listed)
+      continue
+    }
+    const first = readFileSync(rows[0].at)
+    for (const row of rows.slice(1)) {
+      if (!first.equals(readFileSync(row.at))) {
+        problems.push('v' + version + ': ' + rows[0].name + ' and ' + row.name + ' have the same size but different bytes')
+      }
+    }
+  }
+  assert(problems.length === 0, 'the two copies of one pack disagree — ' + problems.join('; '))
+  return shared.length + ' version(s) present in both places, identical'
+})
 
 // Called first by every pack check. Without a pack this is a skip; under
 // `--strict` it is one failure carrying the reason and the fix, because a

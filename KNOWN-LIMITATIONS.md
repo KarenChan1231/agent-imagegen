@@ -73,12 +73,21 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 13. **自动化测试只有脚本级**（v0.11.0 起）：`scripts/selftest.mjs` 覆盖两个 js 的语法、`package.json` / `latest.json`、真 zip 解压、纯函数决策、`state.json` 往返、以及 stub cordis ctx 下的关键路由响应形状——29 项，零网络。**没有**浏览器端 E2E：面板的 DOM / 拖拽 / 主题切换仍然只有手测。
 14. **mori 预览上限 1024 px**。本地只存 4K 原图的**路径**，面板里看到的始终是缩小图。
 15. **安装要手改两处配置**（profile 的 `package.json` + `cordis.patch.yml`）。没有 npm 分发就没有"一条命令装好"。
-16. **zip 托管三处，实测（无系统代理）只有 GitHub Release 资产可达**：
-    - `jsDelivr` 对 `.zip` **不做缓存**，每次请求都 301 跳到 `raw.githubusercontent.com`（"预热 CDN"无效，别指望它直出 200）；
-    - `raw.githubusercontent.com` 在多数国内网络不可达；
-    - `github.com/…/releases/download/…` 无代理可用（实测 7.9 s / 140,757 B / sha 对）。
+16. **三条下载源各有各的死法，顺序是互补不是排序** —— 同一版（v0.12.6，141,143 B）双向实测：
 
-    因此 `sources` 把 Release 资产排第一（`url` 跟着等于第一条）；**建 release 时必须把 zip 作为资产上传**，否则这条永久 404，客户端会退到后两条——也就是无代理时必然失败。
+    | 源 | 带代理 | 无代理 |
+    | --- | --- | --- |
+    | release asset | 000（3.1 s，失败） | 200 / 141,143 B / 3.4 s / sha ok |
+    | jsDelivr | 200 / 141,143 B / 2.5 s / sha ok | 200 / 141,143 B / 1.6 s / sha ok |
+    | raw | 200 / 141,143 B / 0.7 s / sha ok | 000（0.02 s，不可达） |
+
+    没有任何一条是"永远可用"的：直连时资产最稳，走代理时 jsDelivr 与 raw 更稳。所以客户端按序全试一遍、每条都核 sha256，全部失败才报错并把每条的真实结果串进 tooltip。
+
+    **jsDelivr 的机制（早期判断错了两次，这里写准）**：它**会**缓存 `.zip`。首次请求一个未缓存的包时回源（301 跳 `raw.githubusercontent.com`），回源成功后开始直出 200，但**缓存生效有数十秒延迟**——刚带代理拉通就立刻无代理复测，看到的是 301，不是"永不缓存"。因此 `warm()` 把 301 记作 `warming`（正在回源）并在 30 s 后重试一次，不把它当失败。
+
+    **建 release 时必须把 zip 作为资产上传**，否则第一条永久 404。
+
+    **`releases/` 只留最近 2 个包**，所以 `cdn.jsdelivr.net/…@v<旧版本>/` 对已删除的包会 404——钉旧版本地址不可用。feed 只指最新版，正常更新不受影响。
 
 ---
 
