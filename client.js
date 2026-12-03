@@ -3297,7 +3297,16 @@ window.__ModuleLoader__.load({
                         setUpdateNote(`${t('panel.update.done')} (v${result.from} → v${result.to})`)
                         setUpdateInfo(null)
                       } else {
-                        setUpdateNote(`${t('panel.update.failed')} · ${(result && (result.reason || result.detail)) || 'unknown'}`)
+                        // A failed install is the one case where the user needs the
+                        // per-mirror reasons: three hosts, one of them blocked. Show
+                        // the same row a failed check uses, with the retry button,
+                        // and put the mirror list in its tooltip.
+                        setUpdateFail({
+                          reason: (result && result.reason) || 'unknown',
+                          detail: (result && result.detail) || '',
+                          label: t('panel.update.failed'),
+                        })
+                        setUpdateInfo(null)
                       }
                     } catch (error) {
                       setUpdateNote(`${t('panel.update.failed')} · ${error && error.message ? error.message : error}`)
@@ -3314,7 +3323,7 @@ window.__ModuleLoader__.load({
                     // One line per mirror lives here: hovering shows which host
                     // said what, without pushing the panel wider.
                     title: updateFail.detail || '',
-                  }, `${t('panel.update.checkFailed')} · ${updateFail.reason}`),
+                  }, `${updateFail.label || t('panel.update.checkFailed')} · ${updateFail.reason}`),
                   h('button', {
                     type: 'button',
                     className: 'aci-update-btn',

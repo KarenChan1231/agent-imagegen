@@ -1,9 +1,14 @@
 {
-  "version": "0.12.4",
-  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.4/releases/artclaw-imagegen-0.12.4.zip",
-  "sha256": "a9f9f3664eeb1d4a436153899aae255c0139199be8ff7b7c47299fd1bcd890bf",
-  "size": 138900,
-  "publishedAt": "2026-12-03T09:48:00.374Z",
-  "notes": "详情页：把 DETAIL.md 还给英文，并让语言包声明真实路径\n\n「插件声明的详细介绍文件无效」不是因为我们没声明，而是声明指错了地址。\n\n- `locale/en.json` 与 `locale/zh.json` 里的 `meta.detail` 一直写着 `detail/DETAIL.en.md` 和 `detail/DETAIL.zh.md`——`detail/` 这个目录从来没存在过，文档在 `docs/`。宿主照声明去加载，加载不到就报那句话。\n- 布局按宿主规范归位：`docs/DETAIL.md` 是**英文默认档**，`docs/DETAIL.zh.md` 是中文（非英语一律 `DETAIL.<语言>.md`）。原来中文正文占着默认档、英文反叫 `DETAIL.en.md`，方向是反的。\n- `DETAIL.en.md` 删除：规范只认 `DETAIL.md` 与 `DETAIL.<语言>.md`，多留一份英文别名只会多一处要同步的正文。\n- 自测补三条这类「宿主契约」断言：每个语言包都必须声明 `meta.detail` 且该路径真实存在（这条是本次红点的守卫）；`DETAIL.md` 必须是英文正文、`DETAIL.zh.md` 必须是中文（按 CJK 占比判，允许英文页引用中文界面串）；打包检查额外核对「包里语言包声明的路径在包里存在」——文件在、声明错，正是这次漏掉的那一类。\n",
+  "version": "0.12.5",
+  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.5/releases/artclaw-imagegen-0.12.5.zip",
+  "sources": [
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.5/releases/artclaw-imagegen-0.12.5.zip",
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.5/artclaw-imagegen-0.12.5.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.5/releases/artclaw-imagegen-0.12.5.zip"
+  ],
+  "sha256": "9446642fa18728c97502f8b4e129dd0855d97625c7c1c2c89be32cd5a9260ba7",
+  "size": 140757,
+  "publishedAt": "2026-12-03T09:54:21.037Z",
+  "notes": "更新：zip 三条下载路径，发版时预热 CDN\n\njsDelivr 对从未缓存过的 `.zip` 一律 301 回 `raw.githubusercontent.com`，而 raw 在多数国内网络里不可达——所以只写一个下载地址，等于\"只有挂着系统代理才更新得动\"。\n\n- `latest.json` 现在带 `sources`：jsDelivr（钉版本 tag）、GitHub release download、raw 三条。客户端按序试，全部失败才报错，错误里逐个点名哪个源说了什么；旧的 `url` 字段保留并等于第一条，老客户端照旧能用。\n- 发版脚本打完包会自己拉一次 zip 并核对 sha，拉不通就明确打印\"CDN 未预热，无系统代理的用户首次更新会在下载这一步失败\"——不靠人记。\n- 安装失败也复用检查失败那一行：带「重试」按钮，悬停能看到每个源的失败原因。\n- 收尾提示补上 tag 两步：`git tag -a` 与 `git push origin v<版本>`。commit 推送不等于 tag 推送，漏了它 `@latest` 不会移动，用户会安静地看到上一版的 feed。\n",
   "minDsh": ""
 }

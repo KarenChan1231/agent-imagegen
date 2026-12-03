@@ -81,6 +81,23 @@ function feedHost(url) {
   }
 }
 const SELF_DIR = dirname(fileURLToPath(import.meta.url))
+/**
+ * Which URLs to try for one release's zip, in order.
+ *
+ * A feed may list `sources` (new) or only `url` (older feeds, and anything a user
+ * hand-edited). Both are honoured, `sources` first, duplicates dropped: the same
+ * zip mirrored on three hosts is the reason an update can survive a blocked CDN.
+ */
+function updateSources(info) {
+  const list = []
+  const push = (url) => {
+    const text = typeof url === 'string' ? url.trim() : ''
+    if (text !== '' && !list.includes(text)) list.push(text)
+  }
+  if (Array.isArray(info.sources)) for (const url of info.sources) push(url)
+  push(info.url)
+  return list
+}
 /** Files that may be replaced by an update; anything else in the folder is left alone. */
 const UPDATE_FILES = ['index.js', 'client.js', 'package.json', 'cordis.patch.yml', 'icon.svg']
 const UPDATE_DIRS = ['locale', 'docs']
@@ -1306,20 +1323,44 @@ function listFiles(dir, prefix, out) {
  * the running Host keeps the modules it already imported.
  */
 async function applyUpdate(info) {
-  if (!info || typeof info.url !== 'string' || info.url === '') return { ok: false, reason: 'no-url' }
+  if (!info) return { ok: false, reason: 'no-url' }
+  // A release is published on three hosts and only some of them work from a given
+  // network: jsDelivr answers 301 to raw.githubusercontent.com for .zip files until
+  // it has the file cached, and raw is unreachable from mainland China. So the feed
+  // lists every mirror and we take the first one that hands back bytes with the
+  // right checksum. `url` is still honoured for older feeds.
+  const urls = updateSources(info)
+  if (urls.length === 0) return { ok: false, reason: 'no-url' }
   const current = selfVersion()
   if (cmpVersion(info.version, current) <= 0) return { ok: false, reason: 'not-newer', current }
 
-  let buffer
-  try {
-    const response = await fetch(info.url, { signal: AbortSignal.timeout(120_000) })
-    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
-    buffer = Buffer.from(await response.arrayBuffer())
-  } catch (error) {
-    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  let buffer = null
+  const failures = []
+  for (const url of urls) {
+    const host = feedHost(url)
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
+      if (!response.ok) {
+        failures.push(`${host}: http-${response.status}`)
+        continue
+      }
+      const bytes = Buffer.from(await response.arrayBuffer())
+      if (typeof info.sha256 === 'string' && info.sha256 !== '' && sha256(bytes) !== info.sha256.toLowerCase()) {
+        failures.push(`${host}: checksum`)
+        continue
+      }
+      buffer = bytes
+      break
+    } catch (error) {
+      failures.push(`${host}: ${String(error && error.message ? error.message : error)}`)
+    }
   }
-  if (typeof info.sha256 === 'string' && info.sha256 !== '' && sha256(buffer) !== info.sha256.toLowerCase()) {
-    return { ok: false, reason: 'checksum' }
+  if (buffer === null) {
+    return {
+      ok: false,
+      reason: failures.some((line) => line.includes('checksum')) ? 'checksum' : 'network',
+      detail: failures.join('; '),
+    }
   }
 
   const staging = mkdtempSync(join(SELF_DIR, '.update-'))
@@ -2749,6 +2790,7 @@ export function apply(ctx, config) {
             notes: typeof latest.notes === 'string' ? latest.notes : '',
             publishedAt: typeof latest.publishedAt === 'string' ? latest.publishedAt : '',
             url: typeof latest.url === 'string' ? latest.url : '',
+            sources: updateSources(latest),
             source: feed.source || '',
           },
         })
@@ -3160,4 +3202,6 @@ export const __test = {
   writeState,
   settingsOf,
   storeSession,
+  // The mirror list a release carries, and the two ref shapes that decide it.
+  updateSources,
 }

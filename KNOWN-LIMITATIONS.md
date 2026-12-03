@@ -73,6 +73,8 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 13. **自动化测试只有脚本级**（v0.11.0 起）：`scripts/selftest.mjs` 覆盖两个 js 的语法、`package.json` / `latest.json`、真 zip 解压、纯函数决策、`state.json` 往返、以及 stub cordis ctx 下的关键路由响应形状——29 项，零网络。**没有**浏览器端 E2E：面板的 DOM / 拖拽 / 主题切换仍然只有手测。
 14. **mori 预览上限 1024 px**。本地只存 4K 原图的**路径**，面板里看到的始终是缩小图。
 15. **安装要手改两处配置**（profile 的 `package.json` + `cordis.patch.yml`）。没有 npm 分发就没有"一条命令装好"。
+16. **更新包的下载路径实际依赖系统代理**：zip 托管在 jsDelivr，`.zip` 不在其静态白名单，首次请求 301 到 `raw.githubusercontent.com`；在中国大陆等 raw 不可达的网络里，更新需要系统代理。CDN 预热后直出 200。v0.12.5 起 feed 带 `sources` 数组（jsDelivr / GitHub release download / raw 三路），客户端按序试并逐个记下失败原因；发版脚本会预热一次，不通就明确警告。
+
 
 ---
 

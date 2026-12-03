@@ -44,6 +44,10 @@ git clone https://github.com/KarenChan1231/artclaw-imagegen.git <DEST>
 - 不要改动用户 `cordis.patch.yml` 里已有的其它 MCP 行，只追加自己的。
 - 更新走插件自己的 `/api/update/apply`（校验 sha256 + 备份 + 原地替换），不要手写 `rm -rf` 式替换。
 
+## 断言要成链
+
+只断言"某个文件存在"会漏掉"声明指错地方"这一类——`detail/` vs `docs/` 就是这么漏的。断言要成链：**声明 → 路径 → 实体 → 包内**（宿主声明里写了什么、那个路径在不在、语言对不对、打出来的包里还在不在）。
+
 ## 许可
 
 AGPL-3.0-or-later。改动后若提供网络服务，需同时提供源码。

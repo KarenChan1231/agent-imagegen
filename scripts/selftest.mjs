@@ -180,13 +180,50 @@ await check('feed: the download url is jsDelivr and names this version', () => {
   // branch ref for ~12 h, and a branch snapshot taken before the release does not
   // contain this zip at all — every fresh pack would 404 for the first 12 hours.
   const want = `https://cdn.jsdelivr.net/gh/${slug}@v${version}/releases/artclaw-imagegen-${version}.zip`
-  const url = String(latest.url || '')
+  const sources = Array.isArray(latest.sources) ? latest.sources.map((url) => String(url)) : []
   assert(
-    url === want,
-    `latest.json url is ${url || '(empty)'} — expected ${want} (run node scripts/release.mjs)`,
+    sources.length >= 3,
+    `latest.json lists ${sources.length} source(s) - one blocked CDN is not a mirror, so the feed carries jsDelivr, the GitHub release asset and raw`,
   )
-  return `jsdelivr @v${version}`
+  assert(
+    sources[0] === want,
+    `first source is ${sources[0] || '(empty)'} - expected ${want} (run node scripts/release.mjs)`,
+  )
+  assert(
+    String(latest.url || '') === want,
+    // Older clients read only `url`, so the two must not drift apart.
+    `latest.json url is ${String(latest.url || '') || '(empty)'} - keep it equal to the first source for older clients`,
+  )
+  const nameless = sources.filter((url) => !url.includes(version))
+  assert(nameless.length === 0, `source(s) do not name ${version}: ${nameless.join(', ')}`)
+  const hosts = sources.map((url) => {
+    try {
+      return new URL(url).host
+    } catch {
+      return `invalid:${url}`
+    }
+  })
+  assert(new Set(hosts).size === hosts.length, `two sources share a host, so one of them is not a mirror: ${hosts.join(', ')}`)
+  return `${sources.length} sources, jsDelivr @v${version} first`
 })
+
+// jsDelivr 301s a .zip it has never seen to raw.githubusercontent.com, which is
+// unreachable from mainland China, so the /download/ path is not decoration: it is
+// what makes an update installable on a machine without a proxy.
+await check('feed: the mirror list is read in order and de-duplicated', () => {
+  const read = __test.updateSources
+  assert(typeof read === 'function', 'index.js no longer exports updateSources through __test')
+  assertEqual(
+    read({ sources: ['https://a/x.zip', 'https://b/x.zip', 'https://a/x.zip'], url: 'https://c/x.zip' }),
+    ['https://a/x.zip', 'https://b/x.zip', 'https://c/x.zip'],
+    'sources first, then url, duplicates dropped',
+  )
+  assertEqual(read({ url: 'https://c/x.zip' }), ['https://c/x.zip'], 'a feed with only url still works')
+  assertEqual(read({}), [], 'neither url nor sources means no attempt at all')
+  assertEqual(read({ sources: ['   ', 42], url: '  ' }), [], 'blank and non-string entries are dropped')
+  return 'sources then url, deduped'
+})
+
 
 // The feed itself is the other half of the same trap: reading @main tells a user
 // "you are up to date" for up to 12 hours after a release, because the branch ref

@@ -26,12 +26,14 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pluginDir = resolve(here, '..')
@@ -95,9 +97,26 @@ const size = statSync(zipPath).size
 
 copyFileSync(zipPath, join(packDir, zipName))
 
+/**
+ * Every host that carries this zip, in the order the plugin tries them.
+ *
+ * One URL is not enough. jsDelivr answers 301 to raw.githubusercontent.com for
+ * `.zip` files until it has them cached, and raw is unreachable from mainland
+ * China — so a single-URL feed means "updates only while the machine happens to
+ * have a proxy". GitHub's own release download is a third path that some networks
+ * reach when raw does not.
+ */
+const packSources = [
+  `${jsdelivrTag}/releases/${zipName}`,
+  `https://github.com/${repo}/releases/download/v${version}/${zipName}`,
+  `https://raw.githubusercontent.com/${repo}/v${version}/releases/${zipName}`,
+]
+
 const feed = {
   version,
-  url: `${jsdelivrTag}/releases/${zipName}`,
+  // Kept for older clients that only know `url`; new ones read `sources`.
+  url: packSources[0],
+  sources: packSources,
   sha256: sha,
   size,
   publishedAt: new Date().toISOString(),
@@ -147,6 +166,110 @@ await purge('latest.json', '@latest')
 // 分支引用 @main 是第二个 feed 源，滞后可以接受；能 purge 就顺带清一次，清不掉不算事。
 await purge('latest.json', '@main')
 
-console.log(`\n下一步（推送由人执行）：`)
+/**
+ * Fetch the zip once so jsDelivr stops redirecting it to raw.githubusercontent.com.
+ *
+ * Two carriers, because neither alone covers the cases: node's fetch follows the
+ * 301 to raw (fine when raw is reachable, and fast once jsDelivr has cached the
+ * file), while curl honours HTTPS_PROXY / ALL_PROXY by itself, which is how a
+ * machine behind a local proxy warms the CDN.
+ *
+ * A miss is a warning and never a failure — the release is already published; what
+ * is left is telling the person whether users without a proxy can install it.
+ */
+function proxyEnv() {
+  return process.env.HTTPS_PROXY || process.env.https_proxy || process.env.ALL_PROXY || process.env.all_proxy || ''
+}
+
+async function warmFetch(url) {
+  try {
+    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(120_000) })
+    if (!response.ok) return { ok: false, why: `http-${response.status}` }
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const got = createHash('sha256').update(bytes).digest('hex')
+    const landed = (() => {
+      try {
+        return new URL(response.url).host
+      } catch {
+        return ''
+      }
+    })()
+    if (got !== sha) return { ok: false, why: `sha mismatch (${got.slice(0, 12)}… vs ${sha.slice(0, 12)}…)` }
+    return { ok: true, bytes: bytes.length, why: '', landed }
+  } catch (error) {
+    return { ok: false, why: String(error && error.message ? error.message : error) }
+  }
+}
+
+function warmCurl(url) {
+  const out = join(tmpdir(), `artclaw-warm-${process.pid}.zip`)
+  const head = join(tmpdir(), `artclaw-warm-${process.pid}.headers`)
+  const lastStatus = () => {
+    try {
+      const lines = readFileSync(head, 'utf8').split(/\r?\n/).filter((line) => line.startsWith('HTTP/'))
+      const last = lines[lines.length - 1] || ''
+      return last.split(' ')[1] || ''
+    } catch {
+      return ''
+    }
+  }
+  try {
+    const run = spawnSync('curl.exe', ['-sSL', '--max-time', '120', '-o', out, '-D', head, url], {
+      stdio: 'ignore',
+    })
+    if (run.error) return { ok: false, why: `curl unavailable (${run.error.code || run.error.message})` }
+    if (run.status !== 0) {
+      const code = lastStatus()
+      return { ok: false, why: code ? `http-${code}` : `curl exit ${run.status}` }
+    }
+    const bytes = statSync(out).size
+    const got = createHash('sha256').update(readFileSync(out)).digest('hex')
+    if (got !== sha) return { ok: false, why: `sha mismatch (${got.slice(0, 12)}… vs ${sha.slice(0, 12)}…)` }
+    return { ok: true, bytes, why: '', landed: lastStatus() }
+  } catch (error) {
+    return { ok: false, why: error && error.message ? error.message : String(error) }
+  } finally {
+    for (const file of [out, head]) {
+      try {
+        rmSync(file, { force: true })
+      } catch {
+        /* a leftover temp file is not worth failing a release over */
+      }
+    }
+  }
+}
+
+async function warm(url) {
+  const proxy = proxyEnv()
+  if (proxy) {
+    const via = warmCurl(url)
+    if (via.ok) return { ...via, how: `curl via ${proxy}` }
+    const direct = await warmFetch(url)
+    if (direct.ok) return { ...direct, how: 'fetch, system route' }
+    return { ok: false, how: `curl via ${proxy} then fetch`, why: `${via.why}; then ${direct.why}` }
+  }
+  const direct = await warmFetch(url)
+  if (direct.ok) return { ...direct, how: 'fetch, no proxy' }
+  const via = warmCurl(url)
+  if (via.ok) return { ...via, how: 'curl, no proxy' }
+  return { ok: false, how: 'fetch then curl', why: `${direct.why}; then ${via.why}` }
+}
+
+console.log(`\nwarm    ${zipName} (${proxyEnv() ? 'proxy in env' : 'no proxy in env'})`)
+const warmed = await warm(packSources[0])
+if (warmed.ok) {
+  console.log(`warm    ok — ${warmed.bytes} B, sha256 matches, via ${warmed.how}`)
+  if (warmed.landed && !warmed.landed.includes('jsdelivr')) {
+    console.log(`warm    note — served through ${warmed.landed}; jsDelivr 301s .zip to raw until it caches it, so the first install after this may still need raw`)
+  }
+} else {
+  console.log(`warm    FAILED (${warmed.why})`)
+  console.log('warm    CDN 未预热：无系统代理的用户首次更新会在"下载"这一步失败（jsDelivr 对 .zip 首次请求 301 回 raw）')
+}
+
+console.log('')
+console.log('下一步（推送由人执行；commit 推送不等于 tag 推送）：')
 console.log(`  git add latest.json releases/ && git commit -m "release v${version}"`)
-console.log(`  git tag v${version} && git push && git push --tags`)
+console.log(`  git tag -a v${version} -m "v${version}"`)
+console.log('  git push                    # commit')
+console.log(`  git push origin v${version}  # tag —— 漏了这步，@latest 不会移动，用户会安静地看到上一版的 feed`)

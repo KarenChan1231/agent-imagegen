@@ -116,19 +116,21 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 
 检查与安装都带 `fresh`，不吃 6 小时缓存：否则重启前后两次检查会拿同一份旧 feed 给出不同结论。
 
-安装包本身托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上（`@v<版本>`）：GitHub raw 与 release assets 在国内不可达，而 jsDelivr 只能镜像 git 里真实存在的文件；而钉 tag 不只是"更规范"——`@main` 的快照是发布前的树，刚发布的包在里面根本不存在，点更新会拿到 404，tag 路径不可变、也没有缓存滞后。发版脚本会对 `@latest` 的 feed 顺带 purge 一次，失败只警告、不中断（真正决定发版成败的是 tag 与 commit）；zip 不需要 purge。
+`latest.json` 带一个 `sources` 数组：下载地址不止一条，因为**一条路径不够**。jsDelivr 对从未见过的 `.zip` 一律 301 回 `raw.githubusercontent.com`（直到它缓存过这个文件），而 raw 在国内不可达——所以只写一个 url 等于"只有挂着系统代理才更新得动"。三个源依次是 jsDelivr（`@v<版本>`）、GitHub release download（`/releases/download/v<版本>/`）、raw；客户端按序试，全部失败才报错，并把每个源的失败原因串起来放进面板的 tooltip。旧的 `url` 字段仍然保留并等于第一个源，老客户端只认它。
+
+安装包本身托管在仓库的 `releases/` 目录，第一个源的地址钉在**版本 tag** 上（`@v<版本>`）：GitHub raw 与 release assets 在国内不可达，而 jsDelivr 只能镜像 git 里真实存在的文件；而钉 tag 不只是"更规范"——`@main` 的快照是发布前的树，刚发布的包在里面根本不存在，点更新会拿到 404，tag 路径不可变、也没有缓存滞后。发版脚本会对 `@latest` 的 feed 顺带 purge 一次，失败只警告、不中断（真正决定发版成败的是 tag 与 commit）；zip 不需要 purge。
 
 ## 自测
 
 ```bash
-node scripts/selftest.mjs            # 41 项，全绿才算过
+node scripts/selftest.mjs            # 42 项，全绿才算过
 node scripts/selftest.mjs --verbose  # 逐项打印每条结论（不加就只报失败与告警）
 node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
 ```
 
 **告警不受 `--verbose` 控制**：文档漂移那条（见下）即使不带 `--verbose` 也会把 `behind the tree: …` 印出来，没有漂移时则一个字都不打。发布前最需要它说话的时刻，人恰恰不会记得加 `--verbose`。
 
-**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `36/36 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`36/37 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
+**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `37/37 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`37/38 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
 
 不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
 
