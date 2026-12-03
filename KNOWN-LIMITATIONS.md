@@ -1,6 +1,6 @@
 # 已知缺陷 / 路线图
 
-状态：`v0.10.0`（2026-12-03）。分四类：**我们这侧能修的**、**平台侧要等开放的**、**明确不做的**、**优先级**。
+状态：`v0.12.0`（2026-12-03）。分四类：**我们这侧能修的**、**平台侧要等开放的**、**明确不做的**、**优先级**。
 
 ---
 
@@ -32,9 +32,16 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 已开放：`list_library_styles` / `get_library_style` / `read_library_image` / `extract_style`（从画布节点或组提炼）/ `style_action`（save / cancel）。
 **没有**：`create_style` / `update_style` / `delete_style` / `copy_public_style` / preview / restore。服务端 `server/aesthetic.mjs` 里有这些 REST 端点，MCP 层没接。
 
-**面板的选择器 v0.12.0 已接**：`/styles` 读账号风格库（5 分钟缓存），面板一行下拉最多选 3 个 `libraryStyleIds`，跟着 `mori_generate_image` 提交，由平台解析——不需要平台再开任何写接口。剩下两块没接，都因为缺写接口：
-- **提炼/保存风格**（`extract_style` → `style_action save`）：能让用户"拿这张图当风格"存进库。技术上现在就能做，但提炼要跑一次异步分析、会花积分，面板得配一套进度与失败回滚，留到 P1 之后。
-- **`styleRunIds`（临时风格，不入库）**：只在一次任务内有效，用户看不见、也没法命名；面板的持久选择用风格库更合适，所以没做。
+**面板的选择器 v0.12.0 已接**：`/styles` 读账号风格库（5 分钟缓存），面板一行下拉最多选 3 个 `libraryStyleIds`，跟着 `mori_generate_image` 提交，由平台解析——不需要平台再开任何写接口。剩下两项：一项排期，一项**决定不做**。
+- **提炼/保存风格**（`extract_style` → `style_action save`）—— **排期，下一轮做**：能让用户"拿这张图当风格"存进库。技术上现在就能做，但要跑一次异步分析、会花积分，得配进度与失败回滚才敢上线，见下面的实现要点。
+- **`styleRunIds`（临时风格，不入库）** —— **决定不做**，不再列为待办：只在一次任务内有效，用户看不见、没法命名、重启即失，而风格库已经覆盖同一需求（还能复用、还能删）。除非平台哪天开放临时风格的命名或预览，否则不动。
+
+**提炼/保存风格的实现要点**（下一轮照这个做，别临时发明）
+1. 入口：面板风格行加「从当前画布提炼」，只在画布里确实有图时可用；点击前用一句话说清"会花一次分析积分"，要用户点确认。
+2. 两步走：`POST /style/extract {canvasId, nodeIds?, groupId?}` → `mori_extract_style`（异步，返回 runId，必须带 `clientRequestId` 做幂等）；`GET /style/extract?runId=` 轮询到完成 → 拿到提炼结果 → 面板弹一次预览让用户确认 → `POST /style/save {runId}` → `mori_style_action {action:'save', runId}`。
+3. 失败与回滚：轮询超时（默认 90s）或失败都置 `failed` 并保留 runId 供手动重试；用户取消走 `mori_style_action {action:'cancel'}`；**保存成功之前绝不写 `libraryStyleIds`**，成功之后清 `/styles` 缓存再拉一次列表。
+4. 状态放会话级（`styleRun: {runId, phase, at}`）；Host 重启后只提示"上次提炼没做完"，**不自动重试**（会重复花积分）。
+5. 平台**没有** `delete_style`，所以不能"提炼完自动入库"——一旦入库用户就删不掉，必须由用户明确点保存。
 
 搜索是按**名字 + 一句说明**在本地过滤的：平台不提供风格缩略图，77 个风格里区分"复古未来主义"和"复古未来主义 2"只能靠说明文字。
 
@@ -86,6 +93,7 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 - 把 `client.js` 混淆当"保护"：它必然以明文送到浏览器，混淆只提高阅读成本。
 - 多宿主共用一份代码包：DSH 是 cordis 插件模型，Codex / WorkBuddy 的接口差异太大，共用会两头别扭。
 - 自动把用户的历史图批量导入画廊（会瞬间刷屏）。
+- **`styleRunIds`（临时风格）**：不接。它只活一次任务、用户看不见也命名不了，风格库已经覆盖同一需求；接它只多一条看不见状态的路。除非平台开放命名/预览，否则不再评估。
 
 ---
 
@@ -95,5 +103,6 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 |---|---|
 | **已修 v0.11.0** | #4 `/sync` 画布来源（记住交给 agent 的画布、多画布、按名字认领、年轻画布首见即报、回前台立即拉）；#13 `scripts/selftest.mjs`（29 项，`--strict` 供发版用）；顺带修 `readState()` 把解析结果当 patch 传导致每次读盘清空全部会话覆盖的 bug |
 | **已修 v0.12.0** | #3 面板审美风格选择器（`/styles` + 最多 3 个 `libraryStyleIds` 跟着 `generate_image` 走，不依赖平台写接口）；selftest 加到 33 项（风格夹取、`/styles` 无凭据形状、提示词带不带 `libraryStyleIds`） |
-| **P1** | #3 剩下的两块：提炼并保存风格（`extract_style` → `style_action`，要配异步进度与失败回滚）；#2 表单缺项（`rules` 一开就能补联动） |
+| **P1** | #3 提炼并保存风格（`extract_style` → `style_action save`，按第三节的实现要点做，重点是异步进度与失败回滚）；#2 表单缺项（`rules` 一开就能补联动） |
+| **不做** | #3 里的 `styleRunIds`（理由见第三、四节，决定已定，别再当待办） |
 | **P2** | #1 建工具（等平台）；#15 npm 分发（`plugin_manager install_bundle` 一条命令装，更新交给 DSH）；#7 硬闸门（等平台批量接口） |
