@@ -1,14 +1,14 @@
 {
-  "version": "0.12.5",
-  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.5/releases/artclaw-imagegen-0.12.5.zip",
+  "version": "0.12.6",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.6/artclaw-imagegen-0.12.6.zip",
   "sources": [
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.5/releases/artclaw-imagegen-0.12.5.zip",
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.5/artclaw-imagegen-0.12.5.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.5/releases/artclaw-imagegen-0.12.5.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.6/artclaw-imagegen-0.12.6.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.6/releases/artclaw-imagegen-0.12.6.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.6/releases/artclaw-imagegen-0.12.6.zip"
   ],
-  "sha256": "9446642fa18728c97502f8b4e129dd0855d97625c7c1c2c89be32cd5a9260ba7",
-  "size": 140757,
-  "publishedAt": "2026-12-03T09:54:21.037Z",
-  "notes": "更新：zip 三条下载路径，发版时预热 CDN\n\njsDelivr 对从未缓存过的 `.zip` 一律 301 回 `raw.githubusercontent.com`，而 raw 在多数国内网络里不可达——所以只写一个下载地址，等于\"只有挂着系统代理才更新得动\"。\n\n- `latest.json` 现在带 `sources`：jsDelivr（钉版本 tag）、GitHub release download、raw 三条。客户端按序试，全部失败才报错，错误里逐个点名哪个源说了什么；旧的 `url` 字段保留并等于第一条，老客户端照旧能用。\n- 发版脚本打完包会自己拉一次 zip 并核对 sha，拉不通就明确打印\"CDN 未预热，无系统代理的用户首次更新会在下载这一步失败\"——不靠人记。\n- 安装失败也复用检查失败那一行：带「重试」按钮，悬停能看到每个源的失败原因。\n- 收尾提示补上 tag 两步：`git tag -a` 与 `git push origin v<版本>`。commit 推送不等于 tag 推送，漏了它 `@latest` 不会移动，用户会安静地看到上一版的 feed。\n",
+  "sha256": "4744f39f8189acb0148bbb92738398cbfbdc0754c3efb08d47fb4445dd8c1b0a",
+  "size": 141143,
+  "publishedAt": "2026-12-03T09:58:19.360Z",
+  "notes": "更新：把真正能下的一条排到第一\n\n上一版给 zip 找了三个镜像，但顺序是照\"直觉\"排的：jsDelivr 打头。实测（关掉代理，模拟没开 Clash）它每次都 301 回 `raw.githubusercontent.com` ——**jsDelivr 对 `.zip` 根本不做缓存，所以\"预热 CDN\"是假的**，打头只会让每次更新先失败一轮。\n\n- `sources` 改为：**GitHub Release 资产 → jsDelivr → raw**。判据不是\"哪个快\"，是哪条在无代理时能下：实测资产 200 / 140,757 B / 7.9 s / sha 对，另两条一个 301、一个不可达。`url` 跟着等于第一条。\n- 发版脚本不再\"只拉第一个源\"，改为**逐源实测并打印每一条的状态码、字节数、耗时**，至少一条通且 sha 对才算过。以前那条永远拉的是 jsDelivr，等于永远拉不通。\n- 文档改回实测结论：`KNOWN-LIMITATIONS.md` 第 16 条重写（原来那句\"CDN 预热后直出 200\"是错的）；README 发版清单加第 5 步——**建 release 时把 zip 作为资产上传**，没有资产第一条就是永久 404，而无代理的用户只有这条能下。\n- 自测加两条：`sources[0]` 必须是 `/releases/download/` 形态、`release.mjs` 的镜像顺序不能把 jsDelivr 挪回第一。\n",
   "minDsh": ""
 }

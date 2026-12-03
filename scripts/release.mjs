@@ -100,15 +100,21 @@ copyFileSync(zipPath, join(packDir, zipName))
 /**
  * Every host that carries this zip, in the order the plugin tries them.
  *
- * One URL is not enough. jsDelivr answers 301 to raw.githubusercontent.com for
- * `.zip` files until it has them cached, and raw is unreachable from mainland
- * China — so a single-URL feed means "updates only while the machine happens to
- * have a proxy". GitHub's own release download is a third path that some networks
- * reach when raw does not.
+ * The order is measured, not assumed. Without any system proxy (the common case in
+ * mainland China):
+ *
+ *   github.com/.../releases/download/...   200, 140 kB, ~8 s, sha ok   <- works
+ *   cdn.jsdelivr.net                       301 to raw every single time  <- dead
+ *   raw.githubusercontent.com              unreachable                  <- dead
+ *
+ * jsDelivr does **not** cache .zip files: it redirects them to raw on every request,
+ * forever. Warming the CDN therefore cannot help, and putting it first means every
+ * update starts by failing. The GitHub release asset only works because the pack is
+ * uploaded as a release asset — skip that upload and source 1 is a hard 404.
  */
 const packSources = [
-  `${jsdelivrTag}/releases/${zipName}`,
   `https://github.com/${repo}/releases/download/v${version}/${zipName}`,
+  `${jsdelivrTag}/releases/${zipName}`,
   `https://raw.githubusercontent.com/${repo}/v${version}/releases/${zipName}`,
 ]
 
@@ -167,67 +173,75 @@ await purge('latest.json', '@latest')
 await purge('latest.json', '@main')
 
 /**
- * Fetch the zip once so jsDelivr stops redirecting it to raw.githubusercontent.com.
+ * Ask every mirror for the zip and say what each one answered.
  *
- * Two carriers, because neither alone covers the cases: node's fetch follows the
- * 301 to raw (fine when raw is reachable, and fast once jsDelivr has cached the
- * file), while curl honours HTTPS_PROXY / ALL_PROXY by itself, which is how a
- * machine behind a local proxy warms the CDN.
+ * Warming cannot fix jsDelivr (it 301s .zip on every request, cached or not), so
+ * the useful thing at release time is not "did the first URL work" but "which URLs
+ * work at all" — the feed is only as good as the reachable ones. The verdict is
+ * "at least one mirror served bytes with the right sha256".
  *
- * A miss is a warning and never a failure — the release is already published; what
- * is left is telling the person whether users without a proxy can install it.
+ * curl comes first when a proxy is configured: curl reads HTTPS_PROXY / ALL_PROXY by
+ * itself and follows the redirect chain, while node's fetch does neither.
  */
 function proxyEnv() {
   return process.env.HTTPS_PROXY || process.env.https_proxy || process.env.ALL_PROXY || process.env.all_proxy || ''
 }
 
+function mirrorLabel(url) {
+  if (url.includes('/releases/download/')) return 'release asset'
+  if (url.includes('cdn.jsdelivr.net')) return 'jsDelivr'
+  if (url.includes('raw.githubusercontent.com')) return 'raw'
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 async function warmFetch(url) {
+  const started = Date.now()
   try {
     const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(120_000) })
-    if (!response.ok) return { ok: false, why: `http-${response.status}` }
+    const ms = Date.now() - started
+    if (!response.ok) return { ok: false, status: response.status, ms, why: `http-${response.status}` }
     const bytes = Buffer.from(await response.arrayBuffer())
     const got = createHash('sha256').update(bytes).digest('hex')
-    const landed = (() => {
-      try {
-        return new URL(response.url).host
-      } catch {
-        return ''
-      }
-    })()
-    if (got !== sha) return { ok: false, why: `sha mismatch (${got.slice(0, 12)}… vs ${sha.slice(0, 12)}…)` }
-    return { ok: true, bytes: bytes.length, why: '', landed }
+    if (got !== sha) return { ok: false, status: response.status, ms, why: `sha mismatch (${got.slice(0, 12)}…)` }
+    return { ok: true, status: response.status, bytes: bytes.length, ms, why: '' }
   } catch (error) {
-    return { ok: false, why: String(error && error.message ? error.message : error) }
+    return { ok: false, status: 0, ms: Date.now() - started, why: 'unreachable' }
   }
 }
 
 function warmCurl(url) {
   const out = join(tmpdir(), `artclaw-warm-${process.pid}.zip`)
   const head = join(tmpdir(), `artclaw-warm-${process.pid}.headers`)
+  const started = Date.now()
   const lastStatus = () => {
     try {
       const lines = readFileSync(head, 'utf8').split(/\r?\n/).filter((line) => line.startsWith('HTTP/'))
       const last = lines[lines.length - 1] || ''
-      return last.split(' ')[1] || ''
+      return Number(last.split(' ')[1]) || 0
     } catch {
-      return ''
+      return 0
     }
   }
   try {
     const run = spawnSync('curl.exe', ['-sSL', '--max-time', '120', '-o', out, '-D', head, url], {
       stdio: 'ignore',
     })
-    if (run.error) return { ok: false, why: `curl unavailable (${run.error.code || run.error.message})` }
+    const ms = Date.now() - started
+    if (run.error) return { ok: false, status: 0, ms, why: `curl unavailable (${run.error.code || run.error.message})` }
     if (run.status !== 0) {
       const code = lastStatus()
-      return { ok: false, why: code ? `http-${code}` : `curl exit ${run.status}` }
+      return { ok: false, status: code, ms, why: code ? `http-${code}` : 'unreachable' }
     }
     const bytes = statSync(out).size
     const got = createHash('sha256').update(readFileSync(out)).digest('hex')
-    if (got !== sha) return { ok: false, why: `sha mismatch (${got.slice(0, 12)}… vs ${sha.slice(0, 12)}…)` }
-    return { ok: true, bytes, why: '', landed: lastStatus() }
+    if (got !== sha) return { ok: false, status: lastStatus(), ms, why: `sha mismatch (${got.slice(0, 12)}…)` }
+    return { ok: true, status: lastStatus(), bytes, ms, why: '' }
   } catch (error) {
-    return { ok: false, why: error && error.message ? error.message : String(error) }
+    return { ok: false, status: 0, ms: Date.now() - started, why: 'unreachable' }
   } finally {
     for (const file of [out, head]) {
       try {
@@ -239,32 +253,36 @@ function warmCurl(url) {
   }
 }
 
-async function warm(url) {
+async function warmOne(url) {
   const proxy = proxyEnv()
-  if (proxy) {
-    const via = warmCurl(url)
-    if (via.ok) return { ...via, how: `curl via ${proxy}` }
-    const direct = await warmFetch(url)
-    if (direct.ok) return { ...direct, how: 'fetch, system route' }
-    return { ok: false, how: `curl via ${proxy} then fetch`, why: `${via.why}; then ${direct.why}` }
+  const order = proxy ? [warmCurl, warmFetch] : [warmFetch, warmCurl]
+  const reasons = []
+  for (const carrier of order) {
+    const result = await carrier(url)
+    if (result.ok) return result
+    reasons.push(result.why)
   }
-  const direct = await warmFetch(url)
-  if (direct.ok) return { ...direct, how: 'fetch, no proxy' }
-  const via = warmCurl(url)
-  if (via.ok) return { ...via, how: 'curl, no proxy' }
-  return { ok: false, how: 'fetch then curl', why: `${direct.why}; then ${via.why}` }
+  return { ok: false, status: 0, ms: 0, why: reasons.join(' / ') }
 }
 
-console.log(`\nwarm    ${zipName} (${proxyEnv() ? 'proxy in env' : 'no proxy in env'})`)
-const warmed = await warm(packSources[0])
-if (warmed.ok) {
-  console.log(`warm    ok — ${warmed.bytes} B, sha256 matches, via ${warmed.how}`)
-  if (warmed.landed && !warmed.landed.includes('jsdelivr')) {
-    console.log(`warm    note — served through ${warmed.landed}; jsDelivr 301s .zip to raw until it caches it, so the first install after this may still need raw`)
-  }
+console.log(`\nwarm    ${zipName} (${proxyEnv() ? `proxy ${proxyEnv()}` : 'no proxy in env'})`)
+const measured = []
+for (const [index, url] of packSources.entries()) {
+  const result = await warmOne(url)
+  measured.push(result.ok)
+  const size = result.ok ? `${result.bytes} B` : '-'
+  const status = result.status ? String(result.status) : '000'
+  const how = result.ok ? 'ok' : result.why
+  console.log(`warm    ${index + 1}. ${mirrorLabel(url).padEnd(14)} ${status.padStart(3)}  ${size.padStart(10)}  ${String(result.ms).padStart(6)} ms  ${how}`)
+}
+
+if (measured.some(Boolean)) {
+  console.log('warm    at least one mirror serves the pack and the sha256 matches')
+} else if (proxyEnv()) {
+  console.log('warm    FAILED: no mirror answered through the configured proxy — check the proxy, then rerun this line by hand')
 } else {
-  console.log(`warm    FAILED (${warmed.why})`)
-  console.log('warm    CDN 未预热：无系统代理的用户首次更新会在"下载"这一步失败（jsDelivr 对 .zip 首次请求 301 回 raw）')
+  console.log('warm    FAILED: no mirror answered without a proxy')
+  console.log('warm    note — npm-ci users without a proxy will fail at the download step; the release asset is the only mirror that normally survives, so make sure the zip is uploaded as a release asset')
 }
 
 console.log('')
@@ -273,3 +291,4 @@ console.log(`  git add latest.json releases/ && git commit -m "release v${versio
 console.log(`  git tag -a v${version} -m "v${version}"`)
 console.log('  git push                    # commit')
 console.log(`  git push origin v${version}  # tag —— 漏了这步，@latest 不会移动，用户会安静地看到上一版的 feed`)
+console.log(`  gh release create v${version} --title "v${version}" releases/${zipName}  # 只有这条源在无代理时可达`)

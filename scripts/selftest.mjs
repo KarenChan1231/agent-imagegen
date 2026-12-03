@@ -165,25 +165,33 @@ await check('latest.json agrees with package.json', () => {
   return `v${version}`
 })
 
-await check('feed: the download url is jsDelivr and names this version', () => {
+await check('feed: the first source is the release asset and names this version', () => {
   const latest = readJson(join(root, 'latest.json'))
   const version = String(latest.version || '')
   const slug = String(pkg.repository?.url || '')
     .replace(/^git\+/, '')
     .replace(/^https:\/\/github\.com\//, '')
     .replace(/\.git$/, '')
-  // GitHub raw and release assets are unreachable from mainland networks, so the
-  // only URL that matters is jsDelivr's, and it must point at releases/ inside
-  // the repo. Hand-editing latest.json is how this drifts, hence the check.
+  // Without a proxy only the GitHub release asset answers: jsDelivr 301s .zip to raw
+  // on every request and raw itself is unreachable. So the first source is the
+  // release asset - which only exists if the zip is uploaded as a release asset.
+  // Hand-editing latest.json is how this drifts, hence the check.
   //
-  // The ref must be the *tag* (@v<version>), never a branch: jsDelivr caches a
-  // branch ref for ~12 h, and a branch snapshot taken before the release does not
-  // contain this zip at all — every fresh pack would 404 for the first 12 hours.
-  const want = `https://cdn.jsdelivr.net/gh/${slug}@v${version}/releases/artclaw-imagegen-${version}.zip`
+  // Whichever host comes first, the URL is pinned to the *tag* (@v<version>), never
+  // a branch: a branch ref is cached, and a snapshot taken before the release does
+  // not contain this zip at all.
+  const want = `https://github.com/${slug}/releases/download/v${version}/artclaw-imagegen-${version}.zip`
   const sources = Array.isArray(latest.sources) ? latest.sources.map((url) => String(url)) : []
   assert(
     sources.length >= 3,
-    `latest.json lists ${sources.length} source(s) - one blocked CDN is not a mirror, so the feed carries jsDelivr, the GitHub release asset and raw`,
+    `latest.json lists ${sources.length} source(s) - one blocked CDN is not a mirror, so the feed carries the release asset, jsDelivr and raw`,
+  )
+  // Measured, not preferred: without a proxy the release asset answers 200 and both
+  // other mirrors are dead. Someone "tidying" jsDelivr back to the front would make
+  // every update start by failing, so the shape is pinned here.
+  assert(
+    /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v/.test(sources[0] || ''),
+    `first source is ${sources[0] || '(empty)'} - it must be the GitHub release asset (/releases/download/v.../), the only mirror that works without a proxy`,
   )
   assert(
     sources[0] === want,
@@ -204,12 +212,34 @@ await check('feed: the download url is jsDelivr and names this version', () => {
     }
   })
   assert(new Set(hosts).size === hosts.length, `two sources share a host, so one of them is not a mirror: ${hosts.join(', ')}`)
-  return `${sources.length} sources, jsDelivr @v${version} first`
+  return `${sources.length} sources, release asset first`
 })
 
-// jsDelivr 301s a .zip it has never seen to raw.githubusercontent.com, which is
-// unreachable from mainland China, so the /download/ path is not decoration: it is
-// what makes an update installable on a machine without a proxy.
+// jsDelivr does not cache .zip files: it answers 301 to raw on every request, so
+// "warm the CDN" was never true and the order above is what makes an update work.
+await check('feed: jsDelivr is a fallback, never the first source', () => {
+  const src = readFileSync(join(root, 'scripts', 'release.mjs'), 'utf8')
+  const at = src.indexOf('const packSources = [')
+  assert(at >= 0, 'release.mjs no longer declares packSources')
+  const block = src.slice(at, src.indexOf(']', at))
+  const order = block.match(/https:\/\/[^`'"]+/g) || []
+  assert(order.length >= 2, `packSources lists ${order.length} literal mirror(s) - the jsDelivr one is built from jsdelivrTag`)
+  assert(
+    order[0].includes('/releases/download/'),
+    `packSources puts ${order[0]} first - the release asset must come first, jsDelivr 301s .zip on every request`,
+  )
+  // The jsDelivr entry is written as `${jsdelivrTag}/releases/...`, so it carries no
+  // literal host - checking for the constant is what actually catches a deletion.
+  assert(
+    block.includes('jsdelivrTag'),
+    'packSources dropped the jsDelivr mirror entirely - keep it as a fallback',
+)
+  return 'release asset > jsDelivr > raw'
+})
+
+// The mirror list is a fallback chain - release asset first, then jsDelivr, then
+// raw - so the reader keeps the given order and only drops duplicates. Sorting it
+// by preference instead would silently undo the measurement the order encodes.
 await check('feed: the mirror list is read in order and de-duplicated', () => {
   const read = __test.updateSources
   assert(typeof read === 'function', 'index.js no longer exports updateSources through __test')
