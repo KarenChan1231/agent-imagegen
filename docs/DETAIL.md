@@ -112,23 +112,23 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 
 插件读仓库根目录的 `latest.json`，面板出现「有新版本」时点一次「更新」：校验 sha256 → 解压到临时目录 → 旧文件备份到 `.backup/<旧版本>/` → 只替换 `index.js` `client.js` `package.json` `cordis.patch.yml` `icon.svg` 与 `locale/` `docs/` → **重启 DSH 生效**。出问题就把 `.backup/<版本>/` 里的文件拷回去。
 
-**两个镜像，jsDelivr 在前**：GitHub raw 在国内网络下约 50 ms 内直接失败（连 HTTP 状态都没有），jsDelivr 能到；反过来对部分境外用户 GitHub 更快，所以两个都试，任一成功即用。**两个都失败时面板会说出来**——「检查更新失败 · network」外加一个「重试」按钮，鼠标悬停在文字上能看到每个镜像各自的失败原因。以前这条失败是一字不吐的，于是"没有更新按钮"和"确实没有新版本"在界面上长得一模一样，用户只能得出"这个功能不存在"。
+**三个源，`@latest` 在前**：检查更新先读 jsDelivr 的 `@latest`（tag 别名，即时），再 `@main`，最后 GitHub raw。**分支引用会被缓存**——jsDelivr 对 `@main` 的缓存约 12 小时，而 purge 又被节流到每小时一次，所以发布后的半天里 `@main` 返回的还是上一版 feed；`?t=` 之类的时间戳参数也绕不过去。这就是第一个源必须是 `@latest` 的原因。GitHub raw 在国内约 50 ms 内直接失败（连 HTTP 状态都没有），境外用户反而快，所以留在最后。**三个都失败时面板会说出来**——「检查更新失败 · network」外加一个「重试」按钮，鼠标悬停在文字上能看到每个源各自的失败原因（两个 jsDelivr 源会带上 `@latest` / `@main` 以区分）。以前这条失败是一字不吐的，于是"没有更新按钮"和"确实没有新版本"在界面上长得一模一样。
 
 检查与安装都带 `fresh`，不吃 6 小时缓存：否则重启前后两次检查会拿同一份旧 feed 给出不同结论。
 
-安装包本身托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 指向 jsDelivr 的同一路径——因为 GitHub raw 与 release assets 在国内不可达，而 jsDelivr 只能镜像 git 里真实存在的文件。发版脚本会顺带 purge 一次 CDN 缓存，失败只警告、不中断（真正决定发版成败的是 tag 与 commit）。
+安装包本身托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上（`@v<版本>`）：GitHub raw 与 release assets 在国内不可达，而 jsDelivr 只能镜像 git 里真实存在的文件；而钉 tag 不只是"更规范"——`@main` 的快照是发布前的树，刚发布的包在里面根本不存在，点更新会拿到 404，tag 路径不可变、也没有缓存滞后。发版脚本会对 `@latest` 的 feed 顺带 purge 一次，失败只警告、不中断（真正决定发版成败的是 tag 与 commit）；zip 不需要 purge。
 
 ## 自测
 
 ```bash
-node scripts/selftest.mjs            # 39 项，全绿才算过
+node scripts/selftest.mjs            # 40 项，全绿才算过
 node scripts/selftest.mjs --verbose  # 逐项打印每条结论（不加就只报失败与告警）
 node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
 ```
 
 **告警不受 `--verbose` 控制**：文档漂移那条（见下）即使不带 `--verbose` 也会把 `behind the tree: …` 印出来，没有漂移时则一个字都不打。发布前最需要它说话的时刻，人恰恰不会记得加 `--verbose`。
 
-**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `33/33 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`33/34 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
+**裸 clone 没有 `../dist`**（`distDir` 是仓库的兄弟目录）：五条打包检查 `skip`，汇总为 `35/35 checks passed (5 pack checks skipped — no ../dist)`。`--strict` 下只报**一次**失败（`no artclaw-imagegen-x.y.z.zip in … — build one with node scripts/release.mjs <version>`），其余四条仍 `skip` —— strict 的含义是"这是一次发布"，缺包就是错，但五行同样的话只会把它淹掉。汇总行把两种计数分开写死（`35/36 checks passed (1 failed, 4 pack checks skipped — no ../dist)`），免得有人把 `33/34` 读成"少跑了一条"。
 
 不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
 

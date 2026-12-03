@@ -175,13 +175,38 @@ await check('feed: the download url is jsDelivr and names this version', () => {
   // GitHub raw and release assets are unreachable from mainland networks, so the
   // only URL that matters is jsDelivr's, and it must point at releases/ inside
   // the repo. Hand-editing latest.json is how this drifts, hence the check.
-  const want = `https://cdn.jsdelivr.net/gh/${slug}@main/releases/artclaw-imagegen-${version}.zip`
+  //
+  // The ref must be the *tag* (@v<version>), never a branch: jsDelivr caches a
+  // branch ref for ~12 h, and a branch snapshot taken before the release does not
+  // contain this zip at all — every fresh pack would 404 for the first 12 hours.
+  const want = `https://cdn.jsdelivr.net/gh/${slug}@v${version}/releases/artclaw-imagegen-${version}.zip`
   const url = String(latest.url || '')
   assert(
     url === want,
     `latest.json url is ${url || '(empty)'} — expected ${want} (run node scripts/release.mjs)`,
   )
-  return `jsdelivr ${version}`
+  return `jsdelivr @v${version}`
+})
+
+// The feed itself is the other half of the same trap: reading @main tells a user
+// "you are up to date" for up to 12 hours after a release, because the branch ref
+// is cached. @latest is the tag alias and is served fresh. This assertion exists
+// so nobody "tidies" the list back to @main.
+await check('feed: the first mirror is the @latest tag, not a branch', () => {
+  const src = readFileSync(join(root, 'index.js'), 'utf8')
+  const start = src.indexOf('const UPDATE_FEEDS = [')
+  assert(start >= 0, 'index.js no longer declares UPDATE_FEEDS')
+  const end = src.indexOf(']', start)
+  const block = src.slice(start, end)
+  const first = (block.match(/https:\/\/[^`'"]+/) || [''])[0]
+  assert(first !== '', 'UPDATE_FEEDS is empty')
+  assert(
+    first.includes('@latest/'),
+    `first mirror is ${first} — it must be the @latest tag, not a branch (a branch is cached for ~12 h and reports a stale version)`,
+  )
+  const mirrors = block.match(/https:\/\/[^`'"]+/g) || []
+  assert(mirrors.length >= 2, `only ${mirrors.length} mirror(s): a dead or stale CDN must have a fallback`)
+  return `${mirrors.length} mirrors, first @latest`
 })
 
 // DSH's plugin detail page reads exactly one file, docs/DETAIL.md, and says the

@@ -124,9 +124,9 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 
 出问题就把 `.backup/<版本>/` 里的文件拷回去。
 
-**两个镜像，jsDelivr 在前**：GitHub raw 在国内约 50 ms 内直接失败（连 HTTP 状态都没有），jsDelivr 能到；境外用户反过来，所以两个都试、任一成功即用。**两个都失败时面板会明说**「检查更新失败 · network」并给一个「重试」按钮，悬停能看到每个镜像各自的失败原因——以前这条失败一字不吐，"没有更新按钮"和"确实没有新版本"在界面上长得一样。检查和安装都带 `fresh`，不吃 6 小时缓存。
+**三个源，`@latest` 在前**：检查更新先读 jsDelivr 的 `@latest`（tag 别名，即时），再 `@main`（分支引用，jsDelivr 会缓存约 12 小时，滞后但兜底），最后 GitHub raw（国内约 50 ms 内直接失败，连 HTTP 状态都没有；境外用户反而快）。**三个都失败时面板会明说**「检查更新失败 · network」并给一个「重试」按钮，悬停能看到每个源各自的失败原因——以前这条失败一字不吐，"没有更新按钮"和"确实没有新版本"在界面上长得一样。检查和安装都带 `fresh`，不吃 6 小时缓存。
 
-安装包托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 指向 jsDelivr 的同一路径（GitHub raw 与 release assets 在国内不可达，而 jsDelivr 只能镜像 git 里真实存在的文件）。
+安装包托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上：`.../gh/<owner>/<repo>@v<版本>/releases/artclaw-imagegen-<版本>.zip`。不能用分支引用——`@main` 的快照是发布前的树，新包在里面不存在，点更新会 404；tag 路径不可变，也没有缓存滞后。
 
 发版：`node scripts/release.mjs <version>` → 打 zip 到 `../dist/` 与 `releases/`、算 sha256、写 `latest.json`、purge 一次 CDN 缓存（失败只警告）→ 按脚本打印的 git 命令提交并打 tag。
 
@@ -135,13 +135,13 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
 
 ```bash
-node scripts/selftest.mjs            # 39 项，全绿才算过
+node scripts/selftest.mjs            # 40 项，全绿才算过
 node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
 ```
 
 `--strict` 会自己把"包里那六份文档比工作树旧"这件事**印出来**（`behind the tree: …`），不依赖 `--verbose`：发布前最需要它说话的时刻，恰恰不会记得加 `--verbose`。文档漂移只报不判——文档修复是单独 commit/push 的，本来就早于下一次打包。加 `--verbose` 才会逐项打印每条的结论。
 
-**裸 clone 没有 `../dist` 时不报红**：五条打包检查会 `skip`，汇总写成 `33/33 checks passed (5 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿五行同样的话淹掉它；汇总行会把两种计数分开写清：`33/34 checks passed (1 failed, 4 pack checks skipped — no ../dist)`。
+**裸 clone 没有 `../dist` 时不报红**：五条打包检查会 `skip`，汇总写成 `35/35 checks passed (5 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿五行同样的话淹掉它；汇总行会把两种计数分开写清：`35/36 checks passed (1 failed, 4 pack checks skipped — no ../dist)`。
 
 覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
 

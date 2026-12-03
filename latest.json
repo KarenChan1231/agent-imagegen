@@ -1,9 +1,9 @@
 {
-  "version": "0.12.2",
-  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@main/releases/artclaw-imagegen-0.12.2.zip",
-  "sha256": "18b9a74b6bb8c521cdbce4a7b978b2f679103554886f1f658427f820f154accc",
-  "size": 147867,
-  "publishedAt": "2026-12-03T09:37:56.004Z",
-  "notes": "更新走国内可达的 CDN，检查失败不再静默\n\n- 检查更新改为 jsDelivr 优先、GitHub raw 兜底（GitHub raw 在国内约 50 ms 内直接失败，连 HTTP 状态都没有）。两个源都失败时，面板会明说「检查更新失败 · network」，并给一个「重试」按钮——以前失败一字不吐，所以更新按钮看起来根本不存在。\n- 检查与安装都不再吃 6 小时缓存，重启前后看到的同一份 feed 不会再打架。\n- 安装包改由仓库里的 releases/ 托管、经 jsDelivr 分发；latest.json 的 url 指向 jsDelivr。发版脚本会顺带 purge 一次 CDN 缓存。\n- 新增 docs/DETAIL.md（DSH 详情页读的单文件）。原来只有 DETAIL.zh.md / DETAIL.en.md，详情页因此报「插件声明的详细介绍文件无效」。\n",
+  "version": "0.12.3",
+  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.3/releases/artclaw-imagegen-0.12.3.zip",
+  "sha256": "236ad58f880edaf9ed40bf88cfe2abc6d8d139d3892b73927c5b9550a7bef089",
+  "size": 149426,
+  "publishedAt": "2026-12-03T09:42:44.695Z",
+  "notes": "更新：读 tag 别名，下载钉在版本 tag 上\n\n上一版的双镜像有个时间差问题：jsDelivr 会缓存分支引用（`@main`）约 12 小时，且 purge 每小时只能生效一次——发布后的半天里，用户拉到的还是上一版 `latest.json`，面板显示\"已是最新\"。更糟的是下载地址也写在 `@main` 上，而 `@main` 的快照是发布前的树，新包在里面根本不存在，点更新会拿到 404，不是\"等一会儿就好\"。\n\n- 检查更新先读 `@latest`（tag 别名，即时），再 `@main`（滞后但兜底），最后 GitHub raw。三个源全失败才报 network，失败详情会分别点名三个镜像。\n- `latest.json` 的下载地址改为不可变的 tag 路径 `@v<版本>`，不再受任何缓存影响。发版脚本同步改了拼接方式，并且不再对 zip 做 purge（tag 路径本身不可变，没有旧副本可清）。\n- 自测新增两条断言：下载地址必须钉在 `@v<版本>`；feed 的第一个镜像必须是 `@latest` 而不是分支引用——防止下次有人\"顺手改回 @main\"。\n",
   "minDsh": ""
 }

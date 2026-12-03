@@ -59,7 +59,12 @@ if (!repo.includes('/')) {
   process.exit(1)
 }
 
-const jsdelivr = `https://cdn.jsdelivr.net/gh/${repo}@main`
+// 下载地址必须钉在 tag 上（@v<version>），不能写 @main：@main 是分支引用，
+// jsDelivr 会缓存约 12 小时，而新版本刚发布时 @main 的快照还不包含这个 zip → 404。
+// tag 路径不可变，也没有缓存滞后问题。
+const jsdelivrTag = `https://cdn.jsdelivr.net/gh/${repo}@v${version}`
+// feed 读的是 @latest（tag 别名，即时）；purge 也打这条。
+const jsdelivrFeed = `https://cdn.jsdelivr.net/gh/${repo}@latest`
 
 mkdirSync(distDir, { recursive: true })
 mkdirSync(packDir, { recursive: true })
@@ -92,7 +97,7 @@ copyFileSync(zipPath, join(packDir, zipName))
 
 const feed = {
   version,
-  url: `${jsdelivr}/releases/${zipName}`,
+  url: `${jsdelivrTag}/releases/${zipName}`,
   sha256: sha,
   size,
   publishedAt: new Date().toISOString(),
@@ -103,19 +108,23 @@ writeFileSync(join(pluginDir, 'latest.json'), `${JSON.stringify(feed, null, 2)}\
 if (feed.notes) writeFileSync(join(distDir, 'notes.md'), `${feed.notes}\n`, 'utf8')
 
 /**
- * jsDelivr caches @main for up to 12h; a purge makes the new latest.json visible
- * immediately. It is best effort — a failed purge must not fail the release,
- * because the tag and the commit are what actually matter.
+ * Purge the copy the plugin actually reads (`@latest`). Best effort: jsDelivr
+ * throttles purges to roughly one an hour and it can answer `"throttled": true`
+ * while doing nothing, so a failed purge must not fail the release — the tag and
+ * the commit are what make a version reachable at all.
+ *
+ * The zip needs no purge: its URL is pinned to an immutable tag, so there is no
+ * stale copy to invalidate.
  */
-async function purge(relPath) {
-  const url = `https://purge.jsdelivr.net/gh/${repo}@main/${relPath}`
+async function purge(relPath, ref = '@latest') {
+  const url = `https://purge.jsdelivr.net/gh/${repo}${ref}/${relPath}`
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
     const text = await response.text()
-    console.log(`purge   ${response.status} ${relPath}${response.ok ? '' : ` — ${text.slice(0, 160)}`}`)
+    console.log(`purge   ${response.status} ${ref}/${relPath}${response.ok ? '' : ` — ${text.slice(0, 160)}`}`)
     return response.ok
   } catch (error) {
-    console.warn(`purge   failed ${relPath}: ${error && error.message ? error.message : error}`)
+    console.warn(`purge   failed ${ref}/${relPath}: ${error && error.message ? error.message : error}`)
     return false
   }
 }
@@ -134,8 +143,9 @@ if (packs.length > KEEP_PACKS) {
 }
 
 console.log('')
-await purge('latest.json')
-await purge(`releases/${zipName}`)
+await purge('latest.json', '@latest')
+// 分支引用 @main 是第二个 feed 源，滞后可以接受；能 purge 就顺带清一次，清不掉不算事。
+await purge('latest.json', '@main')
 
 console.log(`\n下一步（推送由人执行）：`)
 console.log(`  git add latest.json releases/ && git commit -m "release v${version}"`)

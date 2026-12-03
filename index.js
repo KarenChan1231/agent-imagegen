@@ -42,22 +42,40 @@ const LOCAL_HEADER = 'x-artclaw-local'
  * published version + a zip URL + its sha256, and `update/apply` swaps the files
  * in place (backing up the old ones first). Nothing here needs a token.
  *
- * Two mirrors, jsDelivr first. GitHub raw is unreachable from mainland ISPs
- * (fetch fails in ~50 ms with no HTTP status at all), while jsDelivr serves the
- * same file from a CDN those networks can reach. Both are tried in order because
- * the reverse is true for some overseas users, and a mirror can be cold or rate
- * limited; a single failed host must never look like "you are up to date".
+ * Three mirrors, and the ref in each URL is a deliberate choice:
+ *   - `@latest` (the tag alias) is fetched fresh. jsDelivr caches a *branch* ref
+ *     like `@main` for about 12 hours, so right after a release `@main` still
+ *     serves the previous latest.json — the user is told "you are up to date"
+ *     while a new version exists. Purging does not help: it is throttled to
+ *     roughly once an hour, and `?t=` does not bypass the cache either.
+ *   - `@main` stays as the second try: stale by up to 12 hours, but a fallback.
+ *   - GitHub raw is unreachable from mainland ISPs (fetch fails in ~50 ms with no
+ *     HTTP status at all), while jsDelivr serves the same file from a CDN those
+ *     networks reach; the reverse holds for some overseas users.
+ * Every mirror is tried in order and every failure is named, because a single
+ * dead host must never look like "you are up to date".
+ *
+ * The zip URL inside latest.json is pinned to the *tag* (`@v<version>`), never a
+ * branch: a branch snapshot is the tree from before the release, so `@main` would
+ * 404 for every freshly published pack. A tag path is immutable and cache-safe.
  */
 const REPO = 'KarenChan1231/artclaw-imagegen'
 const UPDATE_FEEDS = [
+  `https://cdn.jsdelivr.net/gh/${REPO}@latest/latest.json`,
   `https://cdn.jsdelivr.net/gh/${REPO}@main/latest.json`,
   `https://raw.githubusercontent.com/${REPO}/main/latest.json`,
 ]
 const UPDATE_TTL_MS = 6 * 60 * 60 * 1000
-/** Host name only — the panel shows which mirror said what, not the whole URL. */
+/**
+ * Host plus ref — two jsDelivr URLs differing only in `@latest` / `@main` would
+ * otherwise both report as "cdn.jsdelivr.net" and the panel could not tell the
+ * reader which one was stale.
+ */
 function feedHost(url) {
   try {
-    return new URL(url).host
+    const parsed = new URL(url)
+    const ref = /^\/gh\/[^/]+\/[^/]+@([^/]+)\//.exec(parsed.pathname)
+    return ref && ref[1] ? `${parsed.host}@${ref[1]}` : parsed.host
   } catch {
     return String(url)
   }
