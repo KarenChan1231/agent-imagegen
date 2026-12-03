@@ -184,6 +184,29 @@ await check('zip: unpacks with the plugin reader', () => {
   return `${need.length} entries, inner version ${readJson(join(out, 'package.json')).version}`
 })
 
+// The documents the pack carries. These are compared separately from the code
+// because they drift on purpose: a doc fix is committed and pushed on its own,
+// long before the next pack. So doc drift is reported but never fatal — not
+// even under `--strict`, which exists to stop a *shipping* mistake.
+await check('zip: the shipped documents are not older than the tree', () => {
+  assert(zipPath !== '', 'no zip to unpack')
+  const out = join(scratch, 'unzipped')
+  const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.en.md']
+  const behind = []
+  for (const file of docs) {
+    let packed
+    try {
+      packed = readFileSync(join(out, file), 'utf8')
+    } catch {
+      behind.push(`${file} (absent)`)
+      continue
+    }
+    if (packed !== readFileSync(join(root, file), 'utf8')) behind.push(file)
+  }
+  if (behind.length === 0) return `${docs.length} documents agree`
+  return `behind the tree: ${behind.join(', ')} — ships with the next release`
+})
+
 await check('zip: matches the working tree', () => {
   assert(zipPath !== '', 'no zip to unpack')
   const out = join(scratch, 'unzipped')

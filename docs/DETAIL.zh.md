@@ -111,7 +111,7 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 ## 自测
 
 ```bash
-node scripts/selftest.mjs            # 29 项，全绿才算过
+node scripts/selftest.mjs            # 34 项，全绿才算过
 node scripts/selftest.mjs --verbose  # 顺带打印每项结论
 node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
 ```
@@ -121,6 +121,7 @@ node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当
 - `node --check index.js` / `client.js`——模板字符串里一个反引号、一个多余括号都在这里断。
 - `package.json` 的 name / exports / `dsh.bundle` + `dsh.client`，以及 `latest.json` 与 `package.json` 版本一致。
 - 拿 `../dist/` 里最新的真 zip，用插件自己的 `unzipTo` 解开，检查 7 个必备条目；版本相同还逐字比对 `index.js` / `client.js`（`--strict` 时不一致即失败）。
+- 包里那五份文档（`README.md` / `AGENTS.md` / `KNOWN-LIMITATIONS.md` / `docs/DETAIL.zh.md` / `docs/DETAIL.en.md`）与工作树的差异**只报不判**：文档修复是单独 commit、单独 push 的，本来就早于下一次打包，所以这条即使在 `--strict` 下也只打印 `behind the tree: …`。它挡的是"以为在测最新文档，其实读的是旧包"。
 - 纯函数：`canvasCandidates` 的优先级与上限、`youngCanvasIds`、`normalize`（`agentCanvasId` 清洗、`toolPlan.canvasId`、会话隔离）、`promptText`（关掉时必须一个字都不注入）、`cmpVersion`。
 - 磁盘往返：写一份带会话覆盖的 state 再读回来，确认覆盖没有被 `readState` 吃掉（这条防的是曾经的 `readState` 把解析结果当 patch 传、每次读盘都清空所有会话覆盖的 bug）。
 - 真路由（用 stub cordis ctx 直接调 handler）：`state` / `set` / `sync`（空、多画布、单画布）/ `gallery` / `push` / `clear` / `img` 越界 403 / 未知方法 404 / 非本地请求 403、以及 scoped section 注册与"组装提示词时记住画布"。
