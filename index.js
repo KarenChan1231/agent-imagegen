@@ -52,19 +52,52 @@ const LOCAL_HEADER = 'x-artclaw-local'
  *   - GitHub raw is unreachable from mainland ISPs (fetch fails in ~50 ms with no
  *     HTTP status at all), while jsDelivr serves the same file from a CDN those
  *     networks reach; the reverse holds for some overseas users.
- * Every mirror is tried in order and every failure is named, because a single
- * dead host must never look like "you are up to date".
+ * Every mirror is tried and every failure is named, because a single dead host
+ * must never look like "you are up to date".
+ *
+ * Finding a version happens in two stages, and the order matters:
+ *
+ *   1. `api.github.com/releases/latest` says which release *exists*. It is the
+ *      only source that knows about one the CDNs have not cached yet — jsDelivr
+ *      serves `@latest` from a cache that lags releases by minutes to hours, so
+ *      using it as the primary source once hid a whole update behind "up to date".
+ *   2. That tag's own `latest.json`, on the immutable `@v<tag>` path, carries the
+ *      sha256 and the zip mirrors. A tag path can never be a pre-release snapshot.
+ *
+ * Anything left is a fallback list, and the *newest* answer wins rather than the
+ * first: a stale mirror that returns 200 must not outrank a fresh one behind it.
  *
  * The zip URL inside latest.json is pinned to the *tag* (`@v<version>`), never a
  * branch: a branch snapshot is the tree from before the release, so `@main` would
  * 404 for every freshly published pack. A tag path is immutable and cache-safe.
  */
 const REPO = 'KarenChan1231/artclaw-imagegen'
+const GITHUB_API = `https://api.github.com/repos/${REPO}/releases/latest`
+const GITHUB_API_HOST = 'api.github.com'
 const UPDATE_FEEDS = [
   `https://cdn.jsdelivr.net/gh/${REPO}@latest/latest.json`,
   `https://cdn.jsdelivr.net/gh/${REPO}@main/latest.json`,
   `https://raw.githubusercontent.com/${REPO}/main/latest.json`,
 ]
+/** The immutable feed for one tag, e.g. `…/gh/KarenChan1231/artclaw-imagegen@v0.12.7/latest.json`. */
+function tagFeedUrl(tag) {
+  return `https://cdn.jsdelivr.net/gh/${REPO}@${String(tag || '').trim()}/latest.json`
+}
+/**
+ * The highest version among the answers we got, ties going to the earlier one.
+ *
+ * Separate from the fetch loop so it can be proved: "first answer wins" is the
+ * bug this replaced, and feeding two fake feeds is a cheaper proof than DNS.
+ */
+function newestFeed(candidates) {
+  const list = Array.isArray(candidates) ? candidates : []
+  let winner = null
+  for (const item of list) {
+    if (!item || !item.feed || typeof item.feed.version !== 'string') continue
+    if (!winner || cmpVersion(item.feed.version, winner.feed.version) > 0) winner = item
+  }
+  return winner
+}
 const UPDATE_TTL_MS = 6 * 60 * 60 * 1000
 /**
  * Host plus ref — two jsDelivr URLs differing only in `@latest` / `@main` would
@@ -1221,42 +1254,84 @@ function selfVersion() {
 
 let feedCache = { at: 0, value: null }
 
+const JSON_HEADERS = { accept: 'application/json', 'cache-control': 'no-cache' }
+
 /**
- * Reads latest.json, trying every mirror in order. `fresh` skips the 6h cache.
+ * One GET, reduced to `{ ok, value | why, ms }`.
  *
- * A failed check is *reported*, never thrown: the panel renders the reason and
- * offers a retry. `detail` carries one line per mirror so "network" is never the
- * whole answer — jsDelivr and GitHub raw fail for different reasons and only the
- * text tells them apart.
+ * Timing is part of the answer: "network" told the reader nothing, and the whole
+ * point of the three-stage lookup is that the stages fail at different speeds.
+ */
+async function timedJson(url, headers, timeoutMs) {
+  const started = Date.now()
+  try {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) })
+    const ms = Date.now() - started
+    if (!response.ok) return { ok: false, why: `http-${response.status}`, ms }
+    return { ok: true, value: await response.json(), ms }
+  } catch (error) {
+    return { ok: false, why: String(error && error.message ? error.message : error), ms: Date.now() - started }
+  }
+}
+
+/**
+ * Reads the newest published feed, in three stages, and reports every stage.
+ *
+ * `fresh` skips the 6h cache. A failed check is *reported*, never thrown: the
+ * panel renders the reason and offers a retry. `detail` carries one line per
+ * source — `host: version` when it answered, `host: http-404` when it did not —
+ * so a stale mirror and a blocked one are told apart by the text, not by luck.
  */
 async function fetchFeed(fresh) {
   const now = Date.now()
   if (!fresh && feedCache.value && now - feedCache.at < UPDATE_TTL_MS) return feedCache.value
-  const failures = []
-  for (const feedUrl of UPDATE_FEEDS) {
-    const host = feedHost(feedUrl)
-    try {
-      const response = await fetch(`${feedUrl}?t=${now}`, {
-        headers: { accept: 'application/json', 'cache-control': 'no-cache' },
-        signal: AbortSignal.timeout(10_000),
-      })
-      if (!response.ok) {
-        failures.push(`${host}: http-${response.status}`)
-        continue
-      }
-      const feed = await response.json()
-      if (!feed || typeof feed.version !== 'string') {
-        failures.push(`${host}: bad-feed`)
-        continue
-      }
-      feedCache = { at: now, value: { ok: true, feed, source: host } }
-      return feedCache.value
-    } catch (error) {
-      const message = String(error && error.message ? error.message : error)
-      failures.push(`${host}: ${message}`)
+  const notes = []
+  const candidates = []
+
+  // Stage 1: which release exists. Unauthenticated GitHub API calls are limited
+  // to 60/hour per IP, so a 403 is expected on a busy day and simply falls through.
+  const api = await timedJson(
+    GITHUB_API,
+    { accept: 'application/vnd.github+json', 'user-agent': 'artclaw-imagegen' },
+    8000,
+  )
+  const tag = api.ok ? String((api.value && api.value.tag_name) || '').trim() : ''
+  notes.push(`${GITHUB_API_HOST}: ${api.ok ? tag || 'no-tag' : api.why} (${api.ms} ms)`)
+
+  // Stage 2: that tag's own feed, on the immutable path.
+  if (tag !== '') {
+    const url = `${tagFeedUrl(tag)}?t=${now}`
+    const got = await timedJson(url, JSON_HEADERS, 10_000)
+    const host = feedHost(url)
+    if (got.ok && got.value && typeof got.value.version === 'string') {
+      notes.push(`${host}: ${got.value.version} (${got.ms} ms)`)
+      candidates.push({ feed: got.value, source: host })
+    } else {
+      notes.push(`${host}: ${got.ok ? 'bad-feed' : got.why} (${got.ms} ms)`)
     }
   }
-  return { ok: false, reason: 'network', detail: failures.join('; ') }
+
+  // Stage 3: the fallback list, all of it — the winner is the newest version, not
+  // the first 200. A mirror that lags three releases must not decision the answer.
+  for (const feedUrl of UPDATE_FEEDS) {
+    const host = feedHost(feedUrl)
+    const got = await timedJson(`${feedUrl}?t=${now}`, JSON_HEADERS, 10_000)
+    if (!got.ok) {
+      notes.push(`${host}: ${got.why} (${got.ms} ms)`)
+      continue
+    }
+    if (!got.value || typeof got.value.version !== 'string') {
+      notes.push(`${host}: bad-feed (${got.ms} ms)`)
+      continue
+    }
+    notes.push(`${host}: ${got.value.version} (${got.ms} ms)`)
+    candidates.push({ feed: got.value, source: host })
+  }
+
+  const winner = newestFeed(candidates)
+  if (!winner) return { ok: false, reason: 'network', detail: notes.join('; ') }
+  feedCache = { at: now, value: { ok: true, feed: winner.feed, source: winner.source, detail: notes.join('; ') } }
+  return feedCache.value
 }
 
 function sha256(buffer) {
@@ -2792,6 +2867,7 @@ export function apply(ctx, config) {
             url: typeof latest.url === 'string' ? latest.url : '',
             sources: updateSources(latest),
             source: feed.source || '',
+            detail: feed.detail || '',
           },
         })
       }
@@ -3195,6 +3271,12 @@ export const __test = {
   youngCanvasIds,
   unzipTo,
   cmpVersion,
+  // Update discovery: the order of the stages, the immutable tag path, and the
+  // "newest wins, not first" rule are all provable without touching the network.
+  newestFeed,
+  tagFeedUrl,
+  UPDATE_FEEDS,
+  GITHUB_API,
   seenCanvasNodes,
   // Disk round-trip: `readState` used to hand the parsed file to `normalize` as
   // a *patch*, which dropped every per-conversation override on each read.

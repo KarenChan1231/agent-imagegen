@@ -1,14 +1,14 @@
 {
-  "version": "0.12.7",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.7/artclaw-imagegen-0.12.7.zip",
+  "version": "0.12.8",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.8/artclaw-imagegen-0.12.8.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.7/artclaw-imagegen-0.12.7.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.7/releases/artclaw-imagegen-0.12.7.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.7/releases/artclaw-imagegen-0.12.7.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.8/artclaw-imagegen-0.12.8.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.8/releases/artclaw-imagegen-0.12.8.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.8/releases/artclaw-imagegen-0.12.8.zip"
   ],
-  "sha256": "d5f01ce14b2c84e761c8b6379b58f6278ab9e7c3aa61ef067cf810ceff21d8e9",
-  "size": 143366,
-  "publishedAt": "2026-12-03T10:04:42.810Z",
-  "notes": "更新：包变成可复现的，jsDelivr 的机制也写准了\n\n**包以前是不可复现的**：`Compress-Archive` 把每个文件的 mtime 写进 zip，而 `git checkout` 恢复 `releases/*.zip` 会把 mtime 刷成\"现在\"——同一棵树连打三次，三个 sha。后果不是\"有点吵\"：脚本会把新 sha 写进 `latest.json`，线上资产还是旧的，**只要有人重跑一次发版脚本，feed 与资产就永久错配，用户更新必定 sha 校验失败**。\n\n现在 `release.mjs` 自己写 zip（不再调 PowerShell）：entry 按路径排序、时间戳固定、压缩级别固定。连打三次实测同一个 sha（`537f5c3c…` / 142,286 B），插件自己的 `unzipTo` 解这个包也逐字节一致（含中文文档与 locale）。自测新增 `pack: two builds of the same tree produce the same zip`，这条才是真守卫。\n\n**jsDelivr 的机制我上一版写错了，这版按双向实测重写**：它**会**缓存 `.zip`，但首次请求未缓存的包会 301 回源，回源成功后直出 200，**生效有数十秒延迟**——\"刚拉通就立刻复测看到 301\"不等于\"永不缓存\"。同一版双向实测：直连时只有 release 资产稳（200 / 3.4 s / sha 对），走代理时它反而 000，而 jsDelivr 与 raw 反过来。三条源是互补，不是排序。\n\n- `warm()`：301 记作 `warming`（正在回源），30 秒后自动重试一次，不立刻判失败；判定仍是\"至少一条通且 sha 对\"；打印里 301 单独说明，不再和 `000` 混成一类。\n- `KNOWN-LIMITATIONS.md` 第 16 条第三版：双向实测表 + 机制说明 + 一条新限制（`releases/` 只留最近 2 版，所以钉旧版本的 `@v<旧>` 会 404；feed 只指最新，正常更新不受影响）。\n- `known` 文档与 README 同步；手工验一次\"这台机器打出来的包是不是同一个\"：`node scripts/release.mjs --pack-only out.zip` 跑两次比 sha。\n",
+  "sha256": "ede8ebb4ab8a0f8dfc5f1e80737a3917d086904a651659bf936900aa9db9b6ff",
+  "size": 131412,
+  "publishedAt": "2026-12-03T10:19:24.513Z",
+  "notes": "",
   "minDsh": ""
 }

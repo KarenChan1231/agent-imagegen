@@ -292,11 +292,64 @@ await check('feed: the mirror list is read in order and de-duplicated', () => {
 })
 
 
-// The feed itself is the other half of the same trap: reading @main tells a user
-// "you are up to date" for up to 12 hours after a release, because the branch ref
-// is cached. @latest is the tag alias and is served fresh. This assertion exists
-// so nobody "tidies" the list back to @main.
-await check('feed: the first mirror is the @latest tag, not a branch', () => {
+// Discovery has two stages and the order is the whole fix: api.github.com says
+// which release exists (jsDelivr's @latest can lag a release by hours and told a
+// user "up to date" while 0.12.7 was out), then that tag's own latest.json on the
+// immutable @v<tag> path carries the sha256 and the zip mirrors.
+await check('feed: discovery asks the release API first, then the immutable tag path', () => {
+  const src = readFileSync(join(root, 'index.js'), 'utf8')
+  const body = src.slice(src.indexOf('async function fetchFeed'), src.indexOf('function sha256'))
+  assert(body !== '', 'index.js no longer declares fetchFeed')
+  const apiAt = body.search(/timedJson\(\s*GITHUB_API/)
+  const listAt = body.indexOf('for (const feedUrl of UPDATE_FEEDS)')
+  assert(apiAt >= 0, 'fetchFeed no longer asks GITHUB_API — @latest alone reports a stale version as "up to date"')
+  assert(listAt >= 0, 'fetchFeed no longer walks UPDATE_FEEDS as a fallback')
+  assert(apiAt < listAt, 'the release API must be asked before the mirror list; a cached mirror is the slow answer')
+
+  const tag = __test.tagFeedUrl
+  assert(typeof tag === 'function', 'index.js no longer exports tagFeedUrl through __test')
+  assertEqual(tag('v0.12.7'), 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.7/latest.json', 'the tag path is built from the API tag')
+  assertEqual(tag(' v9.9.9 '), 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v9.9.9/latest.json', 'stray whitespace in tag_name is trimmed')
+  assert(
+    String(__test.GITHUB_API || '').endsWith('/releases/latest'),
+    `GITHUB_API is ${__test.GITHUB_API} — it must be the releases/latest endpoint that carries tag_name`,
+  )
+  return 'api.github.com → @v<tag>, mirrors last'
+})
+
+// "First mirror that answers wins" was the second half of the same bug: a stale
+// cache answering 200 outranked a fresher source behind it. The rule is now the
+// highest version, and a tie keeps the earlier source so the reported source is
+// stable. The route-level proof lives next to the other route checks, where the
+// stub can fake every host at once.
+await check('feed: the newest answer wins, not the first one', () => {
+  const newest = __test.newestFeed
+  assert(typeof newest === 'function', 'index.js no longer exports newestFeed through __test')
+  assertEqual(
+    newest([
+      { feed: { version: '0.12.1' }, source: 'cdn@latest' },
+      { feed: { version: '0.12.7' }, source: 'cdn@v0.12.7' },
+    ]).source,
+    'cdn@v0.12.7',
+    'the later, newer answer must win',
+  )
+  assertEqual(
+    newest([
+      { feed: { version: '0.12.7' }, source: 'first' },
+      { feed: { version: '0.12.7' }, source: 'second' },
+    ]).source,
+    'first',
+    'a tie keeps the earlier source, so the reported source is stable',
+  )
+  assertEqual(newest([]), null, 'no answers means no winner')
+  assertEqual(newest([{ feed: null }, { feed: { version: 7 } }]), null, 'junk entries are ignored, not trusted')
+  return 'newest wins, ties keep the earlier source'
+})
+
+// The fallback list is still the last line of defence, so it must keep more than
+// one mirror — and @latest in front of @main, because a branch ref is cached for
+// ~12 h and reports an older version than the tag alias.
+await check('feed: the fallback mirror list keeps @latest before a branch', () => {
   const src = readFileSync(join(root, 'index.js'), 'utf8')
   const start = src.indexOf('const UPDATE_FEEDS = [')
   assert(start >= 0, 'index.js no longer declares UPDATE_FEEDS')
@@ -306,11 +359,11 @@ await check('feed: the first mirror is the @latest tag, not a branch', () => {
   assert(first !== '', 'UPDATE_FEEDS is empty')
   assert(
     first.includes('@latest/'),
-    `first mirror is ${first} — it must be the @latest tag, not a branch (a branch is cached for ~12 h and reports a stale version)`,
+    `first fallback is ${first} — it must be the @latest tag, not a branch (a branch is cached for ~12 h and reports a stale version)`,
   )
   const mirrors = block.match(/https:\/\/[^`'"]+/g) || []
   assert(mirrors.length >= 2, `only ${mirrors.length} mirror(s): a dead or stale CDN must have a fallback`)
-  return `${mirrors.length} mirrors, first @latest`
+  return `${mirrors.length} fallback mirrors, @latest first`
 })
 
 // The plugin detail page does not look for docs/DETAIL.md on its own: the host
@@ -760,6 +813,53 @@ function routeOf(index = 0) {
 
 const main = routeOf(0)
 const call = (method, payload, options) => callOn(main, method, payload, options)
+
+// The same rule, but through the real route with every host faked: a stale @latest
+// answering 0.12.1 and a fresh tag path answering 0.12.7 side by side is exactly the
+// state the user was in, and hitting a real CDN cannot reproduce it on demand.
+await check('feed: a stale mirror cannot hide a newer release', async () => {
+  const realFetch = globalThis.fetch
+  const canned = {
+    api: { tag_name: 'v0.12.7' },
+    tag: { version: '0.12.7', url: 'https://example.test/0.12.7.zip' },
+    latest: { version: '0.12.1', url: 'https://example.test/0.12.1.zip' },
+    main: { version: '0.12.0', url: '' },
+    raw: null,
+  }
+  globalThis.fetch = async (url) => {
+    const text = String(url)
+    const key = text.includes('api.github.com')
+      ? 'api'
+      : text.includes('@v0.12.7/')
+        ? 'tag'
+        : text.includes('@latest/')
+          ? 'latest'
+          : text.includes('@main/')
+            ? 'main'
+            : 'raw'
+    const body = canned[key]
+    if (!body) return { ok: false, status: 404, json: async () => ({}) }
+    return { ok: true, status: 200, json: async () => body }
+  }
+  try {
+    const response = await call('update/check', { fresh: true })
+    const value = response.json?.value ?? {}
+    assertEqual(
+      value.latest,
+      '0.12.7',
+      `the check reported ${value.latest} while the tag path said 0.12.7 — a stale mirror won`,
+    )
+    assertEqual(value.source, 'cdn.jsdelivr.net@v0.12.7', `source is ${value.source}`)
+    assert(
+      String(value.detail || '').includes('0.12.1'),
+      `detail must name the stale answer it passed over, got: ${value.detail}`,
+    )
+    assert(String(value.detail || '').includes('api.github.com'), 'detail must name the release API stage too')
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  return 'stale @latest skipped, source reported'
+})
 
 const session = 'selftest-session'
 const stateCall = await call('state', { session })

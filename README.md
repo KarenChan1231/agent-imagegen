@@ -124,7 +124,7 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 
 出问题就把 `.backup/<版本>/` 里的文件拷回去。
 
-**三个源，`@latest` 在前**：检查更新先读 jsDelivr 的 `@latest`（tag 别名，即时），再 `@main`（分支引用，jsDelivr 会缓存约 12 小时，滞后但兜底），最后 GitHub raw（国内约 50 ms 内直接失败，连 HTTP 状态都没有；境外用户反而快）。**三个都失败时面板会明说**「检查更新失败 · network」并给一个「重试」按钮，悬停能看到每个源各自的失败原因——以前这条失败一字不吐，"没有更新按钮"和"确实没有新版本"在界面上长得一样。检查和安装都带 `fresh`，不吃 6 小时缓存。
+**发现版本要走两段，镜像只兜底**：先问 `api.github.com/.../releases/latest` 拿 `tag_name`（它最清楚发了哪一版；jsDelivr 的 `@latest` 实测曾滞后三个版本，把 0.12.4 当成最新，于是面板既不显示"有新版本"也不显示失败），再取那一版自己的 `@v<tag>/latest.json`（不可变路径，带 sha 与镜像列表）；最后才把 `@latest` / `@main` / raw 三个源全试一遍，**取版本号最大的那个**而不是第一个成功的——一个滞后的镜像返回 200 不该盖掉后面的新版本。`detail` 里逐源记 `host: version (ms)`，失败时面板会明说「检查更新失败 · network」并给「重试」，悬停能看到每个源各自的返回。检查和安装都带 `fresh`，不吃 6 小时缓存。
 
 安装包托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上：`.../gh/<owner>/<repo>@v<版本>/releases/artclaw-imagegen-<版本>.zip`。不能用分支引用——`@main` 的快照是发布前的树，新包在里面不存在，点更新会 404；tag 路径不可变，也没有缓存滞后。
 
@@ -141,13 +141,13 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
 
 ```bash
-node scripts/selftest.mjs            # 45 项，全绿才算过
+node scripts/selftest.mjs            # 48 项，全绿才算过
 node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
 ```
 
 `--strict` 会自己把"包里那六份文档比工作树旧"这件事**印出来**（`behind the tree: …`），不依赖 `--verbose`：发布前最需要它说话的时刻，恰恰不会记得加 `--verbose`。文档漂移只报不判——文档修复是单独 commit/push 的，本来就早于下一次打包。加 `--verbose` 才会逐项打印每条的结论。
 
-**裸 clone 没有 `../dist` 时不报红**：五条打包检查会 `skip`，汇总写成 `39/39 checks passed (5 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿五行同样的话淹掉它；汇总行会把两种计数分开写清：`39/40 checks passed (1 failed, 4 pack checks skipped — no ../dist)`。
+**裸 clone 没有 `../dist` 时不报红**：六条打包检查会 `skip`，汇总写成 `42/42 checks passed (6 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿六行同样的话淹掉它；汇总行会把两种计数分开写清：`42/43 checks passed (1 failed, 5 pack checks skipped — no ../dist)`。
 
 覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
 
