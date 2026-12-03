@@ -100,13 +100,15 @@ Two further patches cover first contact and background tabs:
 
 ```bash
 node scripts/selftest.mjs            # 34 checks; green or it is not done
-node scripts/selftest.mjs --verbose  # prints each verdict
+node scripts/selftest.mjs --verbose  # prints every verdict (without it, only failures and warnings)
 node scripts/selftest.mjs --strict   # treat "packed zip lags the tree" as failure
 ```
 
+**Warnings ignore `--verbose`**: the document-drift line below prints `behind the tree: …` even in a plain `--strict` run, and stays silent when nothing drifts. The moment a warning matters most is the moment nobody remembers to add `--verbose`.
+
 No browser, no DSH, no network: the script points `DSH_HOME` at a throw-away directory with no `.credentials.yaml`, so every bridge call fails locally with `no-credential` and the assertions cover **response shapes**, never platform answers. It covers `node --check` on both halves, `package.json` identity plus `latest.json` agreement, unpacking the real `../dist/` zip with the plugin's own `unzipTo` (7 required entries, and byte equality of `index.js` / `client.js` when the versions match), the pure decisions (`canvasCandidates`, `youngCanvasIds`, `normalize`, `promptText`, `cmpVersion`), a state.json round-trip that proves per-session overrides survive a read, and the real routes through a stub cordis context (`state` / `set` / `sync` / `gallery` / `push` / `clear` / `img` bounds / 404 / 403 / scoped section registration / canvas remembered at prompt assembly).
 
-The five documents the pack carries (`README.md`, `AGENTS.md`, `KNOWN-LIMITATIONS.md`, `docs/DETAIL.zh.md`, `docs/DETAIL.en.md`) are compared too, but drift there is **reported and never fatal**, not even under `--strict`: a doc fix is committed and pushed on its own, well before the next pack. The check exists so that "I am reading the current docs" is never an assumption — it prints `behind the tree: …` and tells you the pack is older than what you are looking at.
+The five documents the pack carries (`README.md`, `AGENTS.md`, `KNOWN-LIMITATIONS.md`, `docs/DETAIL.zh.md`, `docs/DETAIL.en.md`) are compared too, but drift there is **reported and never fatal**, not even under `--strict`: a doc fix is committed and pushed on its own, well before the next pack. The check exists so that "I am reading the current docs" is never an assumption — it prints `behind the tree: …` (with or without `--verbose`) and tells you the pack is older than what you are looking at.
 
 `index.js` exports a `__test` object (`normalize` / `promptText` / `canvasCandidates` / `youngCanvasIds` / `unzipTo` / `readState` / `writeState` / `settingsOf` / `storeSession` / `cmpVersion` / `seenCanvasNodes` / `DEFAULTS`) for that script only; the host never reads it.
 

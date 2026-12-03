@@ -112,9 +112,11 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 
 ```bash
 node scripts/selftest.mjs            # 34 项，全绿才算过
-node scripts/selftest.mjs --verbose  # 顺带打印每项结论
+node scripts/selftest.mjs --verbose  # 逐项打印每条结论（不加就只报失败与告警）
 node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
 ```
+
+**告警不受 `--verbose` 控制**：文档漂移那条（见下）即使不带 `--verbose` 也会把 `behind the tree: …` 印出来，没有漂移时则一个字都不打。发布前最需要它说话的时刻，人恰恰不会记得加 `--verbose`。
 
 不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
 

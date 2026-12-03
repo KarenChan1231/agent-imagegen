@@ -36,11 +36,17 @@ process.env.DSH_HOME = scratch
 const results = []
 let failures = 0
 
-async function check(name, fn) {
+// `always` is for checks whose detail is a warning rather than a verdict: a
+// silent `ok` there would be the same trap the check exists to catch, because
+// `--strict` is run without `--verbose` at exactly the moment the warning
+// matters. Such a check returns '' when there is nothing to warn about, so a
+// clean run stays quiet.
+async function check(name, fn, options = {}) {
   try {
     const detail = await fn()
     results.push({ name, ok: true })
-    console.log(`ok   ${name}${verbose && detail ? ` — ${detail}` : ''}`)
+    const speak = verbose || options.always === true
+    console.log(`ok   ${name}${speak && detail ? ` — ${detail}` : ''}`)
     return true
   } catch (cause) {
     failures += 1
@@ -203,9 +209,9 @@ await check('zip: the shipped documents are not older than the tree', () => {
     }
     if (packed !== readFileSync(join(root, file), 'utf8')) behind.push(file)
   }
-  if (behind.length === 0) return `${docs.length} documents agree`
+  if (behind.length === 0) return verbose ? `${docs.length} documents agree` : ''
   return `behind the tree: ${behind.join(', ')} — ships with the next release`
-})
+}, { always: true })
 
 await check('zip: matches the working tree', () => {
   assert(zipPath !== '', 'no zip to unpack')
