@@ -35,6 +35,14 @@ process.env.DSH_HOME = scratch
 
 const results = []
 let failures = 0
+let skips = 0
+let skipReasonShown = false
+
+// A checkout with no pack next to it is a legitimate state: `git clone` has no
+// ../dist. So those checks skip instead of failing — but `--strict` means "this
+// is a release", and a release without a pack is a mistake, so there they fail
+// with one sentence that names the fix instead of four that repeat it.
+const SKIP = Symbol('skip')
 
 // `always` is for checks whose detail is a warning rather than a verdict: a
 // silent `ok` there would be the same trap the check exists to catch, because
@@ -44,6 +52,13 @@ let failures = 0
 async function check(name, fn, options = {}) {
   try {
     const detail = await fn()
+    if (detail === SKIP) {
+      skips += 1
+      results.push({ name, ok: true, skipped: true })
+      console.log(`skip ${name}${skipReasonShown ? '' : ` — ${NO_PACK}`}`)
+      skipReasonShown = true
+      return true
+    }
     results.push({ name, ok: true })
     const speak = verbose || options.always === true
     console.log(`ok   ${name}${speak && detail ? ` — ${detail}` : ''}`)
@@ -167,13 +182,30 @@ const zipPath = (() => {
   return ranked.length ? join(distDir, ranked[ranked.length - 1].name) : ''
 })()
 
+const NO_PACK = `no artclaw-imagegen-x.y.z.zip in ${distDir} — build one with node scripts/release.mjs <version>`
+
+// Called first by every pack check. Without a pack this is a skip; under
+// `--strict` it is one failure carrying the reason and the fix, because a
+// release is exactly when a missing pack must not pass quietly. Only the first
+// pack check reports it: the run is already red, and four copies of the same
+// sentence would just bury it.
+let packStrictReported = false
+function skipPack() {
+  if (STRICT && !packStrictReported) {
+    packStrictReported = true
+    skipReasonShown = true
+    assert(false, `${NO_PACK} (--strict means "this is a release")`)
+  }
+  return SKIP
+}
+
 await check('dist: a release zip exists', () => {
-  assert(zipPath !== '', `no artclaw-imagegen-x.y.z.zip in ${distDir}`)
+  if (zipPath === '') return skipPack()
   return `${zipPath.split(/[\\/]/).pop()} (${statSync(zipPath).size} bytes)`
 })
 
 await check('zip: unpacks with the plugin reader', () => {
-  assert(zipPath !== '', 'no zip to unpack')
+  if (zipPath === '') return skipPack()
   assert(typeof unzipTo === 'function', 'index.js no longer exports unzipTo through __test')
   const out = join(scratch, 'unzipped')
   unzipTo(readFileSync(zipPath), out)
@@ -195,7 +227,7 @@ await check('zip: unpacks with the plugin reader', () => {
 // long before the next pack. So doc drift is reported but never fatal — not
 // even under `--strict`, which exists to stop a *shipping* mistake.
 await check('zip: the shipped documents are not older than the tree', () => {
-  assert(zipPath !== '', 'no zip to unpack')
+  if (zipPath === '') return skipPack()
   const out = join(scratch, 'unzipped')
   const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.en.md']
   const behind = []
@@ -214,7 +246,7 @@ await check('zip: the shipped documents are not older than the tree', () => {
 }, { always: true })
 
 await check('zip: matches the working tree', () => {
-  assert(zipPath !== '', 'no zip to unpack')
+  if (zipPath === '') return skipPack()
   const out = join(scratch, 'unzipped')
   const inner = readJson(join(out, 'package.json'))
   // Mid-release the tree is ahead of the last pack (a version bump lands first,
@@ -646,7 +678,11 @@ await check('prompt: an empty style list tells the agent to send nothing', async
 // summary
 // ---------------------------------------------------------------------------
 rmSync(scratch, { recursive: true, force: true })
-console.log(`\n${results.length - failures}/${results.length} checks passed`)
+const skipped = results.filter((row) => row.skipped === true).length
+console.log(
+  `\n${results.length - failures - skipped}/${results.length - skipped} checks passed` +
+    (skipped ? ` (${skipped} pack checks skipped — no ../dist)` : ''),
+)
 if (failures) {
   console.log('selftest FAILED')
   process.exit(1)
