@@ -1,14 +1,14 @@
 {
-  "version": "0.12.8",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.8/artclaw-imagegen-0.12.8.zip",
+  "version": "0.12.9",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.9/artclaw-imagegen-0.12.9.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.8/artclaw-imagegen-0.12.8.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.8/releases/artclaw-imagegen-0.12.8.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.8/releases/artclaw-imagegen-0.12.8.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.9/artclaw-imagegen-0.12.9.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.9/releases/artclaw-imagegen-0.12.9.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.12.9/releases/artclaw-imagegen-0.12.9.zip"
   ],
-  "sha256": "ede8ebb4ab8a0f8dfc5f1e80737a3917d086904a651659bf936900aa9db9b6ff",
-  "size": 131412,
-  "publishedAt": "2026-12-03T10:19:24.513Z",
-  "notes": "",
+  "sha256": "69342f0c0bd3724d4ea280f1de720cc6a8ae28b62be99592971e060dca7176e4",
+  "size": 131757,
+  "publishedAt": "2026-12-03T10:35:46.345Z",
+  "notes": "审美风格悬停缩略图贴边：原来按固定 268 宽度反推盒子左边缘，竖版封面右边缘离面板两百多像素；改为右边缘恒定 10px 间距，纵向跟随悬停的那一行。（另：@latest 的 tag 别名缓存滞后三版，0.12.8 起已改用 GitHub 发布接口发现版本。）",
   "minDsh": ""
 }

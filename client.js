@@ -1660,12 +1660,29 @@ window.__ModuleLoader__.load({
           return
         }
         const box = panel.getBoundingClientRect()
-        const width = 268
-        const height = 236
-        let left = box.left - width - 12
-        if (left < 8) left = Math.max(8, Math.min(window.innerWidth - width - 8, box.right + 12))
-        const top = Math.max(8, Math.min(box.top, window.innerHeight - height - 8))
-        setStylePeek({ id, src: stylePreviewSrc(id), left, top })
+        // Anchor the box's *edge* to the panel, never its left corner to a guessed
+        // width. A tall cover is much narrower than the 260px cap, so corner
+        // anchoring left a 260px hole between the thumbnail and the panel — that
+        // was the "缩略图离得有点远" report. `right` keeps a constant gap whatever
+        // the image turns out to be, and the row's own top keeps it next to the
+        // line the pointer is on instead of jumping to the panel's top edge.
+        const gap = 10
+        const capWidth = 268
+        const capHeight = 236
+        const anchor = node.getBoundingClientRect()
+        const top = Math.max(6, Math.min(anchor.top - 10, window.innerHeight - capHeight - 6))
+        if (box.left < capWidth + gap + 6) {
+          // Not enough room on the left: sit against the panel's right edge.
+          const left = Math.min(window.innerWidth - capWidth - 6, box.right + gap)
+          setStylePeek({ id, src: stylePreviewSrc(id), left, top })
+          return
+        }
+        setStylePeek({
+          id,
+          src: stylePreviewSrc(id),
+          right: Math.max(6, window.innerWidth - box.left + gap),
+          top,
+        })
       }
 
       // Creating the canvas here, not in the agent: the name the user typed is
@@ -3008,7 +3025,9 @@ window.__ModuleLoader__.load({
                 stylePeek && stylePeek.src
                   ? h('div', {
                       className: 'aci-style-peek',
-                      style: { left: `${stylePeek.left}px`, top: `${stylePeek.top}px` },
+                      style: stylePeek.right === undefined
+                        ? { left: `${stylePeek.left}px`, top: `${stylePeek.top}px` }
+                        : { right: `${stylePeek.right}px`, top: `${stylePeek.top}px` },
                     },
                       h('img', {
                         src: stylePeek.src,
