@@ -1,9 +1,9 @@
 {
-  "version": "0.10.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.10.0/artclaw-imagegen-0.10.0.zip",
-  "sha256": "00c479efef84686a81b7992abf49fa2019c518fa6eaeab30daec36993db65564",
-  "size": 116838,
-  "publishedAt": "2026-12-03T08:31:22.466Z",
-  "notes": "",
+  "version": "0.11.0",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.11.0/artclaw-imagegen-0.11.0.zip",
+  "sha256": "2fd974963f24f45ad581c51a88eb82401a996e01b5ce9edc6fbb9c494ffa08ce",
+  "size": 124705,
+  "publishedAt": "2026-12-03T08:54:26.592Z",
+  "notes": "v0.11.0\n\n## 修好的\n\n- **「最近生成」终于看得见 agent 画的图。** Host 在组装提示词时记下\"交给 agent 的那张画布\"（会话级 `agentCanvasId`），`/sync` 改成按这个顺序读：交给 agent 的画布 → 智能工具方案的画布 → 面板钉住的 → 面板这一轮送来的其它画布（可一次传多张）→ 账号默认画布，单次最多 3 张。以前空着就回落 `defaultCanvasId`，而 agent 常常画在自己新建的板上，于是图生成了、画廊是空的。\n- 面板只填了画布**名字**时，Host 按名字认领最新的同名在线画布，写进同一个字段——agent 新建画布拿到的 id 回不到面板，这条路补上了。\n- **一小时内新建的画布首次轮询就报图**。旧的\"首次见面只记种子\"会把这轮的产出当历史吞掉；老板子（上百张旧图）仍然只种子，不会刷屏。\n- 标签页切回来**立刻补一次轮询**，不用再等满 9 秒。\n- **修 `readState()`**：它把解析出来的 state 当 patch 传给 `normalize`，而 `normalize` 只认 `sessions: null`——结果每次读盘都会清空所有会话覆盖。换一个会话改参数、或仅仅一次 `/sync` 记账，别的会话的开关/画布/工具方案就被重置成全局默认。现在解析结果作为 base 传入。\n\n## 新增\n\n- `scripts/selftest.mjs`：**29 项零网络自测**。不需要浏览器、不需要 DSH、不联网——把 `DSH_HOME` 指向临时目录，所有平台调用本地返回 `no-credential`，只断言响应形状。覆盖：两个 js 的 `node --check`、`package.json` 与 `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、画布来源与 `normalize` / `promptText` 等纯函数、`state.json` 往返、以及 stub cordis ctx 下的关键路由（state / set / sync / gallery / push / clear / 越界 403 / 未知 404 / scoped section）。\n  - `--verbose` 打印每项结论；`--strict` 把\"包落后于工作树\"也算失败，发版时用。\n- `index.js` 末尾新增 `__test` 导出，**只给自测用**，Host 不读。\n\n## 文档\n\n- `docs/DETAIL.zh.md` / `docs/DETAIL.en.md`：新增「最近生成为什么找得到图（画布来源）」与「自测」两节，补全路由清单。\n- `KNOWN-LIMITATIONS.md`：#4 与 #13 标为已修并写清剩余风险（画布节点没有时间戳，只能靠画布 `createdAt` 侧判），优先级表更新。\n- `README.md`：加「自测」一节。\n\n升级后需要**重启 DSH**（Host 半边换了进程才加载）。`state.json` 结构只增不减，旧文件直接可用。\n",
   "minDsh": ""
 }

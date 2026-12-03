@@ -79,6 +79,34 @@ mori's price is asked for rather than stored: every parameter change triggers on
 
 During a batch the capsule shows `n/count` progress, the model fetches and posts each image the moment it appears, and the panel's "recent" list keeps this session's history with thumbnails, clearable per session.
 
+## How the recent list finds your images (canvas source)
+
+The recent list is filled by the panel asking the host every 9 s: `/sync` reads a canvas and turns image nodes it has not seen before into thumbnails. **Which canvas** used to be the plugin's main source of missing images — the panel only knew the board it had pinned, while the agent usually drew on a board of its own, so the image existed and the list stayed empty. The order is now:
+
+1. **The board handed to the agent** (`agentCanvasId`, per conversation). The host records it at **prompt assembly**, the only moment the coming board is known before any image exists; a smart-tool handoff (`/tool/handoff`) records it too.
+2. The smart-tool plan's board (`toolPlan.canvasId`).
+3. The board pinned in the panel (`canvasId`).
+4. Any other board the panel sent with the poll (`canvasIds`, several at once are fine).
+5. Only then the account default (`defaultCanvasId`) — the literal `default` board on the platform, not "the canvas currently open".
+
+Two further patches cover first contact and background tabs:
+
+- **Adoption by name**: when the panel only carries a name (`canvasName`), the agent creates a board with that name as the prompt tells it to, and the id it receives never travels back to the panel. The host looks the name up and adopts the **newest live match** into `agentCanvasId`.
+- **A young board reports on first sight**: normally the first read of a canvas only seeds it (otherwise a year-old board would report a hundred old nodes as "just generated"). A board created within the last hour is the exception — its nodes were drawn for this request, so they are reported.
+- **Coming back to the tab polls at once**: a hidden tab does not poll (battery, credits), but becoming visible again triggers an immediate poll instead of waiting out the interval.
+
+## Self-test
+
+```bash
+node scripts/selftest.mjs            # 29 checks; green or it is not done
+node scripts/selftest.mjs --verbose  # prints each verdict
+node scripts/selftest.mjs --strict   # treat "packed zip lags the tree" as failure
+```
+
+No browser, no DSH, no network: the script points `DSH_HOME` at a throw-away directory with no `.credentials.yaml`, so every bridge call fails locally with `no-credential` and the assertions cover **response shapes**, never platform answers. It covers `node --check` on both halves, `package.json` identity plus `latest.json` agreement, unpacking the real `../dist/` zip with the plugin's own `unzipTo` (7 required entries, and byte equality of `index.js` / `client.js` when the versions match), the pure decisions (`canvasCandidates`, `youngCanvasIds`, `normalize`, `promptText`, `cmpVersion`), a state.json round-trip that proves per-session overrides survive a read, and the real routes through a stub cordis context (`state` / `set` / `sync` / `gallery` / `push` / `clear` / `img` bounds / 404 / 403 / scoped section registration / canvas remembered at prompt assembly).
+
+`index.js` exports a `__test` object (`normalize` / `promptText` / `canvasCandidates` / `youngCanvasIds` / `unzipTo` / `readState` / `writeState` / `settingsOf` / `storeSession` / `cmpVersion` / `seenCanvasNodes` / `DEFAULTS`) for that script only; the host never reads it.
+
 ## Requirement
 
 Each platform is wired separately; a missing one only disables itself:
@@ -90,9 +118,9 @@ Without one, the panel shows an amber notice under that platform and the model w
 
 ## Implementation
 
-- **Host** (`index.js`): `webServer` prefix route `/artclaw-imagegen/api` (`state` / `set` / `gallery` / `push` / `clear` / `img`); both catalogues live in `PLATFORMS` (models, ratios, resolutions, capability flags, budget field name, tool prefix, endpoint, credential name) and `/state` returns both so a switch needs no second request; `systemPrompt.section` injects the control text through `artclawPrompt` or `moriPrompt`, plus a per-session scoped section registered in `agent/created` (same name, shadows the global one); a `pending` drop directory drained every 1.5 s into `gallery.json`.
+- **Host** (`index.js`): `webServer` prefix route `/artclaw-imagegen/api` (`state` / `set` / `quote` / `sync` / `canvases` / `canvas/create` / `gallery` / `push` / `clear` / `img` / `preview` / `assets` / `asset/import` / `tools` / `tool` / `tool/prepare` / `tool/handoff` / `tool/run` / `tool/status` / `tool/cancel` / `balance` / `save/*` / `update/check` / `update/apply`); both catalogues live in `PLATFORMS` (models, ratios, resolutions, capability flags, budget field name, tool prefix, endpoint, credential name) and `/state` returns both so a switch needs no second request; `quote` and `canvases` reach `morinet.chat/mcp` directly through `moriCall` (credential from `.credentials.yaml`, last SSE `data:` frame), never through DSH's MCP client; `systemPrompt.section` injects the control text through `artclawPrompt` or `moriPrompt`, plus a per-session scoped section registered in `agent/created` (same name, shadows the global one); a `pending` drop directory is drained every 1.5 s into `gallery.json`.
 - **Client** (`client.js`): registers `conversation.composer.dock` (in-session) and `shell.overlay` (home hero row); the panel portals to `document.body` and flips above/below the composer so it never overflows the viewport; the platform accent is one set of `--aci-acc` variables overridden on `.is-mori`, and the control grammar (grid vs slider) follows the platform capability flags.
-- Data lives in `$DSH_HOME/artclaw-imagegen/`: `state.json` (including each session's `platform` override), `gallery.json`, `gallery/`, `pending/`.
+- Data lives in `$DSH_HOME/artclaw-imagegen/`: `state.json` (each session's `platform` / `policy` / `canvasId` / `agentCanvasId` / `toolPlan` override), `gallery.json`, `gallery/`, `media/`, `pending/`. Overrides survive a host restart: `SESSION_LIMIT` is 40, evicted least-recently-used first.
 
 ## Theme
 

@@ -1,0 +1,572 @@
+#!/usr/bin/env node
+/**
+ * Self-test for artclaw-imagegen — no browser, no DSH, no network.
+ *
+ * Everything here runs on a machine that has never seen the platform: the
+ * plugin's data directory is redirected to a throw-away folder with no
+ * credentials in it, so every bridge call fails immediately with
+ * `no-credential`. That is what makes the route assertions deterministic — the
+ * response *shapes* are checked, not the platform's answers.
+ *
+ *   node scripts/selftest.mjs
+ *   node scripts/selftest.mjs --verbose
+ *
+ * Exit code 0 = every check passed.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { Readable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = resolve(here, '..')
+const verbose = process.argv.includes('--verbose')
+// `--strict` turns "the pack is behind the tree" into a failure. Default lets a
+// working tree that is mid-release pass, because only release.mjs can fix that.
+const STRICT = process.argv.includes('--strict')
+
+// Point the plugin at an empty home BEFORE importing it: no .credentials.yaml
+// means no token, which means every mori/artclaw call returns `no-credential`
+// instead of opening a socket.
+const scratch = mkdtempSync(join(tmpdir(), 'aci-selftest-'))
+process.env.DSH_HOME = scratch
+
+const results = []
+let failures = 0
+
+async function check(name, fn) {
+  try {
+    const detail = await fn()
+    results.push({ name, ok: true })
+    console.log(`ok   ${name}${verbose && detail ? ` — ${detail}` : ''}`)
+    return true
+  } catch (cause) {
+    failures += 1
+    results.push({ name, ok: false })
+    const message = cause && cause.message ? cause.message : String(cause)
+    console.log(`FAIL ${name}\n       ${message}`)
+    return false
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message)
+}
+
+/** Keep a failed assertion readable: comparing two 120 KB files must not print both. */
+function short(value, limit = 160) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  if (text === undefined) return String(value)
+  return text.length > limit ? `${text.slice(0, limit)}… (${text.length} chars)` : text
+}
+
+function asText(value) {
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+function assertEqual(actual, expected, what) {
+  if (asText(actual) === asText(expected)) return
+  throw new Error(`${what}: expected ${short(expected)}, got ${short(actual)}`)
+}
+
+function readJson(file) {
+  const text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+  try {
+    return JSON.parse(text)
+  } catch (cause) {
+    throw new Error(`${file}: ${cause.message}`)
+  }
+}
+
+const pkg = readJson(join(root, 'package.json'))
+const mod = await import('../index.js')
+const { canvasCandidates, youngCanvasIds, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
+const { readState, writeState, settingsOf } = mod.__test ?? {}
+
+// ---------------------------------------------------------------------------
+// 1. syntax
+//
+// `node --check` is the only thing that catches a backtick inside a CSS comment
+// (it truncates the template literal) or a stray bracket in a 3,400-line client
+// half. Two green checks are the floor for every release.
+// ---------------------------------------------------------------------------
+for (const file of ['index.js', 'client.js']) {
+  await check(`syntax: ${file}`, () => {
+    // A confined sandbox can refuse piped stdio (EPERM), in which case the child
+    // never starts and `stderr` is null — retry handing our own stdio to it so
+    // the check still proves something on such a machine.
+    let run = spawnSync(process.execPath, ['--check', join(root, file)], { encoding: 'utf8' })
+    if (run.error) run = spawnSync(process.execPath, ['--check', join(root, file)], { stdio: 'inherit' })
+    const why = (run.stderr || run.stdout || (run.error ? run.error.message : '')).trim()
+    assert(run.status === 0, why || `node --check exited ${run.status}`)
+    return `${statSync(join(root, file)).size} bytes`
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 2. package.json / release metadata
+//
+// The update mechanism trusts these fields: a wrong `exports` path or a missing
+// `dsh.client` block installs a plugin that never loads a panel.
+// ---------------------------------------------------------------------------
+await check('package.json: identity and exports', () => {
+  assertEqual(pkg.name, '@local/artclaw-imagegen', 'name')
+  assert(/^\d+\.\d+\.\d+/.test(pkg.version), `version is not semver: ${pkg.version}`)
+  assertEqual(pkg.type, 'module', 'type')
+  assertEqual(pkg.exports?.['.'], './index.js', 'exports["."]')
+  assertEqual(pkg.exports?.['./client'], './client.js', 'exports["./client"]')
+  return pkg.version
+})
+
+await check('package.json: dsh bundle and client', () => {
+  assertEqual(pkg.dsh?.bundle?.patch, './cordis.patch.yml', 'dsh.bundle.patch')
+  assertEqual(pkg.dsh?.client?.platform, 'web', 'dsh.client.platform')
+  assert(existsSync(join(root, 'cordis.patch.yml')), 'cordis.patch.yml is missing')
+  assert(existsSync(join(root, 'icon.svg')), 'icon.svg is missing')
+  assert(existsSync(join(root, 'locale', 'zh.json')), 'locale/zh.json is missing')
+  assert(existsSync(join(root, 'locale', 'en.json')), 'locale/en.json is missing')
+  return 'patch, icon, locales'
+})
+
+await check('latest.json agrees with package.json', () => {
+  const latest = readJson(join(root, 'latest.json'))
+  const version = String(latest.version || '')
+  assert(/^\d+\.\d+\.\d+/.test(version), `latest.json version is not semver: ${version}`)
+  assert(/^https?:\/\//.test(String(latest.url || '')), 'latest.json url is not absolute')
+  assert(/^[0-9a-f]{64}$/.test(String(latest.sha256 || '')), 'latest.json sha256 is not 64 hex chars')
+  assert(
+    version === pkg.version,
+    `latest.json says ${version} but package.json says ${pkg.version} — run: node scripts/release.mjs ${pkg.version}`,
+  )
+  return `v${version}`
+})
+
+// ---------------------------------------------------------------------------
+// 3. the real zip
+//
+// The updater ships a zip and the client half is fetched out of it, so the
+// archive itself is the artifact under test. Built from ../dist, unpacked with
+// the plugin's own reader — the same code /update/apply runs.
+// ---------------------------------------------------------------------------
+const distDir = resolve(root, '..', 'dist')
+const zipPath = (() => {
+  if (!existsSync(distDir)) return ''
+  const names = readdirSync(distDir).filter((name) => /^artclaw-imagegen-\d+\.\d+\.\d+\.zip$/.test(name))
+  const ranked = names
+    .map((name) => ({ name, v: name.match(/(\d+)\.(\d+)\.(\d+)/).slice(1).map(Number) }))
+    .sort((a, b) => a.v[0] - b.v[0] || a.v[1] - b.v[1] || a.v[2] - b.v[2])
+  return ranked.length ? join(distDir, ranked[ranked.length - 1].name) : ''
+})()
+
+await check('dist: a release zip exists', () => {
+  assert(zipPath !== '', `no artclaw-imagegen-x.y.z.zip in ${distDir}`)
+  return `${zipPath.split(/[\\/]/).pop()} (${statSync(zipPath).size} bytes)`
+})
+
+await check('zip: unpacks with the plugin reader', () => {
+  assert(zipPath !== '', 'no zip to unpack')
+  assert(typeof unzipTo === 'function', 'index.js no longer exports unzipTo through __test')
+  const out = join(scratch, 'unzipped')
+  unzipTo(readFileSync(zipPath), out)
+  const need = [
+    'index.js',
+    'client.js',
+    'package.json',
+    'cordis.patch.yml',
+    'icon.svg',
+    'locale/zh.json',
+    'locale/en.json',
+  ]
+  for (const rel of need) assert(existsSync(join(out, rel)), `zip is missing ${rel}`)
+  return `${need.length} entries, inner version ${readJson(join(out, 'package.json')).version}`
+})
+
+await check('zip: matches the working tree', () => {
+  assert(zipPath !== '', 'no zip to unpack')
+  const out = join(scratch, 'unzipped')
+  const inner = readJson(join(out, 'package.json'))
+  // Mid-release the tree is ahead of the last pack (a version bump lands first,
+  // the pack comes last), so drift is reported rather than fatal. `--strict` is
+  // for the moment the pack already exists and must not drift.
+  let drift = ''
+  if (inner.version !== pkg.version) drift = `v${inner.version} vs tree v${pkg.version}`
+  else {
+    for (const file of ['index.js', 'client.js']) {
+      const packed = readFileSync(join(out, file), 'utf8')
+      const local = readFileSync(join(root, file), 'utf8')
+      if (packed !== local) {
+        drift = `${file} differs (${packed.length} vs ${local.length} chars)`
+        break
+      }
+    }
+  }
+  if (drift === '') return `v${inner.version} is current`
+  if (STRICT) throw new Error(`zip is stale: ${drift} — run node scripts/release.mjs`)
+  return `stale: ${drift} — repack with release.mjs`
+})
+
+// ---------------------------------------------------------------------------
+// 4. pure decisions
+//
+// The "漏图" bug lived in exactly these functions, and they are pure — so they
+// are asserted directly instead of being inferred from a route's side effects.
+// ---------------------------------------------------------------------------
+await check('canvasCandidates: agent board first, account default last', () => {
+  assert(typeof canvasCandidates === 'function', 'canvasCandidates is not exported')
+  const order = canvasCandidates(
+    { agentCanvasId: 'agent-1', canvasId: 'pinned-1', toolPlan: { canvasId: 'plan-1' } },
+    ['pinned-1', 'body-1'],
+    'default-1',
+  )
+  assertEqual(order, ['agent-1', 'plan-1', 'pinned-1'], 'priority order')
+  assertEqual(canvasCandidates({}, [], 'default-1'), ['default-1'], 'falls back to the account default')
+  assertEqual(canvasCandidates({}, [], ''), [], 'no candidate at all')
+  assertEqual(canvasCandidates({ agentCanvasId: 'a', canvasId: 'b' }, ['c', 'd', 'e'], 'f').length, 3, 'capped at 3')
+  assertEqual(
+    canvasCandidates({ agentCanvasId: 'x'.repeat(200), canvasId: '  ok  ' }, [null, 7, ''], ''),
+    ['ok'],
+    'over-long ids and non-strings dropped, whitespace trimmed',
+  )
+  return order.join(' > ')
+})
+
+await check('youngCanvasIds: only recently created boards', () => {
+  assert(typeof youngCanvasIds === 'function', 'youngCanvasIds is not exported')
+  const now = Date.parse('2026-01-02T12:00:00.000Z')
+  const ids = youngCanvasIds({
+    ok: true,
+    canvases: [
+      { id: 'new', created: '2026-01-02T11:50:00.000Z' },
+      { id: 'old', created: '2025-06-01T00:00:00.000Z' },
+      { id: 'unknown', created: '' },
+      // The platform has answered with epoch milliseconds too, so both shapes
+      // must land on the same answer.
+      { id: 'epoch-new', created: now - 5 * 60_000 },
+      { id: 'epoch-old', created: now - 400 * 24 * 60 * 60_000 },
+      // A clock that runs backwards must not turn next year into "young".
+      { id: 'future', created: now + 400 * 24 * 60 * 60_000 },
+    ],
+  }, now)
+  assert(ids.has('new'), 'a board created ten minutes ago counts as young')
+  assert(!ids.has('old'), 'a board from last year does not')
+  assert(!ids.has('unknown'), 'a board with no createdAt does not')
+  assert(ids.has('epoch-new'), 'an epoch-millisecond createdAt counts as young')
+  assert(!ids.has('epoch-old'), 'an old epoch-millisecond createdAt does not')
+  assert(!ids.has('future'), 'a board from the future is not young')
+  assertEqual(youngCanvasIds({ ok: false, reason: 'no-credential' }, now).size, 0, 'a failed listing yields none')
+  return '2 of 6 young'
+})
+
+await check('normalize: agentCanvasId is sanitised, never invented', () => {
+  assert(typeof normalize === 'function', 'normalize is not exported')
+  const base = normalize({}, DEFAULTS)
+  assertEqual(base.agentCanvasId, '', 'default is empty')
+  assertEqual(normalize({ agentCanvasId: '  canvas-7  ' }, base).agentCanvasId, 'canvas-7', 'trimmed')
+  assertEqual(normalize({ agentCanvasId: 'x'.repeat(200) }, base).agentCanvasId, '', 'over-long dropped')
+  assertEqual(normalize({ agentCanvasId: 42 }, base).agentCanvasId, '', 'non-string dropped')
+  assertEqual(
+    normalize({ canvasId: 'pinned' }, normalize({ agentCanvasId: 'agent' }, base)).agentCanvasId,
+    'agent',
+    'pinning another board does not forget the agent board',
+  )
+  return 'ok'
+})
+
+await check('normalize: toolPlan keeps the canvas it will draw on', () => {
+  const base = normalize({}, DEFAULTS)
+  const plan = normalize({
+    toolPlan: { toolId: 't1', title: 'T', preparationId: 'p1', canvasId: ' c9 ', totalPoints: 12, at: 5 },
+  }, base)
+  assertEqual(plan.toolPlan.canvasId, 'c9', 'plan canvasId')
+  assertEqual(plan.toolPlan.preparationId, 'p1', 'plan preparationId')
+  assertEqual(normalize({ toolPlan: { title: 'no ids' } }, base).toolPlan, null, 'an unusable plan is dropped')
+  return plan.toolPlan.canvasId
+})
+
+await check('normalize: sessions stay isolated', () => {
+  const one = normalize({}, DEFAULTS)
+  const state = {
+    ...one,
+    sessions: {
+      's-a': normalize({ platform: 'mori', canvasId: 'a-canvas' }, one),
+      's-b': normalize({ platform: 'artclaw' }, one),
+    },
+  }
+  assertEqual(state.sessions['s-a'].platform, 'mori', 'session a platform')
+  assertEqual(state.sessions['s-b'].platform, 'artclaw', 'session b platform')
+  assertEqual(state.sessions['s-b'].canvasId, '', 'session b has no canvas')
+  assertEqual(state.platform, 'artclaw', 'global default untouched')
+  return '2 sessions'
+})
+
+await check('state: a disk round-trip keeps every conversation override', () => {
+  // The bug this guards: readState() passed the parsed file to normalize() as a
+  // *patch*, and normalize only honours `sessions: null` — so one /set in any
+  // conversation (or one /sync bookmark) wiped the switch, the board and the
+  // tool plan of every other conversation.
+  assert(typeof readState === 'function', 'readState is not exported through __test')
+  const base = normalize({}, DEFAULTS)
+  const first = settingsOf(
+    { ...base, sessions: { 's-1': normalize({ platform: 'mori', policy: 'manual', canvasId: 'board-1' }, base) } },
+    's-1',
+  )
+  assertEqual(first.canvasId, 'board-1', 'the session starts with its own board')
+  const stored = { ...base, sessions: { 's-1': { ...first, at: Date.now() } } }
+  writeState(stored)
+  const back = readState()
+  assertEqual(Object.keys(back.sessions ?? {}), ['s-1'], 'the session survived the read')
+  assertEqual(settingsOf(back, 's-1').policy, 'manual', 'the switch survived the read')
+  assertEqual(settingsOf(back, 's-1').canvasId, 'board-1', 'the board survived the read')
+  rmSync(join(scratch, 'artclaw-imagegen', 'state.json'), { force: true })
+  return '1 session'
+})
+
+await check('promptText: silent when off, names the pinned canvas when on', () => {
+  assert(typeof promptText === 'function', 'promptText is not exported')
+  assertEqual(promptText(normalize({ policy: 'off' }, DEFAULTS), { artclaw: true, mori: true }), '', 'policy off')
+  const mori = normalize({ policy: 'manual', platform: 'mori', canvasId: 'canvas-42' }, DEFAULTS)
+  const text = promptText(mori, { artclaw: true, mori: true })
+  assert(text.includes('canvas-42'), 'the pinned canvas id must appear in the prompt')
+  assert(text.length > 200, `prompt body looks empty (${text.length} chars)`)
+  return `${text.length} chars`
+})
+
+await check('cmpVersion: orders dotted versions', () => {
+  assert(cmpVersion('0.10.0', '0.9.0') === 1, '0.10.0 > 0.9.0')
+  assert(cmpVersion('0.10.0', '0.10.0') === 0, 'equal')
+  assert(cmpVersion('0.9.1', '0.10.0') === -1, '0.9.1 < 0.10.0')
+  return 'ok'
+})
+
+// ---------------------------------------------------------------------------
+// 5. routes on a stub cordis ctx
+//
+// The Host half is an HTTP handler and the panel is its only client. Driving the
+// real handler catches what `node --check` cannot: a 500 from a bad state read,
+// an envelope missing `ok`, a body that is not JSON.
+// ---------------------------------------------------------------------------
+const routes = []
+const sections = []
+const handlers = {}
+const tools = [
+  { name: 'mcp__artclaw__models_list' },
+  { name: 'mcp__mori__mori_generate_image' },
+]
+
+function stubCtx(extra = {}) {
+  return {
+    effect: (fn) => {
+      const dispose = fn()
+      return typeof dispose === 'function' ? dispose : () => {}
+    },
+    get: (name) => (name === 'tools' ? { definitions: () => tools } : null),
+    webServer: { register: (route) => (routes.push(route), () => {}) },
+    systemPrompt: { section: (section) => (sections.push(section), () => {}) },
+    on: (event, fn) => ((handlers[event] ??= []).push(fn), () => {}),
+    logger: { debug() {}, info() {}, warn() {}, error() {} },
+    ...extra,
+  }
+}
+
+mod.apply(stubCtx(), {})
+
+function fakeRes() {
+  const out = { status: 0, body: '', headers: {} }
+  return {
+    out,
+    setHeader(k, v) { out.headers[String(k).toLowerCase()] = v },
+    getHeader(k) { return out.headers[String(k).toLowerCase()] },
+    writeHead(status) { out.status = status; return this },
+    write(chunk) { out.body += String(chunk); return true },
+    end(chunk) {
+      if (chunk !== undefined) out.body += String(chunk)
+      out.done = true
+      return this
+    },
+    on() { return this },
+    once() { return this },
+    destroy() {},
+  }
+}
+
+async function callOn(route, method, payload = {}, options = {}) {
+  const res = fakeRes()
+  const body = Buffer.from(JSON.stringify(payload ?? {}), 'utf8')
+  const req = Readable.from(body.length ? [body] : [])
+  req.url = `/artclaw-imagegen/api/${method}${options.query ?? ''}`
+  req.method = options.method ?? 'POST'
+  req.headers = { 'content-type': 'application/json', host: '127.0.0.1', 'content-length': String(body.length) }
+  if (options.local !== false) req.headers['x-artclaw-local'] = '1'
+  req.socket = { remoteAddress: options.remote ?? '127.0.0.1', localAddress: '127.0.0.1' }
+  await route.handler(req, res)
+  let json = null
+  try {
+    json = JSON.parse(res.out.body || 'null')
+  } catch {
+    json = null
+  }
+  return { status: res.out.status, json, text: res.out.body }
+}
+
+function routeOf(index = 0) {
+  const route = routes[index]
+  if (!route || route.path !== '/artclaw-imagegen/api') throw new Error('the /artclaw-imagegen/api route was never registered')
+  return route
+}
+
+const main = routeOf(0)
+const call = (method, payload, options) => callOn(main, method, payload, options)
+
+const session = 'selftest-session'
+const stateCall = await call('state', { session })
+
+await check('route: state', () => {
+  assertEqual(stateCall.status, 200, 'status')
+  assertEqual(stateCall.json?.ok, true, 'envelope ok')
+  const value = stateCall.json?.value
+  assert(value && typeof value === 'object', 'state has no value')
+  assert(typeof value.platform === 'string', 'platform is missing')
+  assert(Array.isArray(value.models) && value.models.length > 0, 'the model catalogue is empty')
+  const ids = (value.platforms || []).map((entry) => entry.id)
+  assert(ids.includes('artclaw') && ids.includes('mori'), `platforms: ${ids.join(',')}`)
+  assertEqual(typeof value.mcpReady, 'boolean', 'mcpReady')
+  assertEqual(typeof value.mcpReadyByPlatform, 'object', 'mcpReadyByPlatform')
+  return `${value.platform}, ${value.models.length} models`
+})
+
+const setCall = await call('set', { session, patch: { platform: 'mori', canvasId: 'canvas-pinned' } })
+
+await check('route: set switches platform per session', () => {
+  assertEqual(setCall.status, 200, 'status')
+  assertEqual(setCall.json?.value?.state?.platform, 'mori', 'session platform')
+  assertEqual(setCall.json?.value?.state?.canvasId, 'canvas-pinned', 'pinned canvas')
+  assert(setCall.json?.value?.state?.quality !== undefined, 'mori exposes a quality slot')
+  return 'mori'
+})
+
+const syncEmpty = await call('sync', { session: 'selftest-empty' })
+const syncGiven = await call('sync', { session, canvasIds: ['canvas-a', 'canvas-b'] })
+const syncLegacy = await call('sync', { session, canvasId: 'canvas-legacy' })
+const galleryCall = await call('gallery', { session })
+const pushCall = await call('push', { jobId: 'selftest-job', session, status: 'failed', model: 'mori', count: 1 })
+const clearCall = await call('clear', { session })
+const imgCall = await call('img', {}, { method: 'GET', query: '?f=not-a-real-file.jpg' })
+const missingCall = await call('definitely-not-a-route', {})
+
+await check('route: sync without a canvas reports no-canvas', () => {
+  assertEqual(syncEmpty.status, 200, 'status')
+  assertEqual(syncEmpty.json?.value?.ok, false, 'value.ok')
+  assertEqual(syncEmpty.json?.value?.reason, 'no-canvas', 'reason')
+  return 'no-canvas'
+})
+
+await check('route: sync accepts several canvases and echoes them', () => {
+  assertEqual(syncGiven.status, 200, 'status')
+  const value = syncGiven.json?.value
+  assert(value && typeof value === 'object', 'sync has no value')
+  // The pinned board leads, then the ones the panel named: the panel's own
+  // canvas is a candidate, never a replacement for it.
+  assertEqual(value.canvasIds, ['canvas-pinned', 'canvas-a', 'canvas-b'], 'canvasIds')
+  assertEqual(value.canvasId, 'canvas-pinned', 'the first one is the reported canvas')
+  assertEqual(Array.isArray(value.fresh), true, 'fresh is an array')
+  assertEqual(value.fresh.length, 0, 'no credential means no fresh images')
+  assertEqual(typeof value.seeded, 'boolean', 'seeded is a boolean')
+  return value.canvasIds.join(',')
+})
+
+await check('route: sync still honours a single canvasId', () => {
+  assertEqual(syncLegacy.json?.value?.canvasIds, ['canvas-pinned', 'canvas-legacy'], 'legacy payload')
+  return 'canvas-legacy'
+})
+
+await check('route: gallery', () => {
+  assertEqual(galleryCall.status, 200, 'status')
+  assertEqual(Array.isArray(galleryCall.json?.value?.jobs), true, 'jobs is an array')
+  return `${galleryCall.json.value.jobs.length} jobs`
+})
+
+await check('route: push and clear answer ok', () => {
+  assertEqual(pushCall.status, 200, 'push status')
+  assertEqual(pushCall.json?.ok, true, 'push envelope')
+  assertEqual(clearCall.status, 200, 'clear status')
+  assertEqual(clearCall.json?.ok, true, 'clear envelope')
+  return 'ok'
+})
+
+await check('route: img refuses a file outside the gallery', () => {
+  assert(imgCall.status >= 400, `expected an error status, got ${imgCall.status}`)
+  return String(imgCall.status)
+})
+
+await check('route: an unknown method is 404', () => {
+  assertEqual(missingCall.status, 404, 'status')
+  return '404'
+})
+
+await check('route: a guarded ctx rejects a non-local request', async () => {
+  // Registered second, so it is a different route object with its own closure
+  // over a ctx that owns the connection service.
+  mod.apply(stubCtx({ connection: { requestRejection: () => ({ status: 403 }) } }), {})
+  const guarded = routeOf(routes.length - 1)
+  assert(guarded !== main, 'the guarded ctx registered no new route')
+  const blocked = await callOn(guarded, 'state', {}, { local: false, remote: '10.1.2.3' })
+  assertEqual(blocked.status, 403, 'a remote request must be refused')
+  const allowed = await callOn(guarded, 'state', {}, { local: true })
+  assertEqual(allowed.status, 200, 'a local request still answers')
+  return '403 / 200'
+})
+
+await check('prompt: a scoped section is registered per agent', () => {
+  assert(sections.length > 0, 'no systemPrompt section was registered')
+  assert(Array.isArray(handlers['agent/created']) && handlers['agent/created'].length > 0, 'agent/created listener')
+  const scoped = { text: null }
+  // Listener 0 belongs to the first apply(), which owns the live state; later
+  // applies (the guarded ctx below) keep their own closures.
+  handlers['agent/created'][0].call(
+    { ctx: stubCtx({ systemPrompt: { section: (section) => ((scoped.text = section), () => {}) } }) },
+    { agent: { id: 'selftest-agent', ctx: null } },
+  )
+  assert(scoped.text !== null, 'the scoped section was not registered')
+  assertEqual(typeof scoped.text.text, 'function', 'the scoped section has no text()')
+  assertEqual(typeof scoped.text.text(), 'string', 'text() must return a string')
+  return 'registered'
+})
+
+await check('prompt: assembling it remembers the canvas handed to the agent', async () => {
+  // A fresh conversation with a pinned canvas: assembling the prompt must both
+  // say the id and remember it — that memory is what the gallery poll reads.
+  const id = 'selftest-remember'
+  await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', canvasId: 'canvas-remembered' } })
+  const scoped = { text: null }
+  handlers['agent/created'][0].call(
+    { ctx: stubCtx({ systemPrompt: { section: (section) => ((scoped.text = section), () => {}) } }) },
+    { agent: { id, ctx: null } },
+  )
+  const text = scoped.text.text()
+  assert(text.includes('canvas-remembered'), 'the prompt must name the pinned canvas')
+  const disk = readJson(join(scratch, 'artclaw-imagegen', 'state.json'))
+  assertEqual(disk.sessions[id]?.agentCanvasId, 'canvas-remembered', 'the host must remember it for the poll')
+  return 'remembered'
+})
+
+await check('prompt: the remembered canvas is what sync reads first', async () => {
+  const id = 'selftest-remember'
+  const reply = await call('sync', { session: id })
+  assertEqual(reply.status, 200, 'status')
+  assertEqual(reply.json?.value?.canvasIds, ['canvas-remembered'], 'sync must follow the agent board')
+  return 'canvas-remembered'
+})
+
+// ---------------------------------------------------------------------------
+// summary
+// ---------------------------------------------------------------------------
+rmSync(scratch, { recursive: true, force: true })
+console.log(`\n${results.length - failures}/${results.length} checks passed`)
+if (failures) {
+  console.log('selftest FAILED')
+  process.exit(1)
+}
+console.log('selftest passed')
+process.exit(0)

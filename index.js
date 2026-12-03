@@ -415,6 +415,11 @@ async function listCanvases(fresh = false) {
       // name" is how a name-based canvas resolves to one id. ISO strings sort
       // lexicographically, so no Date parsing is needed.
       updated: String(row.updatedAt ?? ''),
+      // Created-at separates "a board this task just made" from "a board with a
+      // year of history": the first one's existing nodes are this run's output.
+      // Passed through as the platform gave it (ISO string or epoch number);
+      // youngCanvasIds accepts both.
+      created: row.createdAt ?? '',
     })).filter((row) => row.id !== ''),
   }
   canvasCache.set('list', { at: Date.now(), value })
@@ -896,7 +901,7 @@ async function captureRunImages(canvasId, run, saveTarget) {
  */
 const seenCanvasNodes = new Map()
 
-async function syncCanvas(canvasId, saveTarget) {
+async function syncCanvas(canvasId, saveTarget, options = {}) {
   const read = await moriCall('mori_read_canvas', { canvasId }, TOOL_TIMEOUT_MS)
   if (!read.ok) return { ok: false, reason: read.reason, detail: read.detail }
   const canvas = read.value || {}
@@ -907,12 +912,17 @@ async function syncCanvas(canvasId, saveTarget) {
   const current = new Set(imageNodes.map((node) => node.id))
   const before = seenCanvasNodes.get(canvasId)
   seenCanvasNodes.set(canvasId, current)
-  // First sighting of a canvas only learns what is already there; recording a
-  // hundred old nodes as "just generated" would be worse than showing none.
-  if (!before) return { ok: true, seeded: true, revision: canvas.revision ?? null, total: current.size, fresh: [] }
+  // First sighting of a canvas normally only learns what is already there;
+  // recording a hundred old nodes as "just generated" would be worse than
+  // showing none. A canvas the agent created minutes ago is the exception: its
+  // handful of nodes were drawn for this very request, so a first sighting on a
+  // young board reports them instead of swallowing the first round.
+  if (before === undefined && options.reportSeed !== true) {
+    return { ok: true, seeded: true, revision: canvas.revision ?? null, total: current.size, fresh: [] }
+  }
   const fresh = []
   for (const node of imageNodes) {
-    if (before.has(node.id)) continue
+    if (before && before.has(node.id)) continue
     const assetId = node.data.assetId
     // A run that already passed through this plugin captured the same asset
     // under a `tool-…` job; one thumbnail per asset is enough.
@@ -952,6 +962,118 @@ async function syncCanvas(canvasId, saveTarget) {
     fresh.push({ assetId, file, saved })
   }
   return { ok: true, seeded: false, revision: canvas.revision ?? null, total: current.size, fresh }
+}
+
+/** Reading more than a few boards per poll costs more than it can ever show. */
+const SYNC_CANVAS_LIMIT = 3
+
+/**
+ * A board created this recently holds this task's images; one with a year of
+ * history does not. An hour is generous enough to cover a long generation run
+ * and short enough to never catch yesterday's session.
+ */
+const YOUNG_CANVAS_MS = 60 * 60_000
+
+/**
+ * Which canvases one poll should read, most-likely first.
+ *
+ * The old order started at `defaultCanvasId`, which is a literal old board
+ * rather than "the one being drawn on", so a run that wrote anywhere else left
+ * 最近生成 empty. The agent's own board comes first now: it is the only id that
+ * follows the images. Then what the user pinned, then whatever the caller named,
+ * and the account default last, so its behaviour is still covered.
+ */
+function canvasCandidates(settings, requested, fallback) {
+  const out = []
+  const push = (id) => {
+    const value = typeof id === 'string' ? id.trim() : ''
+    if (value === '' || value.length > 120 || out.includes(value)) return
+    out.push(value)
+  }
+  push(settings && settings.agentCanvasId)
+  push(settings && settings.toolPlan && settings.toolPlan.canvasId)
+  push(settings && settings.canvasId)
+  for (const id of Array.isArray(requested) ? requested : []) push(id)
+  push(fallback)
+  return out.slice(0, SYNC_CANVAS_LIMIT)
+}
+
+/** The boards this account created so recently that their images are new. */
+function youngCanvasIds(listed, now = Date.now()) {
+  const ids = new Set()
+  if (!listed || !listed.ok) return ids
+  for (const row of listed.canvases) {
+    // The platform has answered with both an ISO string and an epoch number
+    // across versions; an unreadable value means "unknown age", never "young".
+    const at = typeof row.created === 'number' ? row.created : Date.parse(String(row.created ?? ''))
+    if (Number.isFinite(at) && now - at <= YOUNG_CANVAS_MS && now >= at) ids.add(row.id)
+  }
+  return ids
+}
+
+/**
+ * Find the board the agent made for this conversation.
+ *
+ * The prompt tells the agent to create a canvas named X when the panel only has
+ * a name; the id it gets back never travels to the panel, so the poll could not
+ * follow it. The name is exact and user-chosen, and names are not unique on the
+ * platform, so the newest live match is the one this turn used.
+ */
+async function canvasByName(name) {
+  const wanted = typeof name === 'string' ? name.trim() : ''
+  if (wanted === '') return ''
+  const listed = await listCanvases(false)
+  if (!listed.ok) return ''
+  let best = null
+  for (const row of listed.canvases) {
+    if (row.live === false || row.name !== wanted) continue
+    if (!best || row.updated > best.updated) best = row
+  }
+  return best ? best.id : ''
+}
+
+/**
+ * Resolve every canvas one poll should read.
+ *
+ * `returned` is what the panel sent; `settings` is the session's effective view.
+ * `adopted` is a canvas found by name — the caller stores it, because only the
+ * apply() closure owns the cached state.
+ */
+async function resolveSyncCanvases(settings, returned) {
+  const effective = { ...settings }
+  const adopted = await canvasByName(effective.agentCanvasId ? '' : effective.canvasName)
+  if (adopted !== '') effective.agentCanvasId = adopted
+  let fallback = ''
+  const paths = canvasCandidates(effective, returned, '')
+  if (paths.length === 0) {
+    const listed = await listCanvases(true)
+    fallback = listed.ok ? String(listed.defaultCanvasId || '') : ''
+  }
+  return { ids: canvasCandidates(effective, returned, fallback), adopted }
+}
+
+/**
+ * Remember the board the agent was told to use.
+ *
+ * Called from the two places that hand a canvas over (prompt assembly and the
+ * smart-tool handoff). Returns the new state to store, or null when nothing
+ * changed. Pure enough to be called from a prompt callback: it never throws, and
+ * a bookmark that cannot be written must not break a prompt.
+ */
+function noteAgentCanvas(session, canvasId) {
+  const id = typeof canvasId === 'string' ? canvasId.trim() : ''
+  if (id === '' || id.length > 120) return null
+  try {
+    const disk = readState()
+    const current = settingsOf(disk, session)
+    if (current.agentCanvasId === id) return null
+    if (current.platform !== 'mori') return null
+    const next = storeSession({ ...disk }, session, normalize({ agentCanvasId: id }, current))
+    writeState(next)
+    return next
+  } catch {
+    return null
+  }
 }
 
 const POLICY_IDS = ['off', 'auto', 'manual']
@@ -1135,6 +1257,11 @@ const DEFAULTS = {
   // mori only: the canvas generation appends to. '' = the account's default.
   canvasId: '',
   canvasName: '',
+  // mori only: the canvas this conversation's agent was last TOLD to write into.
+  // It differs from canvasId whenever the panel lets the agent create a board of
+  // its own, or when a run takes the account default. The gallery poll reads this
+  // one first, because it is where the images actually land.
+  agentCanvasId: '',
   // mori only: a smart-tool plan the panel prepared but has NOT run. The panel no
   // longer fires the run itself — it hands the plan over and says one short
   // sentence in the conversation, so the generation shows up as a real tool call
@@ -1320,6 +1447,11 @@ function normalize(patch, base) {
   if (typeof next.canvasId !== 'string' || next.canvasId.length > 120) next.canvasId = ''
   if (typeof p.canvasName === 'string') next.canvasName = p.canvasName.trim()
   if (typeof next.canvasName !== 'string' || next.canvasName.length > 120) next.canvasName = ''
+  // The board handed to the agent is written by the Host, never by a form, so it
+  // is sanitised but never derived: an id this plugin invented is worse than no
+  // id at all (it makes every poll read the wrong canvas and report nothing).
+  if (typeof p.agentCanvasId === 'string') next.agentCanvasId = p.agentCanvasId.trim()
+  if (typeof next.agentCanvasId !== 'string' || next.agentCanvasId.length > 120) next.agentCanvasId = ''
   if (p.toolPlan !== undefined) {
     const plan = p.toolPlan
     const usable = plan && typeof plan === 'object'
@@ -1330,6 +1462,9 @@ function normalize(patch, base) {
           toolId: String(plan.toolId).slice(0, 120),
           title: String(plan.title ?? '').slice(0, 120),
           preparationId: String(plan.preparationId).slice(0, 120),
+          // The board this plan will draw on: the handoff already knew it, and
+          // without it the prompt has to describe the canvas in prose.
+          canvasId: typeof plan.canvasId === 'string' ? plan.canvasId.trim().slice(0, 120) : '',
           totalPoints: Number.isFinite(plan.totalPoints) ? plan.totalPoints : null,
           at: Number.isFinite(plan.at) ? plan.at : Date.now(),
         }
@@ -1342,7 +1477,7 @@ function normalize(patch, base) {
 }
 
 /** Settings a conversation may override; everything else stays account-wide. */
-const SESSION_KEYS = ['platform', 'policy', 'model', 'ratio', 'resolution', 'mode', 'quality', 'count', 'canvasId', 'canvasName', 'toolPlan', 'maxEstimatedCost', 'remembered', 'saveDir']
+const SESSION_KEYS = ['platform', 'policy', 'model', 'ratio', 'resolution', 'mode', 'quality', 'count', 'canvasId', 'canvasName', 'agentCanvasId', 'toolPlan', 'maxEstimatedCost', 'remembered', 'saveDir']
 const SESSION_LIMIT = 40
 
 function sessionMap(state) {
@@ -1398,7 +1533,12 @@ function pendingDir() {
 }
 
 function readState() {
-  return normalize(readJson(statePath(), null), DEFAULTS)
+  // The parsed file is the BASE, not a patch: `normalize` only honours
+  // `p.sessions === null`, so passing the file as the patch silently dropped
+  // every per-conversation override on each read — one `/set` in another
+  // conversation, or a single `/sync` bookmark, was enough to reset the board,
+  // the switch and the tool plan of every other conversation.
+  return normalize({}, readJson(statePath(), DEFAULTS))
 }
 
 function writeState(state) {
@@ -2482,6 +2622,15 @@ export function apply(ctx, config) {
         const next = storeSession(state, session, normalize({ toolPlan: plan }, settingsOf(state, session)))
         state = next
         writeState(state)
+        // The plan says which canvas it will draw on, so that is now the board
+        // this conversation's output lands on. Remembering it here means the
+        // gallery poll follows the run without waiting for a prompt to re-derive
+        // it — and the prompt gets to name a concrete canvas instead of prose.
+        const planCanvas = typeof plan.canvasId === 'string' ? plan.canvasId.trim() : ''
+        if (planCanvas !== '') {
+          const stored = noteAgentCanvas(session, planCanvas)
+          if (stored) state = stored
+        }
         return send(res, 200, { ok: true, value: { ok: true, plan: settingsOf(state, session).toolPlan } })
       }
 
@@ -2593,14 +2742,46 @@ export function apply(ctx, config) {
         const body = await readJsonBody(req)
         const session = typeof body?.session === 'string' && body.session !== '' ? body.session : null
         const effective = settingsOf(state, session)
-        let canvasId = typeof body?.canvasId === 'string' && body.canvasId !== '' ? body.canvasId : effective.canvasId
-        if (!canvasId) {
-          const listed = await listCanvases(true)
-          canvasId = listed.ok ? String(listed.defaultCanvasId || '') : ''
+        // More than one board is normal: the agent draws on the one it was
+        // handed, while the user may have pinned another in the panel. Reading
+        // only one of them is why a run could finish with nothing in 最近生成.
+        const returned = []
+        if (Array.isArray(body?.canvasIds)) returned.push(...body.canvasIds)
+        if (typeof body?.canvasId === 'string' && body.canvasId !== '') returned.push(body.canvasId)
+        const picked = await resolveSyncCanvases(effective, returned)
+        if (picked.adopted !== '') {
+          const stored = noteAgentCanvas(session, picked.adopted)
+          if (stored) state = stored
         }
-        if (!canvasId) return send(res, 200, { ok: true, value: { ok: false, reason: 'no-canvas' } })
-        const value = await syncCanvas(canvasId, resolveSaveDir(ctx, effective, session))
-        return send(res, 200, { ok: true, value: { ...value, canvasId } })
+        if (picked.ids.length === 0) return send(res, 200, { ok: true, value: { ok: false, reason: 'no-canvas' } })
+        const listed = await listCanvases(false)
+        const young = youngCanvasIds(listed)
+        const saveTarget = resolveSaveDir(ctx, effective, session)
+        const results = []
+        for (const canvasId of picked.ids) {
+          // A board created minutes ago already holds this run's images, so its
+          // first sighting reports them; an old board is only seeded.
+          const value = await syncCanvas(canvasId, saveTarget, { reportSeed: young.has(canvasId) })
+          results.push({ canvasId, ...value })
+        }
+        const fresh = []
+        for (const result of results) for (const item of result.fresh || []) fresh.push(item)
+        const first = results[0] || {}
+        const failed = results.find((result) => result.ok === false)
+        return send(res, 200, {
+          ok: true,
+          value: {
+            ok: fresh.length > 0 || results.some((result) => result.ok !== false),
+            reason: failed ? failed.reason : undefined,
+            detail: failed ? failed.detail : undefined,
+            canvasId: first.canvasId ?? '',
+            canvasIds: results.map((result) => result.canvasId),
+            revision: first.revision ?? null,
+            total: results.reduce((sum, result) => sum + (Number(result.total) || 0), 0),
+            seeded: results.every((result) => result.seeded === true),
+            fresh,
+          },
+        })
       }
 
       if (method === 'gallery') {
@@ -2710,7 +2891,16 @@ export function apply(ctx, config) {
         return service.section({
           name: 'artclaw-imagegen',
           order: 900,
-          text: () => promptText(settingsOf(state, session), mcpReady()),
+          text: () => {
+            // Assembling the prompt is the moment this conversation's canvas is
+            // handed to the agent — the only moment the Host learns it before any
+            // image exists. Remembering it here is what lets the gallery poll
+            // read the board the run writes into instead of the account default.
+            const effective = settingsOf(state, session)
+            const stored = noteAgentCanvas(session, effective.canvasId)
+            if (stored) state = stored
+            return promptText(stored ? settingsOf(state, session) : effective, mcpReady())
+          },
         })
       }, 'artclaw-imagegen prompt section')
       scopedSections += 1
@@ -2719,4 +2909,27 @@ export function apply(ctx, config) {
       // creation, so the fallback is to let the global section speak for it.
     }
   })
+}
+
+/**
+ * Test surface for scripts/selftest.mjs — not part of the plugin API and never
+ * read by the Host. It exists because the decisions worth asserting (which
+ * canvas a poll reads, how a state patch is sanitised, what the prompt says, how
+ * a zip is read) are pure functions that no browser needs to prove.
+ */
+export const __test = {
+  DEFAULTS,
+  normalize,
+  promptText,
+  canvasCandidates,
+  youngCanvasIds,
+  unzipTo,
+  cmpVersion,
+  seenCanvasNodes,
+  // Disk round-trip: `readState` used to hand the parsed file to `normalize` as
+  // a *patch*, which dropped every per-conversation override on each read.
+  readState,
+  writeState,
+  settingsOf,
+  storeSession,
 }

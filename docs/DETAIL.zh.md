@@ -82,6 +82,22 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 
 批量生成时不等整批结束：任务进行中胶囊会显示 `n/count` 进度，每出一张图模型立刻取回并贴进对话，同时投递到本地画廊。面板底部「最近生成」列出本会话的历史批次与缩略图（按时间倒序，保留 8 条，面板内滚动查看），可单独清空。
 
+## 最近生成为什么找得到图（画布来源）
+
+「最近生成」靠面板每隔 9 秒问一次 Host：`/sync` 去读画布，把没见过的图片节点拉成缩略图。**读哪张画布**曾经是本插件最主要的漏图原因——面板只知道自己钉住的那张，而 agent 往往画在自己新建的板上，于是图出来了、画廊却是空的。现在按下面的顺序选，最多读 3 张：
+
+1. **交给 agent 的那张**（`agentCanvasId`，会话级）。Host 在**组装提示词的那一刻**记下它，因为那是唯一在出图之前就能知道「agent 会写哪张」的时机；智能工具交接（`/tool/handoff`）时也会记一次。
+2. 智能工具方案里的画布（`toolPlan.canvasId`）。
+3. 面板钉住的那张（`canvasId`）。
+4. 面板这次一并传上来的其它画布（`canvasIds`，一次可传多张）。
+5. 都没有才回到账号默认画布（`defaultCanvasId`）——那是平台上的字面量 `default` 板，不是"当前打开的画布"。
+
+另外两条补丁，专门补首次见面与后台标签页：
+
+- **按名字认领**：面板只填了名字（`canvasName`）时，agent 会照提示词新建一张同名画布，它拿到的 id 永远回不到面板。Host 于是用名字去列表里找回**最新的同名在线画布**，认领后写进 `agentCanvasId`。
+- **年轻画布首见也报**：正常情况下画布第一次被读到只当作"种子"（否则一张一年的老板上百张图会一次性全被当成刚生成）。但如果这张板是**一小时内建的**，它上面的图就是这一轮的产出，首见照样报出来。
+- **回到标签页立刻拉**：标签页不可见时不轮询（省电省积分），但重新可见时立刻补一次，不用再等一个周期。
+
 ## 前置条件
 
 两个平台各接各的，缺哪个哪个不可用，另一个照常工作：
@@ -91,11 +107,30 @@ mori 侧的价格由 Host 直接向平台索取：面板参数一变就发一次
 
 未接入时面板会在对应平台下显示橙色提示，模型也不会假装能生图。
 
+## 自测
+
+```bash
+node scripts/selftest.mjs            # 29 项，全绿才算过
+node scripts/selftest.mjs --verbose  # 顺带打印每项结论
+node scripts/selftest.mjs --strict   # 把"打好的包落后于工作树"也当失败
+```
+
+不需要浏览器、不需要 DSH、不联网：脚本先把 `DSH_HOME` 指到一个临时目录（里面没有 `.credentials.yaml`），于是所有平台调用都在本地返回 `no-credential`，断言只针对**响应形状**，不针对平台答案。覆盖：
+
+- `node --check index.js` / `client.js`——模板字符串里一个反引号、一个多余括号都在这里断。
+- `package.json` 的 name / exports / `dsh.bundle` + `dsh.client`，以及 `latest.json` 与 `package.json` 版本一致。
+- 拿 `../dist/` 里最新的真 zip，用插件自己的 `unzipTo` 解开，检查 7 个必备条目；版本相同还逐字比对 `index.js` / `client.js`（`--strict` 时不一致即失败）。
+- 纯函数：`canvasCandidates` 的优先级与上限、`youngCanvasIds`、`normalize`（`agentCanvasId` 清洗、`toolPlan.canvasId`、会话隔离）、`promptText`（关掉时必须一个字都不注入）、`cmpVersion`。
+- 磁盘往返：写一份带会话覆盖的 state 再读回来，确认覆盖没有被 `readState` 吃掉（这条防的是曾经的 `readState` 把解析结果当 patch 传、每次读盘都清空所有会话覆盖的 bug）。
+- 真路由（用 stub cordis ctx 直接调 handler）：`state` / `set` / `sync`（空、多画布、单画布）/ `gallery` / `push` / `clear` / `img` 越界 403 / 未知方法 404 / 非本地请求 403、以及 scoped section 注册与"组装提示词时记住画布"。
+
+`index.js` 末尾导出了一个 `__test` 对象（`normalize` / `promptText` / `canvasCandidates` / `youngCanvasIds` / `unzipTo` / `readState` / `writeState` / `settingsOf` / `storeSession` / `cmpVersion` / `seenCanvasNodes` / `DEFAULTS`），**只给自测用**，Host 不读它。
+
 ## 实现
 
-- **Host**（`index.js`）：`webServer` prefix 路由 `/artclaw-imagegen/api`（`state` / `set` / `quote` / `canvases` / `gallery` / `push` / `clear` / `img` / `tools` / `tool` / `assets` / `tool/prepare` / `tool/run` / `tool/status` / `tool/cancel`）；两个平台的目录集中在 `PLATFORMS`（模型、比例、分辨率、能力开关、预算字段名、工具前缀、端点、凭据变量名），`/state` 一次返回两套，切换不需要二次请求；`quote` 与 `canvases` 用 `moriCall` 直连 `morinet.chat/mcp`（读 `.credentials.yaml` 的 `MORI_MCP_TOKEN`，SSE 帧按最后一帧 `data:` 解析），不经过 DSH 的 MCP 客户端；`systemPrompt.section` 注入控制条文本，按当前平台走 `artclawPrompt` 或 `moriPrompt`，并在 `agent/created` 里用该会话的 scoped ctx 注册同名 section，注册成功后全局 section 自动静音（同名不会互相覆盖，两段都进提示词就等于两个平台打架）；`$DSH_HOME/artclaw-imagegen/pending` 投递目录每 1.5 秒 drain 一次，把新图并入 `gallery.json`。
+- **Host**（`index.js`）：`webServer` prefix 路由 `/artclaw-imagegen/api`（`state` / `set` / `quote` / `sync` / `canvases` / `canvas/create` / `gallery` / `push` / `clear` / `img` / `preview` / `assets` / `asset/import` / `tools` / `tool` / `tool/prepare` / `tool/handoff` / `tool/run` / `tool/status` / `tool/cancel` / `balance` / `save/*` / `update/check` / `update/apply`）；两个平台的目录集中在 `PLATFORMS`（模型、比例、分辨率、能力开关、预算字段名、工具前缀、端点、凭据变量名），`/state` 一次返回两套，切换不需要二次请求；`quote` 与 `canvases` 用 `moriCall` 直连 `morinet.chat/mcp`（读 `.credentials.yaml` 的 `MORI_MCP_TOKEN`，SSE 帧按最后一帧 `data:` 解析），不经过 DSH 的 MCP 客户端；`systemPrompt.section` 注入控制条文本，按当前平台走 `artclawPrompt` 或 `moriPrompt`，并在 `agent/created` 里用该会话的 scoped ctx 注册同名 section，注册成功后全局 section 自动静音（同名不会互相覆盖，两段都进提示词就等于两个平台打架）；`$DSH_HOME/artclaw-imagegen/pending` 投递目录每 1.5 秒 drain 一次，把新图并入 `gallery.json`。
 - **Client**（`client.js`）：注册 `conversation.composer.dock`（会话内）与 `shell.overlay`（首页 hero 行）；面板用 `createPortal` 挂到 `document.body`，按输入框位置上下自适应，避免撑出视口；平台主色靠 `--aci-acc` 一套变量在 `.is-mori` 上整体覆写，控件语法差异（网格 / 滑杆）由平台能力开关决定。
-- 数据落在 `$DSH_HOME/artclaw-imagegen/`：`state.json`（含每会话的 `platform` 覆盖）、`gallery.json`、`gallery/`、`pending/`。
+- 数据落在 `$DSH_HOME/artclaw-imagegen/`：`state.json`（含每会话的 `platform` / `policy` / `canvasId` / `agentCanvasId` / `toolPlan` 覆盖）、`gallery.json`、`gallery/`、`media/`、`pending/`。会话覆盖会跨 Host 重启保留，`SESSION_LIMIT` 40 条、按最近使用淘汰。
 
 
 ## 主题

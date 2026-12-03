@@ -125,6 +125,17 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 
 发版：`node scripts/release.mjs <version>` → 打 zip、算 sha256、写 `latest.json` → 按脚本打印的 git / gh 命令发布。
 
+## 自测
+
+动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
+
+```bash
+node scripts/selftest.mjs            # 29 项，全绿才算过
+node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
+```
+
+覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
+
 ## 多宿主
 
 同一个功能要给多个宿主时，**不需要多个仓库**——一个仓库用目录区分即可：

@@ -1585,8 +1585,14 @@ window.__ModuleLoader__.load({
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           // Let the host diff the canvas: it can pull the preview bytes and
           // record them, which is also what fills 最近生成 for images the agent
-          // generated through MCP without passing through this panel.
-          call('sync', { session: sessionId, canvasId: (state && state.canvasId) || '' })
+          // generated through MCP without passing through this panel. It is told
+          // every board this panel knows about, and adds the one it handed the
+          // agent — a run usually lands there, not on the pinned board.
+          const pinned = (state && state.canvasId) || ''
+          call('sync', {
+            session: sessionId,
+            canvasIds: pinned ? [pinned] : [],
+          })
             .then((value) => {
               if (!alive || !value || !value.ok) return
               const fresh = Array.isArray(value.fresh) ? value.fresh : []
@@ -1597,9 +1603,16 @@ window.__ModuleLoader__.load({
             .catch(() => {})
         }
         const timer = setInterval(peek, 9000)
+        // A hidden tab does not poll, so the first look after coming back used to
+        // wait up to a full interval — which reads as "the images never arrive".
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') peek()
+        }
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
         return () => {
           alive = false
           clearInterval(timer)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [canvasesReady, state && state.canvasId])
@@ -1883,6 +1896,9 @@ window.__ModuleLoader__.load({
               toolId: toolDetail ? toolDetail.id : '',
               title: toolDetail ? (toolDetail.title || toolDetail.id) : '',
               preparationId: toolPrepared.preparationId,
+              // Which board the plan draws on: the host remembers it so the
+              // gallery poll follows the run, and the prompt can name it.
+              canvasId: toolCanvasId,
               totalPoints: Number.isFinite(toolPrepared.totalPoints) ? toolPrepared.totalPoints : null,
               at: Date.now(),
             },
