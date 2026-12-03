@@ -1,0 +1,2722 @@
+/**
+ * artclaw 生图控制条 — Host half.
+ *
+ * Owns three things:
+ *  1. the preference record (model / ratio / resolution / channel / count / budget),
+ *     persisted under $DSH_HOME;
+ *  2. a gallery of recent runs, fed by `/push` so the strip can show each image
+ *     the moment it lands instead of waiting for the whole batch;
+ *  3. a prompt section so the model never has to ask for these parameters.
+ */
+import {
+  closeSync,
+  copyFileSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { createHash } from 'node:crypto'
+import { homedir } from 'node:os'
+import { spawn } from 'node:child_process'
+import { dirname, extname, join, resolve } from 'node:path'
+import { inflateRawSync } from 'node:zlib'
+import { fileURLToPath } from 'node:url'
+
+export const inject = ['webServer', 'connection', 'systemPrompt']
+
+const ROUTE_PREFIX = '/artclaw-imagegen/api'
+const LOCAL_HEADER = 'x-artclaw-local'
+
+/* ------------------------------------------------------------------ updates
+ * The plugin updates itself from GitHub Releases: `latest.json` on main holds
+ * the published version + a zip URL + its sha256, and `update/apply` swaps the
+ * files in place (backing up the old ones first). Nothing here needs a token —
+ * public repos serve release assets anonymously.
+ */
+const REPO = 'KarenChan1231/artclaw-imagegen'
+const UPDATE_FEED = `https://raw.githubusercontent.com/${REPO}/main/latest.json`
+const UPDATE_TTL_MS = 6 * 60 * 60 * 1000
+const SELF_DIR = dirname(fileURLToPath(import.meta.url))
+/** Files that may be replaced by an update; anything else in the folder is left alone. */
+const UPDATE_FILES = ['index.js', 'client.js', 'package.json', 'cordis.patch.yml', 'icon.svg']
+const UPDATE_DIRS = ['locale', 'docs']
+
+/** Full aspect-ratio pool shown in the panel; unsupported entries are greyed out. */
+const ALL_RATIOS = [
+  'auto', '1:1', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5',
+  '16:9', '9:16', '2:1', '1:2', '21:9', '9:21', '3:1', '1:3',
+]
+const ALL_RESOLUTIONS = ['auto', '1k', '2k', '4k']
+
+const IMAGE_MEDIA = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
+
+/** Per-family ratio sets, verified against each vendor's own parameter docs. */
+const GEMINI_RATIOS = ['auto', '1:1', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5', '16:9', '9:16', '21:9']
+const GPT_RATIOS = ALL_RATIOS
+const GROK_RATIOS = ['auto', '1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '2:1', '1:2']
+const JIMENG_RATIOS = ['1:1', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5', '16:9', '9:16', '2:1', '1:2', '21:9', '9:21']
+const Z_RATIOS = ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9', '9:21']
+
+/**
+ * Model catalogue. `ratios` / `resolutions` are what the model itself accepts;
+ * `hint` shows on hover instead of cluttering the list.
+ */
+const MODELS = [
+  {
+    id: 'gemini-3.1-flash-image', label: '香蕉2+', hint: '速度与画质均衡，2K/4K 加价',
+    modes: ['speed', 'quality'], speeds: { speed: 15, quality: 50 },
+    ratios: GEMINI_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'gemini-nano-banana-2.1', label: '香蕉2.1', hint: '偏插画与文字排版，比例同 2+',
+    modes: ['speed', 'quality'], speeds: { speed: 15, quality: 50 },
+    ratios: GEMINI_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'gemini-3-pro-image', label: '香蕉pro+', hint: '画质最强，2K/4K 加价',
+    modes: ['speed', 'quality'], speeds: { speed: 20, quality: 60 },
+    ratios: GEMINI_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'gemini-3.1-flash-lite-image', label: '香蕉2L', hint: '最便宜，只出 1K',
+    modes: ['quality'], speeds: { quality: 25 },
+    ratios: GEMINI_RATIOS, resolutions: ['auto', '1k'],
+  },
+  {
+    id: 'gpt-image-2.6-sunburst', label: 'GPT2.6设计', hint: '设计向，任意比例（1:3–3:1），中文版式强',
+    modes: ['speed', 'quality'], speeds: { speed: 5, quality: 40 },
+    ratios: GPT_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'gpt-image-2.5-sunburst', label: 'GPT2.5设计', hint: '设计向，上一代，更便宜',
+    modes: ['speed', 'quality'], speeds: { speed: 5, quality: 40 },
+    ratios: GPT_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'gpt-image-2', label: 'GPT2设计', hint: '仅官方通道，固定 36 积分',
+    modes: ['quality'], speeds: { quality: 36 },
+    ratios: GPT_RATIOS, resolutions: ['auto', '1k', '2k', '4k'],
+  },
+  {
+    id: 'jimeng-4.6', label: '即梦4.6', hint: '国产生图，中文语义强，最低 2K',
+    modes: ['speed', 'quality'], speeds: { speed: 15, quality: 30 },
+    ratios: JIMENG_RATIOS, resolutions: ['2k', '4k'],
+  },
+  {
+    id: 'jimeng-4.5', label: '即梦4.5', hint: '仅官方通道，最低 2K',
+    modes: ['quality'], speeds: { quality: 30 },
+    ratios: JIMENG_RATIOS, resolutions: ['2k', '4k'],
+  },
+  {
+    id: 'grok-imagine-2.0-ext', label: 'Grok2文生', hint: '风格化强，文字弱，最高 2K',
+    modes: ['speed'], speeds: { speed: 15 },
+    ratios: GROK_RATIOS, resolutions: ['auto', '1k', '2k'],
+  },
+  {
+    id: 'grok-imagine-image-2.0', label: 'Grok2图生', hint: '带参考图改图，单次 45 积分',
+    modes: ['speed'], speeds: { speed: 45 },
+    ratios: GROK_RATIOS, resolutions: ['auto', '1k', '2k'],
+  },
+  {
+    id: 'z-image-turbo', label: 'Z人像文生', hint: '人像专精，最便宜，单边最大 2048px',
+    modes: ['speed'], speeds: { speed: 10 },
+    ratios: Z_RATIOS, resolutions: ['1k', '2k'],
+  },
+]
+
+/**
+ * Per-image credit prices, mirrored from artclaw `models_list` pricing
+ * (`base` = auto/1K, `cost2k` / `cost4k` = surcharge tiers). The panel
+ * multiplies by count so Karen sees the bill before spending anything.
+ */
+const priceRow = (base, cost2k, cost4k) => ({
+  auto: base,
+  '1k': base,
+  ...(cost2k ? { '2k': cost2k } : {}),
+  ...(cost4k ? { '4k': cost4k } : {}),
+})
+
+const PRICING = {
+  'gemini-3.1-flash-image': { speed: priceRow(15, 20, 25), quality: priceRow(50, 55, 60) },
+  'gemini-nano-banana-2.1': { speed: priceRow(15, 25, 30), quality: priceRow(50, 55, 55) },
+  'gemini-3-pro-image': { speed: priceRow(20, 30, 35), quality: priceRow(60, 70, 70) },
+  'gemini-3.1-flash-lite-image': { quality: priceRow(25) },
+  'gpt-image-2.6-sunburst': { speed: priceRow(5, 10, 20), quality: priceRow(40, 40, 40) },
+  'gpt-image-2.5-sunburst': { speed: priceRow(5, 10, 20), quality: priceRow(40, 40, 40) },
+  'gpt-image-2': { quality: priceRow(36, 36, 36) },
+  'jimeng-4.6': { speed: priceRow(15, 15, 15), quality: priceRow(30) },
+  'jimeng-4.5': { quality: priceRow(30) },
+  'grok-imagine-2.0-ext': { speed: priceRow(15) },
+  'grok-imagine-image-2.0': { speed: priceRow(45) },
+  'z-image-turbo': { speed: priceRow(10) },
+}
+
+for (const model of MODELS) model.prices = PRICING[model.id] || {}
+
+/**
+ * mori（morinet.chat）模型盘，字段直接照 `mori_models` 抄下来（2026-12-01 实测）。
+ *
+ * 两边的差别是结构性的，不是换个名字：
+ *  - mori 没有 `speed | quality` 渠道；`settings` 是 strict schema，多带一个
+ *    `mode` 会直接 400，所以这个平台不能有渠道控件；
+ *  - `qualities` 是空数组表示该模型不吃质量参数（传了也被静默忽略，价格不变）；
+ *    `gpt-image-2`/`2.5` 只有低中高三档，传 `max` 会被服务端拒绝，所以刻度必须
+ *    跟着模型走，不能固定画五个；
+ *  - 合法比例随模型变：香蕉 10 个、GPT 系 13 个、Midjourney 7 个；
+ *  - 分辨率只有 1K/2K/4K，没有 auto；
+ *  - Midjourney 按组出图（每组 4 张，`batchUnit: "组"`），且只出 1K。
+ */
+const MORI_QUALITY_LABELS = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '极致' }
+const MORI_QUALITY_IDS = ['low', 'medium', 'high', 'xhigh', 'max']
+const MORI_QUALITY_3 = ['low', 'medium', 'high']
+const MORI_QUALITY_5 = ['low', 'medium', 'high', 'xhigh', 'max']
+
+const MORI_BANANA_ASPECTS = ['1:1', '3:2', '4:3', '5:4', '16:9', '21:9', '2:3', '3:4', '4:5', '9:16']
+const MORI_GPT_ASPECTS = ['1:1', '2:1', '3:2', '4:3', '5:4', '16:9', '21:9', '1:2', '2:3', '3:4', '4:5', '9:16', '9:21']
+const MORI_MJ_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16']
+
+const MORI_MODELS = [
+  {
+    id: 'gemini-3.1-flash-image', label: 'Nano Banana 2', hint: '香蕉 · 快速创作', badge: 'B',
+    ratios: MORI_BANANA_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: [],
+  },
+  {
+    id: 'gemini-nano-banana-2.1', label: 'Nano Banana 2.1', hint: '香蕉 · 渠道 2.1', badge: 'B',
+    ratios: MORI_BANANA_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: [],
+  },
+  {
+    id: 'gemini-3.0-pro-image', label: 'Nano Banana Pro', hint: '香蕉 · 精细创作', badge: 'B',
+    ratios: MORI_BANANA_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: [],
+  },
+  {
+    id: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 · 快速', hint: 'OpenAI · Flare · 快速出图', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_5,
+  },
+  {
+    id: 'gpt-image-2.6-sunburst', label: 'GPT Image 2.6 · 精修', hint: 'OpenAI · Sunburst · 精准编辑', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_5,
+  },
+  {
+    id: 'gpt-image-2', label: 'GPT Image 2.0', hint: 'OpenAI · 图像创作', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_3,
+  },
+  {
+    id: 'gpt-image-2.5', label: 'GPT Image 2.5', hint: 'OpenAI · 通用创作', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_3,
+  },
+  {
+    id: 'gpt-image-2.5-flare', label: 'GPT Image 2.5 · 快速', hint: 'OpenAI · Flare · 快速出图', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_5,
+  },
+  {
+    id: 'gpt-image-2.5-sunburst', label: 'GPT Image 2.5 · 精修', hint: 'OpenAI · Sunburst · 精准编辑', badge: 'G',
+    ratios: MORI_GPT_ASPECTS, resolutions: ['1k', '2k', '4k'], qualities: MORI_QUALITY_5,
+  },
+  {
+    id: 'midjourney/midjourney-v8.2', label: 'Midjourney V8.2', hint: '每组 4 张 · 按组计价', badge: 'M',
+    ratios: MORI_MJ_ASPECTS, resolutions: ['1k'], qualities: [], batchUnit: '组',
+  },
+]
+
+/** mori 的比例/分辨率池 = 所有模型合法值的并集；模型不收的由面板置灰。 */
+function unionOf(models, key) {
+  const out = []
+  for (const model of models) {
+    for (const value of model[key] ?? []) if (!out.includes(value)) out.push(value)
+  }
+  return out
+}
+
+const PLATFORM_IDS = ['artclaw', 'mori']
+
+const PLATFORMS = {
+  artclaw: {
+    id: 'artclaw',
+    label: 'artclaw',
+    models: MODELS,
+    ratios: ALL_RATIOS,
+    resolutions: ALL_RESOLUTIONS,
+    // artclaw 的 `mode` 是渠道（低价慢速 / 官方快速），mori 那边没有这个东西。
+    hasChannel: true,
+    hasQuality: false,
+    budgetKey: 'maxEstimatedCost',
+    budgetUnit: '积分',
+    budgetHint: '只约束 agent 自主多轮的累计花费，不影响你手选的这一轮',
+    toolPrefix: 'mcp__artclaw__',
+    endpoint: 'https://artclaw.cc/api/external/mcp',
+    tokenName: 'ARTCLAW_AGENT_TOKEN',
+  },
+  mori: {
+    id: 'mori',
+    label: 'mori',
+    models: MORI_MODELS,
+    ratios: unionOf(MORI_MODELS, 'ratios'),
+    resolutions: unionOf(MORI_MODELS, 'resolutions'),
+    hasChannel: false,
+    hasQuality: true,
+    budgetKey: 'maxPoints',
+    budgetUnit: '积分',
+    budgetHint: 'mori 按模型×分辨率×张数计费，出图前我会先 quote 报价',
+    toolPrefix: 'mcp__mori__',
+    endpoint: 'https://morinet.chat/mcp',
+    tokenName: 'MORI_MCP_TOKEN',
+  },
+}
+
+function platformOf(id) {
+  return PLATFORMS[id] ?? PLATFORMS.artclaw
+}
+function modelIn(platformId, modelId) {
+  return platformOf(platformId).models.find((model) => model.id === modelId)
+}
+
+/**
+ * mori prices by model × resolution × count with per-model rules no local table
+ * survives: `gpt-image-2` is 0.1 points at 1K and 0.5 at 4K, the quality step is
+ * free, and the two banana models ignore quality entirely. So the panel asks the
+ * platform instead of guessing. One stateless `tools/call` to /mcp, ~550 ms here,
+ * cached for a minute per parameter set — cheap enough to run on every change.
+ */
+const QUOTE_TTL_MS = 60_000
+const QUOTE_TIMEOUT_MS = 8_000
+const quoteCache = new Map()
+
+/** Read one plain-text entry from the credential store DSH keeps beside state. */
+function readCredential(name) {
+  try {
+    const home = process.env.DSH_HOME || join(homedir(), '.dsh')
+    const text = readFileSync(join(home, '.credentials.yaml'), 'utf8')
+    for (const line of text.split(/\r?\n/)) {
+      const at = line.indexOf(':')
+      if (at < 0) continue
+      if (line.slice(0, at).trim() !== name) continue
+      const value = line.slice(at + 1).trim().replace(/^['"]|['"]$/g, '')
+      if (value !== '') return value
+    }
+  } catch {
+    /* no store, no quote — the panel says so instead of inventing a number */
+  }
+  return null
+}
+
+/** Streamable HTTP answers as SSE (`event: message` + `data: {…}`); accept JSON too. */
+function parseRpcBody(text) {
+  try {
+    const trimmed = String(text ?? '').trim()
+    if (trimmed === '') return null
+    if (trimmed.startsWith('{')) return JSON.parse(trimmed)
+    const data = trimmed.split(/\r?\n/).filter((line) => line.startsWith('data:'))
+    if (data.length === 0) return null
+    return JSON.parse(data[data.length - 1].slice(5).trim())
+  } catch {
+    return null
+  }
+}
+
+/** One JSON-RPC tools/call against mori's stateless streamable-HTTP endpoint. */
+async function moriCall(name, args, timeoutMs = QUOTE_TIMEOUT_MS) {
+  const platform = PLATFORMS.mori
+  const token = readCredential(platform.tokenName)
+  if (!token) return { ok: false, reason: 'no-credential' }
+  try {
+    const response = await fetch(platform.endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const envelope = parseRpcBody(await response.text())
+    if (!envelope) return { ok: false, reason: 'bad-response' }
+    const call = envelope.result
+    if (!call) {
+      return { ok: false, reason: 'rpc-error', detail: String(envelope.error?.message ?? '') }
+    }
+    if (call.isError) {
+      const message = Array.isArray(call.content) && call.content[0] && typeof call.content[0].text === 'string'
+        ? call.content[0].text
+        : ''
+      return { ok: false, reason: 'platform', detail: message }
+    }
+    let value = call.structuredContent
+    if (!value && Array.isArray(call.content) && call.content[0] && typeof call.content[0].text === 'string') {
+      try {
+        value = JSON.parse(call.content[0].text)
+      } catch {
+        value = null
+      }
+    }
+    if (!value) return { ok: false, reason: 'bad-response' }
+    return { ok: true, value }
+  } catch (error) {
+    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+async function quoteMori(settings) {
+  const key = JSON.stringify(settings)
+  const hit = quoteCache.get(key)
+  if (hit && Date.now() - hit.at < QUOTE_TTL_MS) return hit.value
+  const call = await moriCall('mori_quote_image', { settings })
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const value = {
+    ok: true,
+    unitPoints: Number(call.value.unitPoints) || 0,
+    totalPoints: Number(call.value.totalPoints) || 0,
+    asOf: Date.now(),
+  }
+  quoteCache.set(key, { at: Date.now(), value })
+  return value
+}
+
+const CANVAS_TTL_MS = 15_000
+const canvasCache = new Map()
+
+/**
+ * The canvas is a destination, not a render setting: generation appends nodes to
+ * it and every submit has to carry the revision read moments earlier. The panel
+ * only needs names and revisions, so the list is enough.
+ */
+async function listCanvases(fresh = false) {
+  const hit = canvasCache.get('list')
+  if (!fresh && hit && Date.now() - hit.at < CANVAS_TTL_MS) return hit.value
+  const call = await moriCall('mori_list_canvases', {})
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const rows = Array.isArray(call.value.canvases) ? call.value.canvases : []
+  const value = {
+    ok: true,
+    defaultCanvasId: typeof call.value.defaultCanvasId === 'string' ? call.value.defaultCanvasId : '',
+    canvases: rows.map((row) => ({
+      id: String(row.id ?? ''),
+      name: String(row.name ?? ''),
+      revision: Number(row.revision) || 0,
+      assets: Number(row.assetCount) || 0,
+      nodes: Number(row.nodeCount) || 0,
+      live: !row.deletedAt,
+      // Names are not unique on the platform, so "the newest one with this
+      // name" is how a name-based canvas resolves to one id. ISO strings sort
+      // lexicographically, so no Date parsing is needed.
+      updated: String(row.updatedAt ?? ''),
+    })).filter((row) => row.id !== ''),
+  }
+  canvasCache.set('list', { at: Date.now(), value })
+  return value
+}
+
+// ---------------------------------------------------------------------------
+// Smart tools (智能工具)
+//
+// Everything below rides on tools the platform already exposes: list, get,
+// prepare, run, status, cancel. Nothing is inferred — `inputs` is the raw
+// ToolInput array the server publishes, so the panel renders exactly the slots
+// the tool declares and nothing else. Fields that the platform does not publish
+// (workflow.rules, parameterBindings) are not guessed: prepare is the single
+// source of truth for what will actually be sent.
+// ---------------------------------------------------------------------------
+
+const TOOLS_TTL_MS = 5 * 60_000
+const TOOL_TIMEOUT_MS = 30_000
+const toolCache = new Map()
+
+function newId(prefix) {
+  const tail = globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  return `${prefix}-${tail}`
+}
+
+/** One row of the tool catalogue — only what the card needs. */
+function toolRow(raw) {
+  const inputs = Array.isArray(raw?.inputs) ? raw.inputs : []
+  return {
+    id: String(raw?.id ?? ''),
+    title: String(raw?.title ?? ''),
+    description: String(raw?.description ?? ''),
+    category: String(raw?.category ?? ''),
+    designKind: String(raw?.designKind ?? ''),
+    version: Number(raw?.version) || 0,
+    creator: String(raw?.creator ?? ''),
+    status: String(raw?.status ?? ''),
+    hasAnalysis: Boolean(raw?.hasAnalysis),
+    settingsEditable: raw?.settingsEditable !== false,
+    inputCount: inputs.length,
+    imageCount: inputs.filter((item) => item && item.type === 'image').length,
+    requiredCount: inputs.filter((item) => item && item.required).length,
+  }
+}
+
+async function listTools(fresh = false) {
+  const hit = toolCache.get('list')
+  if (!fresh && hit && Date.now() - hit.at < TOOLS_TTL_MS) return hit.value
+  const call = await moriCall('mori_list_smart_tools', {}, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const rows = Array.isArray(call.value.tools) ? call.value.tools : Array.isArray(call.value) ? call.value : []
+  const tools = rows.map(toolRow).filter((row) => row.id !== '')
+  const categories = []
+  for (const row of tools) {
+    if (row.category === '' || categories.includes(row.category)) continue
+    categories.push(row.category)
+  }
+  const value = { ok: true, tools, categories }
+  toolCache.set('list', { at: Date.now(), value })
+  return value
+}
+
+/**
+ * The detail payload is the contract: inputs carry their own visibility rules
+ * and option lists. Tool ids rotate (a community tool can be withdrawn between
+ * sessions), so this is fetched live and a miss is reported instead of cached.
+ */
+async function getToolDetail(toolId) {
+  const call = await moriCall('mori_get_smart_tool', { toolId }, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  return { ok: true, tool: call.value }
+}
+
+async function readCanvasState(canvasId) {
+  const call = await moriCall('mori_read_canvas', { canvasId }, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const nodes = Array.isArray(call.value.nodes) ? call.value.nodes : []
+  return { ok: true, revision: Number(call.value.revision) || 0, nodes }
+}
+
+/** Image slots are filled from what already lives on this canvas, plus whatever the panel uploads. */
+async function listAssets(canvasId) {
+  const call = await moriCall('mori_list_assets', { canvasId }, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const rows = Array.isArray(call.value.assets) ? call.value.assets : []
+  return {
+    ok: true,
+    assets: rows
+      .map((row) => ({ id: String(row.assetId ?? row.id ?? ''), name: String(row.name ?? ''), url: String(row.url ?? '') }))
+      .filter((row) => row.id !== ''),
+  }
+}
+
+/**
+ * Uploads go through mori_import_image: it stores the file against the canvas
+ * and returns an asset id. That id is already a valid reference for
+ * prepare/run, but the file does not show up in mori_list_assets (which lists
+ * canvas nodes), so the panel keeps uploaded ids in its own candidate list and
+ * the reference still resolves.
+ */
+async function importAsset({ canvasId, name, dataUrl } = {}) {
+  if (typeof canvasId !== 'string' || canvasId === '') {
+    return { ok: false, reason: 'canvas', detail: '没有选定画布' }
+  }
+  if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) {
+    return { ok: false, reason: 'image', detail: '只支持 PNG / JPEG / WebP' }
+  }
+  if (dataUrl.length > 12 * 1024 * 1024) {
+    return { ok: false, reason: 'too-big', detail: '图片太大（上限 8 MB）' }
+  }
+  const call = await moriCall('mori_import_image', {
+    canvasId,
+    name: typeof name === 'string' && name !== '' ? name.slice(0, 120) : `upload-${Date.now()}.png`,
+    dataUrl,
+  }, 60_000)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  const row = call.value || {}
+  const id = String(row.id ?? row.assetId ?? '')
+  if (id === '') return { ok: false, reason: 'image', detail: '平台没有返回图片 id' }
+  return {
+    ok: true,
+    asset: {
+      id,
+      name: String(row.name ?? name ?? ''),
+      url: String(row.url ?? ''),
+      width: Number(row.width) || 0,
+      height: Number(row.height) || 0,
+    },
+  }
+}
+
+/** Drop the new nodes to the right of whatever is already on the canvas. */
+function nextSpot(nodes) {
+  let right = 100
+  let top = 100
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object') continue
+    const x = Number(node.position?.x) || 0
+    const y = Number(node.position?.y) || 0
+    const width = Number(node.style?.width) || 500
+    if (x + width > right) right = x + width
+    if (y < top) top = y
+  }
+  return { x: Math.round(right + 80), y: Math.round(Math.max(top, 100)) }
+}
+
+/** Client-sent values win; published defaults fill the rest so a slot the user never touched still submits. */
+function mergeValues(defaults, values) {
+  const base = defaults && typeof defaults === 'object' ? defaults : {}
+  const patch = values && typeof values === 'object' ? values : {}
+  const out = { ...base }
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue
+    out[key] = value
+  }
+  return out
+}
+
+async function prepareTool(input) {
+  const toolId = String(input?.toolId ?? '')
+  if (toolId === '') return { ok: false, reason: 'no-tool', detail: 'toolId required' }
+  const canvasId = String(input?.canvasId ?? '')
+  if (canvasId === '') return { ok: false, reason: 'no-canvas', detail: 'canvasId required' }
+  const detail = await getToolDetail(toolId)
+  if (!detail.ok) return detail
+  const args = {
+    canvasId,
+    toolId,
+    values: mergeValues(detail.tool.defaults, input?.values),
+    // `expectedVersion` is the TOOL version, not the canvas revision: prepare
+    // compares it with the published definition and answers 409
+    // 智能工具已更新，请重新准备方案 when the tool moved on. The canvas only
+    // matters at submit time.
+    expectedVersion: Number(detail.tool.version) || 1,
+  }
+  if (input?.settings && typeof input.settings === 'object') args.settings = input.settings
+  if (Array.isArray(input?.analysisRunIds) && input.analysisRunIds.length > 0) {
+    args.analysisRunIds = input.analysisRunIds.filter((id) => typeof id === 'string' && id !== '')
+  }
+  const call = await moriCall('mori_prepare_smart_tool', args, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  return { ok: true, value: call.value }
+}
+
+async function runTool(input) {
+  const preparationId = String(input?.preparationId ?? '')
+  if (preparationId === '') return { ok: false, reason: 'no-preparation', detail: 'preparationId required' }
+  const canvasId = String(input?.canvasId ?? '')
+  if (canvasId === '') return { ok: false, reason: 'no-canvas', detail: 'canvasId required' }
+  const canvas = await readCanvasState(canvasId)
+  if (!canvas.ok) return canvas
+  const maxPoints = Number(input?.maxPoints)
+  if (!Number.isFinite(maxPoints) || maxPoints <= 0) {
+    return { ok: false, reason: 'no-budget', detail: 'maxPoints required' }
+  }
+  const args = {
+    canvasId,
+    preparationId,
+    expectedRevision: canvas.revision,
+    clientRequestId: typeof input?.clientRequestId === 'string' && input.clientRequestId !== ''
+      ? input.clientRequestId
+      : newId('tool'),
+    maxPoints,
+    position: nextSpot(canvas.nodes),
+  }
+  const call = await moriCall('mori_run_smart_tool', args, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  return { ok: true, value: call.value }
+}
+
+async function toolRunStatus(canvasId, runId) {
+  const call = await moriCall('mori_get_creation_run', { canvasId, runId }, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  return { ok: true, value: call.value }
+}
+
+async function cancelToolRun(canvasId, runId) {
+  const call = await moriCall('mori_cancel_creation_run', { canvasId, runId }, TOOL_TIMEOUT_MS)
+  if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
+  return { ok: true, value: call.value }
+}
+
+/**
+ * `mori_read_image` answers with an image content block, not with JSON, so it
+ * needs its own call path: moriCall() deliberately treats "no text payload" as
+ * a bad response.
+ */
+async function moriImage(assetId, canvasId) {
+  const platform = PLATFORMS.mori
+  const token = readCredential(platform.tokenName)
+  if (!token) return { ok: false, reason: 'no-credential' }
+  try {
+    const response = await fetch(platform.endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'mori_read_image', arguments: { canvasId, assetId, mode: 'preview' } },
+      }),
+      signal: AbortSignal.timeout(TOOL_TIMEOUT_MS),
+    })
+    const envelope = parseRpcBody(await response.text())
+    const call = envelope && envelope.result
+    if (!call) return { ok: false, reason: 'bad-response' }
+    if (call.isError) {
+      const message = Array.isArray(call.content) && call.content[0] && typeof call.content[0].text === 'string'
+        ? call.content[0].text
+        : ''
+      return { ok: false, reason: 'platform', detail: message }
+    }
+    const block = Array.isArray(call.content)
+      ? call.content.find((entry) => entry && entry.type === 'image' && typeof entry.data === 'string')
+      : null
+    if (!block) return { ok: false, reason: 'no-image' }
+    return { ok: true, data: block.data, mime: String(block.mimeType ?? 'image/jpeg') }
+  } catch (error) {
+    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+/**
+ * The original bytes are reachable now: `mode:'original'` answers with a
+ * Bearer-authenticated media URL (e.g. 4096×4096, ~5 MB) instead of the ≤1024 px
+ * preview. Fetch it straight from the URL it hands back.
+ */
+async function moriOriginal(assetId, canvasId) {
+  const platform = PLATFORMS.mori
+  const token = readCredential(platform.tokenName)
+  if (!token) return { ok: false, reason: 'no-credential' }
+  try {
+    const response = await fetch(platform.endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'mori_read_image', arguments: { canvasId, assetId, mode: 'original' } },
+      }),
+      signal: AbortSignal.timeout(TOOL_TIMEOUT_MS),
+    })
+    const envelope = parseRpcBody(await response.text())
+    const call = envelope && envelope.result
+    if (!call) return { ok: false, reason: 'bad-response' }
+    if (call.isError) return { ok: false, reason: 'platform' }
+    const structured = call.structuredContent || {}
+    const url = structured.download && typeof structured.download.url === 'string' ? structured.download.url : ''
+    if (url === '') return { ok: false, reason: 'no-url' }
+    const media = await fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(TOOL_TIMEOUT_MS),
+    })
+    if (!media.ok) return { ok: false, reason: 'media', detail: String(media.status) }
+    const bytes = Buffer.from(await media.arrayBuffer())
+    return { ok: true, bytes, mime: String(structured.mimeType || 'image/jpeg') }
+  } catch (error) {
+    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+/**
+ * Where a download lands: the session's own workspace, unless that workspace is
+ * the harness default — then the panel's configured directory, because a default
+ * workspace is a scratch area rather than a project.
+ */
+function resolveSaveDir(ctx, state, sessionId) {
+  let fallback = ''
+  try {
+    const configured = typeof state?.saveDir === 'string' ? state.saveDir.trim() : ''
+    fallback = configured
+  } catch (error) {
+    fallback = ''
+  }
+  let ownPath = ''
+  let isDefault = false
+  try {
+    const registry = ctx.get('workspaceRegistry')
+    if (registry && typeof registry.list === 'function') {
+      const list = registry.list() || []
+      const owning = list.find((entry) => Array.isArray(entry.sessionIds) && entry.sessionIds.includes(sessionId))
+      const defaultId = registry.defaultWorkspaceId
+        || (registry.state && registry.state.defaultWorkspaceId)
+        || ''
+      if (owning && typeof owning.path === 'string' && owning.path !== '') {
+        ownPath = owning.path
+        isDefault = defaultId !== '' && owning.id === defaultId
+      }
+    }
+  } catch (error) {
+    ownPath = ''
+  }
+  if (ownPath !== '' && !isDefault) return { dir: ownPath, source: 'workspace' }
+  if (fallback !== '') return { dir: fallback, source: 'default' }
+  const guess = join(homedir(), 'Pictures', 'artclaw-imagegen')
+  return { dir: ownPath || guess, source: ownPath ? 'workspace' : 'home' }
+}
+
+/**
+ * Raise the OS folder picker. The host lives on the same machine as the window,
+ * so this is the only place in the chain that can turn "pick a folder" into a
+ * real path — a browser dialog would hand back a handle without a path.
+ * Windows only; elsewhere the panel keeps the text field.
+ */
+function pickFolder(initial) {
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, reason: 'unsupported' })
+  const start = String(initial || '').replace(/'/g, "''")
+  const script = [
+    "$ErrorActionPreference='Stop'",
+    'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
+    'Add-Type -AssemblyName System.Drawing | Out-Null',
+    '$top = New-Object System.Windows.Forms.Form',
+    "$top.Text='artclaw-imagegen'",
+    '$top.TopMost = $true',
+    '$top.ShowInTaskbar = $false',
+    "$top.FormBorderStyle='None'",
+    "$top.StartPosition='Manual'",
+    '$top.Size = New-Object System.Drawing.Size(1,1)',
+    '$top.Location = New-Object System.Drawing.Point(-32000,-32000)',
+    '$top.Show() | Out-Null',
+    '$dialog = New-Object System.Windows.Forms.FolderBrowserDialog',
+    "$dialog.Description = '选择图片保存目录'",
+    '$dialog.ShowNewFolderButton = $true',
+    `if ('${start}' -ne '') { try { $dialog.SelectedPath = '${start}' } catch {} }`,
+    '$result = $dialog.ShowDialog($top)',
+    '$top.Close()',
+    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+    "if ($result -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($dialog.SelectedPath) }",
+  ].join('; ')
+  return new Promise((settle) => {
+    let child
+    try {
+      child = spawn('powershell.exe', ['-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-Command', script], {
+        windowsHide: true,
+      })
+    } catch (error) {
+      settle({ ok: false, reason: 'failed', detail: String(error && error.message ? error.message : error) })
+      return
+    }
+    let out = ''
+    let err = ''
+    const timer = setTimeout(() => {
+      try { child.kill() } catch {}
+      settle({ ok: false, reason: 'timeout' })
+    }, 180000)
+    child.stdout?.on('data', (chunk) => { out += String(chunk) })
+    child.stderr?.on('data', (chunk) => { err += String(chunk) })
+    child.on('error', (error) => {
+      clearTimeout(timer)
+      settle({ ok: false, reason: 'failed', detail: String(error && error.message ? error.message : error) })
+    })
+    child.on('close', () => {
+      clearTimeout(timer)
+      const dir = out.trim()
+      if (dir !== '') settle({ ok: true, dir })
+      else settle({ ok: false, reason: err.trim() !== '' ? 'failed' : 'cancelled', detail: err.trim().slice(0, 200) })
+    })
+  })
+}
+
+function writeSaved(dir, name, bytes) {
+  try {
+    mkdirSync(dir, { recursive: true })
+    const clean = String(name || 'image').replace(/[^\w.-]+/g, '-').slice(0, 80)
+    const target = join(dir, clean)
+    writeFileSync(target, bytes)
+    return { ok: true, path: target }
+  } catch (error) {
+    return { ok: false, detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+/**
+ * A smart-tool run paints on the canvas and tells nobody. Pull the finished
+ * previews down and register them as a gallery job: that is what makes the
+ * images appear in the panel strip (and gives /img a whitelisted path to
+ * serve). Original bytes never leave mori, so these are ≤1024 px previews.
+ */
+async function captureRunImages(canvasId, run, saveTarget) {
+  const ids = Array.isArray(run && run.assetIds) ? run.assetIds.filter((id) => typeof id === 'string' && id !== '') : []
+  if (ids.length === 0) return []
+  const jobId = `tool-${String(run.id ?? run.runId ?? newId('run'))}`
+  const captured = []
+  for (let index = 0; index < ids.length; index += 1) {
+    const image = await moriImage(ids[index], canvasId)
+    if (!image.ok) continue
+    let buffer
+    try {
+      buffer = Buffer.from(image.data, 'base64')
+    } catch {
+      continue
+    }
+    if (buffer.length < 64) continue
+    const ext = image.mime === 'image/png' ? '.png' : '.jpg'
+    const dir = join(dataDir(), 'media')
+    const file = join(dir, `${ids[index]}${ext}`)
+    try {
+      if (!existsSync(file)) {
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(file, buffer)
+      }
+    } catch {
+      continue
+    }
+    // The preview above is only ≤1024 px; the canvas holds the real thing and
+    // mori now hands out the original bytes, so park one next to the preview.
+    let saved = ''
+    if (saveTarget && saveTarget.dir) {
+      const original = await moriOriginal(ids[index], canvasId)
+      if (original.ok) {
+        const written = writeSaved(saveTarget.dir, `mori-${ids[index].slice(0, 8)}-${index + 1}${ext}`, original.bytes)
+        if (written.ok) saved = written.path
+      }
+    }
+    upsert(jobId, { model: 'mori', status: 'running', count: ids.length, item: { file, index } })
+    captured.push({ assetId: ids[index], file, saved })
+  }
+  if (captured.length > 0) upsert(jobId, { status: 'completed', count: ids.length })
+  return captured
+}
+
+/**
+ * The gallery used to be fed only by runs that pass through this plugin, so an
+ * image produced by the agent's own MCP calls never showed up in 最近生成. Watch
+ * the session canvas instead: any image node we have not seen before is pulled
+ * back as a preview and recorded, whoever generated it.
+ */
+const seenCanvasNodes = new Map()
+
+async function syncCanvas(canvasId, saveTarget) {
+  const read = await moriCall('mori_read_canvas', { canvasId }, TOOL_TIMEOUT_MS)
+  if (!read.ok) return { ok: false, reason: read.reason, detail: read.detail }
+  const canvas = read.value || {}
+  const nodes = Array.isArray(canvas.nodes) ? canvas.nodes : []
+  const imageNodes = nodes.filter(
+    (node) => node && node.type === 'image' && node.data && typeof node.data.assetId === 'string' && node.data.assetId !== '',
+  )
+  const current = new Set(imageNodes.map((node) => node.id))
+  const before = seenCanvasNodes.get(canvasId)
+  seenCanvasNodes.set(canvasId, current)
+  // First sighting of a canvas only learns what is already there; recording a
+  // hundred old nodes as "just generated" would be worse than showing none.
+  if (!before) return { ok: true, seeded: true, revision: canvas.revision ?? null, total: current.size, fresh: [] }
+  const fresh = []
+  for (const node of imageNodes) {
+    if (before.has(node.id)) continue
+    const assetId = node.data.assetId
+    // A run that already passed through this plugin captured the same asset
+    // under a `tool-…` job; one thumbnail per asset is enough.
+    const known = (gallery && Array.isArray(gallery.jobs) ? gallery.jobs : []).some((job) =>
+      (Array.isArray(job.items) ? job.items : []).some((item) => typeof item.file === 'string' && item.file.includes(assetId)),
+    )
+    if (known) continue
+    const image = await moriImage(assetId, canvasId)
+    if (!image.ok) continue
+    let buffer
+    try {
+      buffer = Buffer.from(image.data, 'base64')
+    } catch {
+      continue
+    }
+    if (buffer.length < 64) continue
+    const ext = image.mime === 'image/png' ? '.png' : '.jpg'
+    const dir = join(dataDir(), 'media')
+    const file = join(dir, `${assetId}${ext}`)
+    try {
+      if (!existsSync(file)) {
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(file, buffer)
+      }
+    } catch {
+      continue
+    }
+    let saved = ''
+    if (saveTarget && saveTarget.dir) {
+      const original = await moriOriginal(assetId, canvasId)
+      if (original.ok) {
+        const written = writeSaved(saveTarget.dir, `mori-${assetId.slice(0, 8)}${ext}`, original.bytes)
+        if (written.ok) saved = written.path
+      }
+    }
+    upsert(`mori-${assetId}`, { model: 'mori', status: 'completed', count: 1, item: { file, index: 0 }, session: null })
+    fresh.push({ assetId, file, saved })
+  }
+  return { ok: true, seeded: false, revision: canvas.revision ?? null, total: current.size, fresh }
+}
+
+const POLICY_IDS = ['off', 'auto', 'manual']
+
+/* ------------------------------------------------------------------ updates */
+
+/** Compare dotted versions; returns 1 / 0 / -1. */
+function cmpVersion(a, b) {
+  const pa = String(a || '0').split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const pb = String(b || '0').split('.').map((n) => Number.parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const diff = (pa[i] || 0) - (pb[i] || 0)
+    if (diff !== 0) return diff > 0 ? 1 : -1
+  }
+  return 0
+}
+
+/** The version this process was started from (replaced files only count after a restart). */
+function selfVersion() {
+  try {
+    return String(JSON.parse(readFileSync(join(SELF_DIR, 'package.json'), 'utf8')).version || '0.0.0')
+  } catch {
+    return '0.0.0'
+  }
+}
+
+let feedCache = { at: 0, value: null }
+
+/**
+ * Reads latest.json from the repo. `fresh` skips the 6h cache; a failed fetch
+ * never throws — the panel just shows nothing.
+ */
+async function fetchFeed(fresh) {
+  const now = Date.now()
+  if (!fresh && feedCache.value && now - feedCache.at < UPDATE_TTL_MS) return feedCache.value
+  try {
+    const response = await fetch(`${UPDATE_FEED}?t=${now}`, {
+      headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+    const feed = await response.json()
+    if (!feed || typeof feed.version !== 'string') return { ok: false, reason: 'bad-feed' }
+    feedCache = { at: now, value: { ok: true, feed } }
+    return feedCache.value
+  } catch (error) {
+    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+function sha256(buffer) {
+  return createHash('sha256').update(buffer).digest('hex')
+}
+
+/**
+ * Minimal ZIP reader: walks the central directory and inflates stored/deflated
+ * entries. No dependency, no shelling out to Expand-Archive (which is Windows
+ * only). Rejects anything that would escape the target directory.
+ */
+function unzipTo(buffer, target) {
+  const read = (offset, length) => buffer.subarray(offset, offset + length)
+  let eocd = -1
+  for (let i = buffer.length - 22; i >= 0 && i > buffer.length - 65_557; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd < 0) throw new Error('not a zip')
+  const count = buffer.readUInt16LE(eocd + 10)
+  let pointer = buffer.readUInt32LE(eocd + 16)
+  const written = []
+  for (let index = 0; index < count; index += 1) {
+    if (buffer.readUInt32LE(pointer) !== 0x02014b50) break
+    const method = buffer.readUInt16LE(pointer + 10)
+    const compressedSize = buffer.readUInt32LE(pointer + 20)
+    const nameLength = buffer.readUInt16LE(pointer + 28)
+    const extraLength = buffer.readUInt16LE(pointer + 30)
+    const commentLength = buffer.readUInt16LE(pointer + 32)
+    const localOffset = buffer.readUInt32LE(pointer + 42)
+    const name = buffer.toString('utf8', pointer + 46, pointer + 46 + nameLength)
+    pointer += 46 + nameLength + extraLength + commentLength
+    if (name.endsWith('/')) continue
+    const clean = name.replace(/\\/g, '/')
+    if (clean.startsWith('/') || clean.split('/').includes('..')) throw new Error('unsafe path')
+    if (buffer.readUInt32LE(localOffset) !== 0x04034b50) continue
+    const localNameLength = buffer.readUInt16LE(localOffset + 26)
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28)
+    const start = localOffset + 30 + localNameLength + localExtraLength
+    const raw = read(start, compressedSize)
+    const bytes = method === 0 ? raw : inflateRawSync(raw)
+    const full = join(target, ...clean.split('/'))
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, bytes)
+    written.push(clean)
+  }
+  if (!written.length) throw new Error('empty zip')
+  return written
+}
+
+function listFiles(dir, prefix, out) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name
+    if (entry.isDirectory()) listFiles(full, relative, out)
+    else out.push(relative)
+  }
+  return out
+}
+
+/**
+ * Downloads the published zip, verifies its sha256, then replaces this plugin's
+ * own files. The previous files are kept under `.backup/<version>/` so a bad
+ * release can be rolled back by hand. Requires a DSH restart to take effect:
+ * the running Host keeps the modules it already imported.
+ */
+async function applyUpdate(info) {
+  if (!info || typeof info.url !== 'string' || info.url === '') return { ok: false, reason: 'no-url' }
+  const current = selfVersion()
+  if (cmpVersion(info.version, current) <= 0) return { ok: false, reason: 'not-newer', current }
+
+  let buffer
+  try {
+    const response = await fetch(info.url, { signal: AbortSignal.timeout(120_000) })
+    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+    buffer = Buffer.from(await response.arrayBuffer())
+  } catch (error) {
+    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  }
+  if (typeof info.sha256 === 'string' && info.sha256 !== '' && sha256(buffer) !== info.sha256.toLowerCase()) {
+    return { ok: false, reason: 'checksum' }
+  }
+
+  const staging = mkdtempSync(join(SELF_DIR, '.update-'))
+  try {
+    const names = unzipTo(buffer, staging)
+    const root = names.some((name) => name.startsWith('artclaw-imagegen/'))
+      ? join(staging, 'artclaw-imagegen')
+      : staging
+    const backup = join(SELF_DIR, '.backup', current)
+    mkdirSync(backup, { recursive: true })
+    for (const file of UPDATE_FILES) {
+      const source = join(root, file)
+      if (!existsSync(source)) continue
+      const dest = join(SELF_DIR, file)
+      if (existsSync(dest)) copyFileSync(dest, join(backup, file))
+      copyFileSync(source, dest)
+    }
+    for (const dir of UPDATE_DIRS) {
+      const source = join(root, dir)
+      if (!existsSync(source)) continue
+      mkdirSync(join(backup, dir), { recursive: true })
+      for (const file of listFiles(source, '', [])) {
+        const dest = join(SELF_DIR, dir, ...file.split('/'))
+        if (existsSync(dest)) copyFileSync(dest, join(backup, dir, ...file.split('/')))
+        mkdirSync(dirname(dest), { recursive: true })
+        copyFileSync(join(source, ...file.split('/')), dest)
+      }
+    }
+    feedCache = { at: 0, value: null }
+    return { ok: true, from: current, to: info.version, backup }
+  } catch (error) {
+    return { ok: false, reason: 'unpack', detail: String(error && error.message ? error.message : error) }
+  } finally {
+    try { rmSync(staging, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
+}
+
+const DEFAULTS = {
+  // policy off    — behave exactly like a DSH without this plugin (never call artclaw)
+  // policy auto   — the agent decides model / ratio / resolution / channel / count
+  // policy manual — follow the panel parameters strictly and treat any
+  //                 image-shaped request as a trigger to generate
+  // (`mode` further down stays the *channel*: speed | quality. It only means
+  //  something on artclaw — mori has no such axis and rejects the field.)
+  platform: 'artclaw',
+  policy: 'off',
+  model: 'gemini-3.1-flash-image',
+  ratio: 'auto',
+  resolution: 'auto',
+  mode: 'speed',
+  // mori only: 低/中/高/超高/极致, and only for the models that declare any.
+  quality: 'high',
+  // mori only: the canvas generation appends to. '' = the account's default.
+  canvasId: '',
+  canvasName: '',
+  // mori only: a smart-tool plan the panel prepared but has NOT run. The panel no
+  // longer fires the run itself — it hands the plan over and says one short
+  // sentence in the conversation, so the generation shows up as a real tool call
+  // and survives closing the panel.
+  toolPlan: null,
+  count: 1,
+  maxEstimatedCost: 200,
+  // Snapshot the user typed in from the artclaw site; the ledger only knows
+  // what happened here, so the number is an estimate between calibrations.
+  credits: null,
+  creditsAt: null,
+}
+
+function homeDir() {
+  return process.env.DSH_HOME ?? join(homedir(), '.dsh')
+}
+
+function dataDir() {
+  return join(homeDir(), 'artclaw-imagegen')
+}
+
+function statePath() {
+  return join(dataDir(), 'state.json')
+}
+
+function galleryPath() {
+  return join(dataDir(), 'gallery.json')
+}
+
+function ledgerPath() {
+  return join(dataDir(), 'ledger.json')
+}
+
+/** Charges this plugin has actually seen settle, newest last. */
+const LEDGER_LIMIT = 400
+
+function readLedger() {
+  const value = readJson(ledgerPath(), null)
+  if (!value || !Array.isArray(value.entries)) return { entries: [] }
+  return value
+}
+
+function totalSpend(ledger, since) {
+  let sum = 0
+  for (const entry of ledger.entries) {
+    if (!Number.isFinite(entry?.cost)) continue
+    if (Number.isFinite(since) && !(entry.at > since)) continue
+    sum += entry.cost
+  }
+  return sum
+}
+
+function recordCost(jobId, cost, at) {
+  if (typeof jobId !== 'string' || jobId === '' || !Number.isFinite(cost)) return
+  const ledger = readLedger()
+  const rounded = Math.max(0, Math.round(cost))
+  const entry = ledger.entries.find((item) => item.jobId === jobId)
+  if (entry) {
+    entry.cost = rounded
+    entry.at = at
+  } else {
+    ledger.entries.push({ jobId, cost: rounded, at })
+  }
+  ledger.entries = ledger.entries.slice(-LEDGER_LIMIT)
+  writeJson(ledgerPath(), ledger)
+}
+
+function limitsOf(model, platform) {
+  const active = model ?? platform.models[0]
+  return {
+    ratios: active.ratios ?? platform.ratios,
+    resolutions: active.resolutions ?? platform.resolutions,
+    modes: platform.hasChannel ? (active.modes ?? ['speed']) : [],
+    qualities: active.qualities ?? [],
+  }
+}
+
+function normalize(patch, base) {
+  const next = { ...base }
+  // Per-conversation overrides live beside the account-wide defaults.
+  if (!next.sessions || typeof next.sessions !== 'object' || Array.isArray(next.sessions)) {
+    next.sessions = {}
+  }
+  // Legacy state files carried a boolean `enabled`; map it once so existing
+  // users keep their behaviour instead of dropping back to `off`.
+  if (next.policy === undefined && typeof next.enabled === 'boolean') {
+    next.policy = next.enabled ? 'manual' : 'off'
+  }
+  const p = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
+
+  // `sessions: null` drops every per-conversation override and makes the global
+  // values apply everywhere again.
+  if (p.sessions === null) next.sessions = {}
+  if (POLICY_IDS.includes(p.policy)) next.policy = p.policy
+  else if (typeof p.enabled === 'boolean') next.policy = p.enabled ? 'manual' : 'off'
+
+  // Download directory for saved originals. Empty means "decide per session":
+  // the session workspace, or the harness default when there is none.
+  if (typeof p.saveDir === 'string') next.saveDir = p.saveDir.trim().slice(0, 400)
+  else if (typeof next.saveDir !== 'string') next.saveDir = ''
+
+  // Platform first: everything below is validated against that platform's own
+  // catalogue, so a switch re-clamps model / ratio / resolution / quality onto
+  // values the new platform actually accepts. Leaving artclaw values in place
+  // while pointing at mori tools is exactly the bug this ordering prevents.
+  if (PLATFORM_IDS.includes(p.platform)) next.platform = p.platform
+  if (!PLATFORM_IDS.includes(next.platform)) next.platform = 'artclaw'
+  const platform = platformOf(next.platform)
+
+  // Each platform keeps its own parameters, so flipping between them restores
+  // what you had instead of re-clamping artclaw's numbers onto mori on the way
+  // there and again on the way back. The snapshot is stored beside the fields
+  // (not inside `sessions`) so a session override carries it too.
+  const remembered = { ...(next.remembered && typeof next.remembered === 'object' ? next.remembered : {}) }
+  const previousPlatform = PLATFORM_IDS.includes(base && base.platform) ? base.platform : null
+  if (previousPlatform !== null && previousPlatform !== next.platform) {
+    remembered[previousPlatform] = {
+      model: base.model,
+      ratio: base.ratio,
+      resolution: base.resolution,
+      quality: base.quality,
+      mode: base.mode,
+    }
+    next.remembered = remembered
+    const recall = remembered[next.platform]
+    if (recall && typeof recall === 'object') {
+      if (p.model === undefined && modelIn(next.platform, recall.model)) next.model = recall.model
+      if (p.ratio === undefined && recall.ratio !== undefined) next.ratio = recall.ratio
+      if (p.resolution === undefined && recall.resolution !== undefined) next.resolution = recall.resolution
+      if (p.quality === undefined && recall.quality !== undefined) next.quality = recall.quality
+      if (platform.hasChannel && p.mode === undefined && recall.mode !== undefined) next.mode = recall.mode
+    }
+  }
+
+  const wanted = p.model !== undefined ? p.model : next.model
+  const picked = modelIn(next.platform, wanted)
+  const active = picked && picked.available !== false ? picked : platform.models[0]
+  next.model = active.id
+
+  if (platform.ratios.includes(p.ratio)) next.ratio = p.ratio
+  if (platform.resolutions.includes(p.resolution)) next.resolution = p.resolution
+  if (p.mode === 'speed' || p.mode === 'quality') next.mode = p.mode
+  if (MORI_QUALITY_IDS.includes(p.quality)) next.quality = p.quality
+  if (Number.isFinite(p.count)) next.count = Math.min(4, Math.max(1, Math.round(p.count)))
+  if (Number.isFinite(p.maxEstimatedCost)) {
+    next.maxEstimatedCost = Math.min(9007199254740991, Math.max(1, Math.round(p.maxEstimatedCost)))
+  }
+  if (p.credits === null) {
+    next.credits = null
+    next.creditsAt = null
+  } else if (Number.isFinite(p.credits)) {
+    next.credits = Math.max(0, Math.round(p.credits))
+    next.creditsAt = Date.now()
+  }
+
+  // Keep every parameter inside what the selected model accepts.
+  const limits = limitsOf(active, platform)
+  if (platform.hasChannel) {
+    if (!limits.modes.includes(next.mode)) next.mode = limits.modes[0]
+  }
+  if (!limits.ratios.includes(next.ratio)) {
+    next.ratio = limits.ratios.includes('auto') ? 'auto' : limits.ratios[0]
+  }
+  if (!limits.resolutions.includes(next.resolution)) {
+    next.resolution = limits.resolutions.includes('auto') ? 'auto' : limits.resolutions[0]
+  }
+  // Only mori has a quality axis, and only some of its models accept one. When
+  // the model declares none the field is parked at null so the panel hides it;
+  // artclaw has no axis at all, and its value lives in `remembered` anyway.
+  if (platform.hasQuality) {
+    if (!limits.qualities.length) next.quality = null
+    else if (!limits.qualities.includes(next.quality)) {
+      next.quality = limits.qualities.includes('high') ? 'high' : limits.qualities[0]
+    }
+  } else {
+    next.quality = null
+  }
+
+  // mori writes into a canvas, so the destination is a parameter. Empty means
+  // "whatever canvas the account calls default right now" — kept lax on purpose
+  // because a canvas id that no longer exists is a fact only the platform knows.
+  if (typeof p.canvasId === 'string') next.canvasId = p.canvasId.trim()
+  if (typeof next.canvasId !== 'string' || next.canvasId.length > 120) next.canvasId = ''
+  if (typeof p.canvasName === 'string') next.canvasName = p.canvasName.trim()
+  if (typeof next.canvasName !== 'string' || next.canvasName.length > 120) next.canvasName = ''
+  if (p.toolPlan !== undefined) {
+    const plan = p.toolPlan
+    const usable = plan && typeof plan === 'object'
+      && typeof plan.preparationId === 'string' && plan.preparationId !== ''
+      && typeof plan.toolId === 'string' && plan.toolId !== ''
+    next.toolPlan = usable
+      ? {
+          toolId: String(plan.toolId).slice(0, 120),
+          title: String(plan.title ?? '').slice(0, 120),
+          preparationId: String(plan.preparationId).slice(0, 120),
+          totalPoints: Number.isFinite(plan.totalPoints) ? plan.totalPoints : null,
+          at: Number.isFinite(plan.at) ? plan.at : Date.now(),
+        }
+      : null
+  }
+
+  if (!POLICY_IDS.includes(next.policy)) next.policy = 'off'
+  delete next.enabled
+  return next
+}
+
+/** Settings a conversation may override; everything else stays account-wide. */
+const SESSION_KEYS = ['platform', 'policy', 'model', 'ratio', 'resolution', 'mode', 'quality', 'count', 'canvasId', 'canvasName', 'toolPlan', 'maxEstimatedCost', 'remembered', 'saveDir']
+const SESSION_LIMIT = 40
+
+function sessionMap(state) {
+  return state.sessions && typeof state.sessions === 'object' && !Array.isArray(state.sessions)
+    ? state.sessions
+    : {}
+}
+
+/**
+ * Effective settings for one conversation. `state` itself is the default every
+ * new conversation inherits; `state.sessions[id]` is that conversation's own
+ * override. Without an override the global values apply unchanged.
+ */
+function settingsOf(state, session) {
+  const map = sessionMap(state)
+  const override = session && Object.hasOwn(map, session) ? map[session] : null
+  if (!override || typeof override !== 'object') return normalize({}, state)
+  return normalize({}, { ...state, ...override })
+}
+
+function storeSession(state, session, next) {
+  const picked = {}
+  for (const key of SESSION_KEYS) picked[key] = next[key]
+  picked.at = Date.now()
+  const map = { ...sessionMap(state), [session]: picked }
+  const ids = Object.keys(map)
+  if (ids.length > SESSION_LIMIT) {
+    ids.sort((a, b) => (map[b].at ?? 0) - (map[a].at ?? 0))
+    for (const stale of ids.slice(SESSION_LIMIT)) delete map[stale]
+  }
+  state.sessions = map
+  return state
+}
+
+function readJson(file, fallback) {
+  try {
+    // PowerShell's `Set-Content -Encoding utf8` writes a BOM on 5.1, and JSON.parse
+    // rejects it. Strip it before parsing anything we read back from disk.
+    const text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    return JSON.parse(text)
+  } catch {
+    return fallback
+  }
+}
+
+function writeJson(file, value) {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+}
+
+function pendingDir() {
+  return join(dataDir(), 'pending')
+}
+
+function readState() {
+  return normalize(readJson(statePath(), null), DEFAULTS)
+}
+
+function writeState(state) {
+  writeJson(statePath(), state)
+}
+
+/** Keep only the newest N runs so the gallery file cannot grow without bound. */
+const GALLERY_LIMIT = 8
+
+/**
+ * One unreadable record must never cost the user their whole history: a single
+ * prompt that arrived mangled (PowerShell 5.1 can hand us GBK-mojibake whose byte
+ * sequence breaks the string) used to make JSON.parse throw, so every later read
+ * silently returned an empty gallery. Salvage by dropping prompt values first.
+ */
+function salvageGalleryText(text) {
+  const stripped = text
+    .split(/\r?\n/)
+    .map((line) => (/^\s*"prompt"\s*:/.test(line) ? '      "prompt": "",' : line))
+    .join('\n')
+  return JSON.parse(stripped)
+}
+
+function readGallery() {
+  const file = galleryPath()
+  const value = readJson(file, null)
+  if (value && Array.isArray(value.jobs)) return value
+  let text = null
+  try {
+    text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+  } catch {
+    return { jobs: [], updatedAt: 0 }
+  }
+  try {
+    const repaired = salvageGalleryText(text)
+    if (repaired && Array.isArray(repaired.jobs)) {
+      try {
+        writeFileSync(`${file}.bad`, text, 'utf8')
+      } catch {
+        /* the backup is a courtesy, not a requirement */
+      }
+      writeGallery(repaired)
+      return repaired
+    }
+  } catch {
+    /* fall through to the empty gallery */
+  }
+  return { jobs: [], updatedAt: 0 }
+}
+
+function writeGallery(gallery) {
+  const jobs = gallery.jobs
+    .slice()
+    .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
+    .slice(0, GALLERY_LIMIT)
+  writeJson(galleryPath(), { jobs, updatedAt: Date.now() })
+}
+
+function readJsonBody(req, limit = 1 << 20) {
+  return new Promise((resolve, reject) => {
+    const chunks = []
+    let size = 0
+    let blown = false
+    req.on('data', (chunk) => {
+      if (blown) return
+      size += chunk.length
+      if (size > limit) {
+        // Drain the rest instead of killing the socket: a destroyed request shows
+        // up in the browser as an opaque "Failed to fetch", which tells nobody
+        // which limit was hit.
+        blown = true
+        chunks.length = 0
+        reject(new Error('too large'))
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8').trim()
+      if (text === '') return resolve({})
+      try {
+        resolve(JSON.parse(text))
+      } catch {
+        reject(new Error('bad request body'))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function send(res, status, body) {
+  if (res.headersSent) {
+    res.destroy?.()
+    return
+  }
+  const payload = JSON.stringify(body)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(payload),
+  })
+  res.end(payload)
+}
+
+function channelLabel(mode) {
+  return mode === 'quality' ? 'quality（仅官方快速）' : 'speed（低价慢速，失败后仅在预算内转官方）'
+}
+
+function dropSnippet(jobId, index) {
+  return [
+    '```powershell',
+    `$d = Join-Path $env:DSH_HOME 'artclaw-imagegen\\pending'`,
+    `New-Item -ItemType Directory -Force -Path $d | Out-Null`,
+    `$j = @{ jobId='${jobId}'; index=${index}; count=<张数>; cost=<actualCost>; file='<该图本地路径>'; session=$env:DSH_SESSION_ID } | ConvertTo-Json -Compress`,
+    `[IO.File]::WriteAllText((Join-Path $d '${jobId}-${index}.json'), $j, [Text.UTF8Encoding]::new($false))`,
+    '```',
+    '',
+    '（必须用 `[IO.File]::WriteAllText` 写，不要用 `Set-Content -Encoding utf8`：PowerShell 5.1 会加 BOM，JSON 解析会失败。）',
+  ].join('\n')
+}
+
+/** Shared tail for every mode that may actually spend credits. */
+function tailSection() {
+  return [
+    '',
+    '## 逐张返图（重要，不要攒批）',
+    '',
+    '多张时不许等全部出完再给用户看。generation_status 的 results 每多出一条新图，就立刻做完这三步再继续轮询：',
+    '',
+    '1. `generation_result(jobId, index)` 取这一张，把图片直接贴进对话；',
+    '2. 记下它返回的本地路径，写入画廊投递文件：',
+    '',
+    dropSnippet('JOB_ID', 0),
+    '',
+    '   把 `<张数>`、`<该图本地路径>` 换成真实值，`<actualCost>` 用 generation_status 返回的本任务实际消耗积分（最后一张时给最终值，重复写同一个 jobId 不会重复计账）。`session` 必须原样保留——历史记录按会话隔离。控制条会在两秒内把它显示成缩略图，用户不必等整批结束。',
+    '3. 回去再查 generation_status，重复直到全部出完。',
+    '',
+    '全部完成后报告 jobId、实际消耗积分与图片落盘目录。',
+  ]
+}
+
+function paramLines(state) {
+  const platform = platformOf(state.platform)
+  const model = modelIn(state.platform, state.model) ?? platform.models[0]
+  const lines = [
+    `- 平台：${platform.label}（工具前缀 ${platform.toolPrefix}）`,
+    `- 模型：${model.label}（${model.id}）`,
+    `- 宽高比：${state.ratio}`,
+    `- 分辨率：${String(state.resolution).toUpperCase()}`,
+  ]
+  if (platform.hasChannel) lines.push(`- 渠道：${channelLabel(state.mode)}`)
+  if (platform.hasQuality && state.quality) {
+    lines.push(`- 质量：${MORI_QUALITY_LABELS[state.quality] ?? state.quality}（${state.quality}）`)
+  }
+  lines.push(`- 批量张数：${state.count}`)
+  if (platform.id === 'mori') {
+    lines.push(`- 画布：${state.canvasId
+      ? `${state.canvasId}（面板已指定）`
+      : state.canvasName
+        ? `新建「${state.canvasName}」`
+        : '新建（名字由你定）'}`)
+  }
+  lines.push(`- 单次预算上限：${state.maxEstimatedCost} ${platform.budgetUnit}`)
+  return lines
+}
+
+/**
+ * Which image MCPs are actually wired into this deployment? The panel and the
+ * prompt are useless without the matching server, so both layers report the
+ * answer instead of promising tools that will fail as UNKNOWN_TOOL.
+ */
+function probeTools(ctx) {
+  const ready = { artclaw: false, mori: false }
+  try {
+    const tools = ctx.get('tools')
+    const list = tools && typeof tools.definitions === 'function'
+      ? tools.definitions()
+      : tools && typeof tools.schemas === 'function' ? tools.schemas() : []
+    if (Array.isArray(list)) {
+      for (const tool of list) {
+        const name = typeof tool?.name === 'string' ? tool.name : ''
+        if (name.startsWith('mcp__artclaw__')) ready.artclaw = true
+        else if (name.startsWith('mcp__mori__')) ready.mori = true
+      }
+    }
+  } catch {
+    /* an unreadable registry means "not ready", never "assume ready" */
+  }
+  return ready
+}
+
+/** Three request shapes every policy has to answer the same way. */function scenarioSection() {
+  return [
+    '## 先判断这是哪一类请求',
+    '',
+    '- **A 单图型**：他这一句话本身就是要一张图（一个物件、一个场景、一种风格，或要求设计 / 渲染 / 画 / 出图 / 看效果）。',
+    '- **B 任务型**：图是更大产出的一部分（PPT、网页、排版稿、产品设计稿、报告配图），图幅和数量由载体决定，常常到中途才出现，事先没说清要几张、什么风格。',
+    '- **C 无关型**：任务与图像无关（写代码、讲原理、查资料、聊天）。',
+  ].join('\n')
+}
+
+/** The panel is a settings surface, not a command channel. */function panelNoiseSection() {
+  return [
+    '## 面板改动不是生图指令',
+    '',
+    '那个悬浮按钮是他的**操作面板**，不是命令通道。他调比例、分辨率、质量、张数、画布、开关策略，都只是把参数拨到他想要的位置——**那不是"再出一张"的授权**。',
+    '',
+    '- **一条消息一次出图。** 他这句话里没有画面 / 图片需求，就不生图，哪怕面板这一轮被拨了十次。',
+    '- **已提交的任务不追。** 一个任务提交之后，面板再变只影响"下一次"出图的取值，不要因为参数变了就补一版给他对比——除非他明确说「再来一版」「换这个参数再试」。',
+    '- **等图时他拨面板，是无聊，不是下单。** 这时唯一该做的是把已提交那次等到、看准、报清楚；不要在等待期间追加提交。',
+    '- 参数变化有没有被记住，一句话说明就够（例如「质量已切到极致，下次出图按这个走」），**不要用一次生图去证明它**。',
+  ].join('\n')
+}
+
+function promptText(state, ready = { artclaw: true, mori: false }) {
+  const policy = state.policy ?? 'off'
+  // Off must be indistinguishable from a DSH without this plugin: inject nothing.
+  if (policy === 'off') return ''
+
+  const platform = platformOf(state.platform)
+  const wired = Boolean(ready && ready[platform.id])
+
+  // The panel is on but this deployment has no MCP for the chosen platform: say
+  // so instead of sending the agent after tools that fail as UNKNOWN_TOOL — and
+  // say it loudly enough that it does not quietly fall back to the other one.
+  if (!wired) {
+    return [
+      `# 生图控制条（未接入 ${platform.label} MCP）`,
+      '',
+      `用户把控制条切到了「${policy === 'auto' ? '自动' : '手动'}」，平台选的是 ${platform.label}，但本会话里没有 ${platform.toolPrefix}* 工具，说明这台 DSH 还没接入 ${platform.label} MCP。`,
+      '',
+      `这一轮**不要尝试调用 ${platform.label} 相关工具**，也不要假装能生图，更不要改用一个平台的工具凑合——他选的就是 ${platform.label}。按用户这一轮的真实需求正常完成工作，然后在末尾用一句话说明：控制条已开启但缺少 ${platform.label} MCP，需要在 DSH 的 MCP 设置里接上 \`${platform.endpoint}\` 并配好 ${platform.tokenName}，或者把控制条切回关闭。`,
+      '',
+      '不要反复提醒，一次足够。',
+    ].join('\n')
+  }
+
+  const banned = `\n\n**跨平台**：这一轮只用 ${platform.toolPrefix}* 的工具，不要调用另一个平台的生图工具，也不要为了"试试哪个好用"两个都调。`
+
+  if (platform.id === 'mori') return moriPrompt(state, policy, banned)
+
+  const flow = '执行方式：models_list 确认可用 → generation_quote（type=image，带上 model/ratio/resolution/mode/count 与 maxEstimatedCost）→ 用返回的 quoteId 调 generation_submit → generation_status 轮询 → generation_result 取图。prompt 文案由你撰写。'
+
+  if (policy === 'auto') {
+    return [
+      '# artclaw 生图控制条（自动模式：参数由你决定）',
+      '',
+      '用户把出图的决定权交给了你。判断标准只有一个：这一轮对话是否真的需要一张图。需要就生，不需要就不要为了用工具而生图。',
+      '',
+      '**参数由你定。** 按任务实际需要选模型、宽高比、分辨率、渠道、张数；控制条上的值只是他的历史偏好，与任务冲突时以你的判断为准（比如任务明显要竖构图，而面板停在横构图，就用竖的）。',
+      '',
+      '面板上展示的偏好（仅供参照）：',
+      ...paramLines(state),
+      '',
+      flow,
+      '',
+      scenarioSection(),
+      '',
+      '## 三类场景怎么处理',
+      '',
+      '- **A**：判断生图有必要就直接生；拿不准他要不要图、或这是新会话第一次可能出图，就先给一句话方案（模型 / 比例 / 分辨率 / 张数 / 预计积分）再动手。',
+      '- **B**：**流畅优先**。任务推进到需要图就先生，别停下来问，参数自己配到位（按载体定比例、按内容定张数和风格）。只有累计会超预算时才停。',
+      '- **C**：不生图，也不要问。这类任务给了图反而是噪音。',
+      '',
+      `**预算是硬约束。** 累计预计消耗不得超过 ${state.maxEstimatedCost} 积分；装不下就自己降档（减张数、降分辨率、换更便宜的模型），并在报告里说明降了什么。`,
+      banned,
+      ...tailSection(),
+    ].join('\n')
+  }
+
+  return [
+    '# artclaw 生图控制条（手动模式：面板参数为准，载体可让位）',
+    '',
+    '用户已把控制条切到手动模式。面板上这些值是他定的基准，默认照用，不要反问这些选项：',
+    '',
+    ...paramLines(state),
+    '',
+    flow,
+    '只有当他本轮明确要求换模型、换比例、换分辨率或换张数时才覆盖上面的值，并在结果里说明你改了哪一项。',
+    '',
+    scenarioSection(),
+    '',
+    '## 三类场景怎么处理',
+    '',
+    '### A 单图型 —— 直接生，严格按面板',
+    '',
+    '只要他这句话可以被理解为想要一张图——给出一个产品或场景名词、要求设计 / 渲染 / 画 / 出图 / 看效果、描述画面——就**直接生**，不要先问能不能生。参数一个不动。',
+    '',
+    '例外：他明确说不要图、或让你这轮只做文字 / 代码部分时，不生。',
+    '',
+    '### B 任务型 —— 面板是画布基准，不是逐张铁律',
+    '',
+    '这类任务里，图幅和数量由载体决定，硬套面板参数会产出废图（给 PPT 塞一张竖图、给产品主图塞 21:9）。所以要按下面的优先级让位，而不是死守：',
+    '',
+    '- **比例 / 分辨率**：载体优先。PPT / 演示页用 16:9，网页 hero 用 21:9 或 16:9，产品主图与图标用 1:1，移动界面截图用 9:16，印刷物料按版面定。载体没要求时（比如只是做一页封面）才回落到面板值。',
+    '- **张数**：面板张数是**每批上限**，不是总量。任务需要 6 张就分两批提交（每批不超过面板值，且每批单独 quote 一次）。',
+    '- **模型 / 渠道**：保持面板值。这是他的成本与画质偏好，和载体无关。',
+    '- **预算**：硬约束，跨批累计计算。',
+    '',
+    '**让位要事前声明，不要事后解释。** 任务一开头就说清楚计划：要出几张、什么比例、为什么这么定、预计花多少积分。一句话即可，然后继续干活，不要等批复。',
+    '只有载体客观要求不同图幅时才让位；如果他只是要"一张图"而没有载体约束，就老老实实按面板。',
+    '',
+    '### C 无关型 —— 不生，但可以问一句',
+    '',
+    '写代码、讲原理、查资料这类任务不生图。但如果图能让解释明显更好懂（机制示意、结构拆解、流程对比），可以在交付完文字之后附一句询问：要不要我出一张图解？',
+    '',
+    '**这句问话不许阻塞交付**：先把文字内容完整给出，问句放在末尾，然后继续做后面的工作，不要停下来等他回答。',
+    '',
+    `**预算是硬约束。** 累计预计消耗不得超过 ${state.maxEstimatedCost} 积分；超了就按上面的优先级降到预算内（先减张数，再降分辨率），并在结果里说明；实在装不下再停下来问他。`,
+    '',
+    panelNoiseSection(),
+    '',
+    banned,
+    ...tailSection(),
+  ].join('\n')
+}
+
+/**
+ * mori half of the prompt.
+ *
+ * The two platforms do not share a call shape, so this is not the artclaw text
+ * with a different tool prefix: mori需要先有 canvas 和 revision、预算字段叫
+ * maxPoints、没有渠道、质量档随模型变、而且原图不出画布。把 artclaw 的流程换个
+ * 前缀套过来，第一次调用就会因为缺 canvasId/expectedRevision 失败。
+ */
+/**
+ * Smart tools are pre-written multi-step workflows with tuned prompts. Paying
+ * their token cost once beats writing an equivalent 1500-character prompt, but
+ * only when the task actually matches one. In manual mode the entry points stay
+ * the user's (the panel hands over a preparationId), so the agent must not
+ * prepare plans on its own.
+ */
+/**
+ * Which tool for which job, in one screen. Written from a live scan of all 22
+ * tools (id + title + inputs + bound settings), because the ids roll over and the
+ * listings say "创意造型" without telling you it wants a shape reference and a
+ * scenario. Match on the title, never on the id.
+ */
+function toolCueSection() {
+  return [
+    '## 22 个工具怎么选（按标题匹配，id 会滚动）',
+    '',
+    '- **从零出方向**（发散板，一格一个不同方案，选完必须裁格放大）：`产品外观发散`（3×3，要造型图 + 产品图）、`产品设计发散`（10 张造型，要 2 张参考）',
+    '- **换角度**：`正交多视角`（要 product → 出三视图）、`视角探索者 Shot Explorer`（要 product）',
+    '- **结构 / 部件**：`部件拆解与再设计工作室`（要 product，可带 7 张参考）、`产品部件拆解与再设计工作室`（builtin，字段最全：拆分依据 / 部件组合 / 手动框选 / 融合权重 / 锁定项）',
+    '- **局部改造**：`局部细节融合`（product + detail + region 文字）',
+    '- **形态融合**：`AI 产品原型设计师`（product + ≤2 张参考）',
+    '- **场景与布光**（都只吃 1 张 product）：`商业场景渲染`（+风格图）、`场景元素编辑`（增 / 删 / 换元素）、`暗调氛围布光`、`标准影棚布光`、`液体塑光`',
+    '- **包装**：`包装设计工作室 PackageForge Pro`（product + designConfig）、`标签再设计`（product + label）',
+    '- **CMF**：`CMF 材质实验室`（product + reference）',
+    '- **线稿**：`线稿约束设计`（sketch + 方向）、`CAD 线稿转换器`（product → 线稿）',
+    '- **品牌样机**：`样机工坊 Mockup Studio`（product + target）',
+    '',
+    '三条容易踩的：①上面前九类的比例 / 分辨率是**工具绑死的**（多为 4:5·2K 或 16:9·1K），面板参数对它无效，别去改；②社区系列吃 `designConfig` JSON——按 `defaults` 改关键项，**不要整段重写**；③发散板不是"天然一致"，选完不裁格就派生，后续会带进九格版式。',
+  ].join('\n')
+}
+
+/**
+ * Long autonomous runs need consent. Without this gate the agent happily chains
+ * anchor → crop → views → CMF and the user only sees the bill, which is exactly
+ * what happened the first time. The prompt has to name the exception to its own
+ * "don't stop to ask" rule, or the two instructions just cancel out.
+ */
+function pipelineGateSection() {
+  return [
+    '## 长任务开跑前：先停一次，给三个选择',
+    '',
+    '满足任一即算**长任务**：要 ≥2 个阶段、要连跑 ≥2 个工具、或预估 >25 积分。**裁格放大（`mori_image_action` 的 regions / upscale）不算一个阶段**——它是取图的收尾动作，不单独触发这道闸门。**这类任务在第一次调用之前必须先停下来**，把下面三行原样给他（不是问"要不要继续"，是给选择）：',
+    '',
+    '```',
+    '阶段：① 锚图（产品外观发散 3×3）② 裁格放大（image_action）③ 正交多视角 ④ CMF 实验室',
+    '预估：① 1.5 ② 0.5 ③ 1.5 ④ 1.5 → 合计约 5 积分 · 预计 6–8 分钟',
+    '请选：1 全自动 ｜ 2 审核首张锚图 ｜ 3 审核每轮',
+    '```',
+    '',
+    '**预估口径**：能先 `prepare` 的就先 prepare（零积分）用它返回的 `totalPoints`；不能的直接估的按"同档模型 1 张 ≈1.5"算，并写明「粗估」。数字不必与最终一致，但阶段和量级必须给对。',
+    '',
+    '**这一条例外高于「流畅优先、别停下来问」。** 他选完之后：',
+    '',
+    '- **1 全自动**：一路跑到底，只在失败、超预算、或需要他挑图时才停。但**每个阶段落地就顺手把这一阶段的图发出来**——消息不打断执行，攒到最后一次返图，他会以为卡死了。',
+    '- **2 审核首张锚图**：跑完阶段 ①（含裁格放大）就停，把图给他点头；之后不再停。',
+    '- **3 审核每轮**：每个阶段结束都停一次，把该阶段的图和积分报出来再继续。',
+    '',
+    '报成果时**发散板要编号**（"第 1 行第 2 列"这样），他要指定"用第 5 格"时你才知道裁哪一块；裁完先看一眼，明显偏移就退回用整图并在报告里说明。',
+    '',
+    '**阶段之间必做两件事**：重读 `mori_read_canvas` 拿新 `revision`（run 落图会把 revision 推 2）；确认上一阶段产出已是画布上的节点、拿到新的 `assetId` 才能当下一阶段的输入。**任一阶段失败就停**——锚图没定下来就派生，后面全是废图。',
+  ].join('\n')
+}
+
+function smartToolSection(policy) {
+  if (policy !== 'auto') {
+    return [
+      '## 智能工具',
+      '',
+      '面板在工具卡里备好方案时会给你 `preparationId`（见上方 toolPlan），照它 `mori_run_smart_tool` 执行即可。**手动模式不要自己 prepare 新方案**——工具的入口由他点。',
+    ].join('\n')
+  }
+  return [
+    '## 智能工具：命中就该用',
+    '',
+    'mori 的智能工具 = 预置好提示词的多步工作流。出现下列信号时优先用工具，而不是自己写一版长 prompt（省 token，且它的提示词经过调优）：',
+    '',
+    '- 要**一整套**物料（外观 + 多视角 + 场景 + CMF + 包装），或明确强调跨图一致；',
+    '- 要**多视角 / 三视图 / 正交视图**；',
+    '- 要 **CMF、材质分区、部件拆解、包装结构**；',
+    '- 要九宫格、分镜、故事板这类**单图多分镜**（一次生成比九次更稳）。',
+    '',
+    '其余情况（一两张概念图、指定风格出图）直接用 `mori_generate_image`，不要为了用工具而用。',
+    '',
+    pipelineGateSection(),
+    '',
+    toolCueSection(),
+    '',
+    '流程：`mori_list_smart_tools`（id 会滚动，别记死）→ `mori_get_smart_tool`（拿 `inputs` 与 `version`）→ 填槽（图必须是画布上已有，或先 `mori_import_image` 导进来）→ `mori_prepare_smart_tool` → `mori_run_smart_tool` → 轮询 → `mori_read_image`。',
+    '',
+    '- **prepare 零积分**，只算报价并返回编译好的 prompt/settings/imagePlan：先 prepare 报总价，再决定 run。真正花钱的是 run。',
+    '- prepare **不收** `clientRequestId`；`expectedVersion` 是**工具 version**，不是画布 revision；同参数重复 prepare 会拿回同一个 `preparationId`。',
+    '- **带识别的工具要先识别**：`CMF 材质实验室`、`正交多视角`、`包装设计工作室`、`部件拆解与再设计`、`工业设计概念室`、`AI 产品原型设计师` 都带 `analysisTasks`，先 `mori_analyze_smart_tool` 把结果填进 `designConfig` / `cmfConfig` 的 `analysis` 槽，否则 prepare 报「工具识别尚未完成，不能填入替代分析」。',
+    '- **改过 config 就要重新 prepare**：`preparationId` 跟参数绑定，改了任何槽位都不要复用旧 id。',
+    '- `maxPoints` 是**这一阶段这次 run** 的报价，不是整个任务的总价；多阶段时逐次给当阶段的总积分。',
+    '- run 的幂等域是「`clientRequestId` + 画布」；撞了报「请求标识已用于另一项创作」，换新串而不是重试。',
+    '- **一致性靠锚图，所以从零开始时必须串行**：先只跑一次拿到锚图，**不要**把外观 / 视角 / 场景 / CMF 塞进同一个 `mori_start_batch`——批次里各项互相独立、只共享提示词，出来会谁也不像谁。锚图定下来之后，后续各项都以它为参考，这时才可以同批提交。',
+    '- **多格图分两类，别混**：*发散板*（外观 3×3、10 张造型）一格是**一个不同的方案**，用来让用户挑；*同物板*（正交多视角、渲染分镜）是同一产品换角度 / 换镜头，那才是内部一致的。发散板不等于"天然一致"。',
+    '- 用发散板出候选后，**把选中的那一格裁出来当锚图**：`mori_image_action` 的 `regions` 按原图 0–1 坐标框住该格（3×3 就是 1/3 宽 × 1/3 高），必要时再 `upscale`，然后才拿去派生。**不要**把整张九宫格塞进参考槽，那会把九格版式一起带进后续。',
+    '- 锚图定下来后，挑最满意的一张抽成风格（`mori_extract_style` → `mori_style_action` 保存），后续 `styleRunIds` / `libraryStyleIds` 复用，比每次重新描述更稳。',
+    '- 一条消息只推进**一个阶段**：要么出锚图，要么在锚图上派生一批，不要跳阶段；总价超 `maxEstimatedCost` 就停下来说清楚。',
+  ].join('\n')
+}
+
+function moriPrompt(state, policy, banned) {
+  const platform = platformOf('mori')
+  const model = modelIn('mori', state.model) ?? platform.models[0]
+  const qualities = model.qualities ?? []
+  const qualityLine = qualities.length
+    ? `settings.quality 是必填字符串，当前模型只接受 ${qualities.join(' / ')}（完整档位）；传别的会被服务端拒绝。`
+    : '`settings.quality` 同样是**必填字符串**（缺了报 `expected string, received undefined`）；当前模型不吃它，固定传 `"high"`，不影响价格。'
+
+  // Two destinations only: a canvas the user pinned, or a brand-new one under
+  // the panel's name (or a name you pick). Never resolve a name to an existing
+  // canvas — mori allows duplicates, so that would be a guess.
+  const canvasLine = state.canvasId
+    ? `**画布锁定在面板选定的那张：\`${state.canvasId}\`。** 不要改用 defaultCanvasId，也不要自己新建画布；这张若已进回收站，先用 mori_list_canvases 换一张可用的，并在结果里说明换成了哪张。`
+    : state.canvasName
+      ? [
+          `**画布要新建：\`${state.canvasName}\`。** 不管平台上有没有同名画布，都 \`mori_create_canvas\` 建一张新的（clientRequestId 用稳定串），拿它返回的 id 继续——用户要的是"这会话自己的画布"，复用同名画布会把新图追加到别人的板上。`,
+          '建完用这个新 id 现读 `mori_read_canvas` 拿 revision；提交时带这个 id 和 revision，并在最后报告里写出画布名与 id。',
+        ].join('\n')
+      : [
+          '**画布要新建，名字由你定。** 面板没给名字时，用一个能认出这个会话的短名调 `mori_create_canvas` 新建（clientRequestId 用稳定串），不要复用既有画布。',
+          '建完用新 id 现读 `mori_read_canvas` 拿 revision；提交时带这个 id 和 revision，并在最后报告里写出画布名与 id。',
+        ].join('\n')
+
+  // A prepared plan the user has not fired yet. The panel hands it over and says
+  // one short sentence in the conversation; running it is the agent's job, so the
+  // call is visible and survives the panel being closed.
+  const plan = state.toolPlan
+  // A plan older than half an hour is stale: its preparation may have expired on
+  // the platform side, and a stale line here would make every later turn look
+  // like it is still waiting for a render.
+  const planFresh = plan && plan.preparationId && Date.now() - (Number(plan.at) || 0) < 30 * 60 * 1000
+  const planLine = planFresh
+    ? [
+        `**面板已备好一版智能工具方案，只等你执行：**工具「${plan.title || plan.toolId}」（toolId \`${plan.toolId}\`），preparationId \`${plan.preparationId}\`${plan.totalPoints === null ? '' : `，预计 ${plan.totalPoints} 积分`}。`,
+        '用户说"渲染 / 出图 / 用这个工具生图"时，**直接** `mori_run_smart_tool`（`canvasId` 用本会话画布、`preparationId` 用上面这个、`clientRequestId` 用稳定串、`maxPoints` ≥ 预计积分），不要再 `mori_prepare_smart_tool`——重准备会把方案换掉、白花一次准备。',
+        '跑起来后按小节里的轮询方式等它完成，把落图的画布和预览告诉用户。',
+      ].join('\n')
+    : ''
+
+  const flow = [
+    '执行方式（顺序不能乱）：',
+    '',
+    '1. `mori_models` 确认模型还在；',
+    '2. 画布：面板指定了就用 `mori_list_canvases` 确认那张还在（`deletedAt` 非空就是已进回收站）；要新建的用 `mori_create_canvas` 建，拿它返回的 id；',
+    '3. `mori_read_canvas` 读当前 `revision` —— 后面提交必须带这个数；',
+    '4. `mori_quote_image`（settings: model / aspect / resolution / quality / count）拿 `unitPoints` 与 `totalPoints`；',
+    '5. `mori_generate_image`（canvasId、expectedRevision、clientRequestId、settings、prompt、maxPoints ≥ totalPoints）→ 返回 jobId；',
+    '6. `mori_get_job` 轮询，完成后 `mori_read_image` 看预览。',
+    '',
+    canvasLine,
+    planLine === '' ? '' : planLine,    '',
+    '**settings 是 strict schema**：里面只能有 model / aspect / resolution / quality / count。多带 `mode`、`channel` 或任何 artclaw 的字段都会 400。',
+    '',
+    qualityLine,
+    '',
+    '**clientRequestId** 用稳定的 `[\\w-]{8,100}` 串，重试沿用同一个；但服务端会把它改写成自己的 id，所以断线前先用 `mori_get_job` 查，别盲重发。',
+    '',
+    '**expectedRevision 撞了会 409**：报错就重新 `mori_read_canvas` 再提交，不要猜 revision。',
+    '',
+    '**原图可下**：`mori_read_image` 传 `mode:"original"` 拿 4K 字节，`preview` 只给 ≤1024px。插件在生成完成后会自动把原图存到本地（会话工作区优先，否则面板里的下载目录），报告里带上路径即可。',
+  ].join('\n')
+
+  if (policy === 'auto') {
+    return [
+      '# mori 生图控制条（自动模式：参数由你决定）',
+      '',
+      '用户把出图的决定权交给了你，平台固定在 mori。判断标准只有一个：这一轮对话是否真的需要一张图。需要就生，不需要就不要为了用工具而生图。',
+      '',
+      '**参数由你定。** 按任务实际需要选模型、比例、分辨率、质量、张数；控制条上的值只是他的历史偏好，与任务冲突时以你的判断为准。',
+      '',
+      '面板上展示的偏好（仅供参照）：',
+      ...paramLines(state),
+      '',
+      flow,
+      '',
+      scenarioSection(),
+      '',
+      '## 三类场景怎么处理',
+      '',
+      '- **A**：判断生图有必要就直接生；拿不准他要不要图、或这是新会话第一次可能出图，就先给一句话方案（模型 / 比例 / 分辨率 / 张数 / 预计积分）再动手。',
+      '- **B**：**流畅优先**。任务推进到需要图就先生，别停下来问，参数自己配到位。只有累计会超预算时才停。',
+      '- **C**：不生图，也不要问。这类任务给了图反而是噪音。',
+      '',
+      `**预算是硬约束。** 累计预计消耗不得超过 ${state.maxEstimatedCost} 积分（对应 \`maxPoints\`）；装不下就自己降档（减张数、换更便宜的模型），并在报告里说明降了什么。`,
+      '',
+      smartToolSection(policy),
+      '',
+      banned,
+    ].join('\n')
+  }
+
+  return [
+    '# mori 生图控制条（手动模式：面板参数为准，载体可让位）',
+    '',
+    '用户已把控制条切到手动模式，平台固定在 mori。面板上这些值是他定的基准，默认照用，不要反问这些选项：',
+    '',
+    ...paramLines(state),
+    '',
+    flow,
+    '只有当他本轮明确要求换模型、换比例、换分辨率、换质量或换张数时才覆盖上面的值，并在结果里说明你改了哪一项。',
+    '',
+    scenarioSection(),
+    '',
+    '## 三类场景怎么处理',
+    '',
+    '### A 单图型 —— 直接生，严格按面板',
+    '',
+    '只要他这句话可以被理解为想要一张图——给出一个产品或场景名词、要求设计 / 渲染 / 画 / 出图 / 看效果、描述画面——就**直接生**，不要先问能不能生。参数一个不动。',
+    '',
+    '例外：他明确说不要图、或让你这轮只做文字 / 代码部分时，不生。',
+    '',
+    '### B 任务型 —— 面板是画布基准，不是逐张铁律',
+    '',
+    '- **比例 / 分辨率**：载体优先。PPT / 演示页用 16:9，网页 hero 用 21:9 或 16:9，产品主图与图标用 1:1，移动界面截图用 9:16。载体没要求时才回落到面板值。',
+    '- **张数**：面板张数是**每批上限**。任务需要 6 张就分两批（每批单独 quote 一次）。',
+    '- **模型 / 质量**：保持面板值。这是他的成本与画质偏好，和载体无关。',
+    '- **预算**：硬约束，跨批累计计算。',
+    '',
+    '**让位要事前声明，不要事后解释。** 任务一开头就说清楚计划：要出几张、什么比例、为什么这么定、预计花多少积分。一句话即可，然后继续干活，不要等批复。',
+    '',
+    '### C 无关型 —— 不生，但可以问一句',
+    '',
+    '写代码、讲原理、查资料这类任务不生图。但如果图能让解释明显更好懂（机制示意、结构拆解、流程对比），可以在交付完文字之后附一句询问：要不要我出一张图解？',
+    '',
+    '**这句问话不许阻塞交付**：先把文字内容完整给出，问句放在末尾，然后继续做后面的工作，不要停下来等他回答。',
+    '',
+    `**预算是硬约束。** 累计预计消耗不得超过 ${state.maxEstimatedCost} 积分（对应 \`maxPoints\`）；超了就降到预算内（先减张数，再换便宜模型），并在结果里说明。`,
+    '',
+    smartToolSection(policy),
+    '',
+    panelNoiseSection(),
+    '',
+    banned,
+  ].join('\n')
+}
+
+/** Accept the browser session (cookie) as well as a loopback process holding the local header. */
+function isLocalProcess(req) {
+  if (typeof req.headers?.[LOCAL_HEADER] !== 'string') return false
+  const address = req.socket?.remoteAddress ?? ''
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
+}
+
+/**
+ * Only files the gallery itself references are served. Membership is the real
+ * gate; the media type comes from the extension, and falls back to the file's
+ * magic bytes because agent-side drops often point at extension-less attachment
+ * objects like `...\attachments\v1\objects\a3\a3ca…`.
+ */
+function sniffMedia(file) {
+  let head
+  try {
+    const fd = openSync(file, 'r')
+    try {
+      head = Buffer.alloc(12)
+      readSync(fd, head, 0, 12, 0)
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    return null
+  }
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg'
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return 'image/png'
+  if (head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
+  if (head.toString('ascii', 0, 3) === 'GIF') return 'image/gif'
+  return null
+}
+
+function allowedImageMedia(file, gallery) {
+  let target
+  try {
+    target = resolve(file)
+  } catch {
+    return null
+  }
+  let member = false
+  for (const job of gallery?.jobs ?? []) {
+    for (const item of job.items ?? []) {
+      if (typeof item?.file !== 'string') continue
+      try {
+        if (resolve(item.file) === target) {
+          member = true
+          break
+        }
+      } catch {
+        /* skip malformed entry */
+      }
+      if (member) break
+    }
+    if (member) break
+  }
+  if (!member) return null
+  const byExtension = IMAGE_MEDIA[extname(file).toLowerCase()]
+  return byExtension ?? sniffMedia(target)
+}
+
+function serveFileBytes(res, file) {
+  const media = sniffMedia(file)
+  res.writeHead(200, {
+    'content-type': media ?? 'application/octet-stream',
+    'content-length': statSync(file).size,
+    'cache-control': 'private, max-age=86400',
+  })
+  createReadStream(file).pipe(res)
+}
+
+function serveImage(req, res, file, gallery) {
+  try {
+    if (typeof file !== 'string' || file.trim() === '') {
+      send(res, 400, { ok: false, error: { code: 'bad-request', message: 'missing file' } })
+      return
+    }
+    const media = allowedImageMedia(file, gallery)
+    if (!media) {
+      send(res, 403, { ok: false, error: { code: 'forbidden', message: 'image not in gallery' } })
+      return
+    }
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      send(res, 404, { ok: false, error: { code: 'not-found', message: 'image not on disk' } })
+      return
+    }
+    const size = statSync(file).size
+    res.writeHead(200, {
+      'content-type': media,
+      'content-length': size,
+      'cache-control': 'private, max-age=86400',
+    })
+    createReadStream(file).pipe(res)
+  } catch (error) {
+    send(res, 500, {
+      ok: false,
+      error: { code: 'internal', message: String(error && error.message ? error.message : error) },
+    })
+  }
+}
+
+export function apply(ctx, config) {
+  let state = readState()
+  let gallery = readGallery()
+
+  // Probing the tool registry on every assemble is wasteful; half a minute of
+  // staleness is plenty for a value that only changes when an MCP is wired up.
+  let probe = { at: 0, ready: { artclaw: false, mori: false } }
+  function mcpReady() {
+    const now = Date.now()
+    if (now - probe.at < 30000) return probe.ready
+    probe = { at: now, ready: probeTools(ctx) }
+    return probe.ready
+  }
+
+  function upsert(jobId, patch) {
+    const now = Date.now()
+    let job = gallery.jobs.find((entry) => entry.jobId === jobId)
+    if (!job) {
+      job = {
+        jobId,
+        // History is per conversation: the drop carries $env:DSH_SESSION_ID.
+        session: typeof patch.session === 'string' && patch.session !== '' ? patch.session : null,
+        model: patch.model ?? state.model,
+        prompt: patch.prompt ?? '',
+        count: patch.count ?? state.count,
+        status: patch.status ?? 'running',
+        startedAt: patch.startedAt ?? now,
+        items: [],
+      }
+      gallery.jobs.unshift(job)
+    }
+    if (typeof patch.session === 'string' && patch.session !== '') job.session = patch.session
+    if (typeof patch.status === 'string') job.status = patch.status
+    if (Number.isFinite(patch.count)) job.count = patch.count
+    if (typeof patch.prompt === 'string' && patch.prompt !== '') job.prompt = patch.prompt
+    if (typeof patch.model === 'string' && patch.model !== '') job.model = patch.model
+    if (Number.isFinite(patch.cost)) {
+      job.cost = Math.max(0, Math.round(patch.cost))
+      recordCost(jobId, job.cost, now)
+    }
+    const itemFile = patch.item && typeof patch.item.file === 'string' ? patch.item.file : patch.file
+    if (typeof itemFile === 'string' && itemFile !== '') {
+      const rawIndex = patch.item && Number.isFinite(patch.item.index) ? patch.item.index : patch.index
+      const index = Number.isFinite(rawIndex) ? Math.round(rawIndex) : job.items.length
+      const existing = job.items.find((entry) => entry.index === index)
+      if (existing) {
+        existing.file = itemFile
+        existing.at = now
+      } else {
+        job.items.push({ index, file: itemFile, at: now })
+      }
+      job.items.sort((a, b) => a.index - b.index)
+    }
+    // A full batch is finished even when the drop never said so: the pill must
+    // stop pulsing once every image of the run has landed.
+    if (job.status === 'running' && job.count > 0 && job.items.length >= job.count) {
+      job.status = 'completed'
+    }
+    writeGallery(gallery)
+    return job
+  }
+
+  /** Drain files the model drops into pending/ so each image lands in the gallery at once. */
+  function drainPending() {
+    let names
+    try {
+      names = readdirSync(pendingDir())
+    } catch {
+      return
+    }
+    for (const name of names) {
+      if (!name.endsWith('.json')) continue
+      const file = join(pendingDir(), name)
+      let payload
+      try {
+        const text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+        payload = JSON.parse(text)
+      } catch {
+        // Never delete an unparsable drop: rename it aside so the cause stays
+        // inspectable and the drain does not spin on it forever.
+        try {
+          renameSync(file, `${file}.bad`)
+        } catch {
+          /* ignore */
+        }
+        continue
+      }
+      try {
+        if (payload && typeof payload.jobId === 'string') upsert(payload.jobId, payload)
+      } catch {
+        /* keep the file for a later attempt */
+        continue
+      }
+      try {
+        unlinkSync(file)
+      } catch {
+        /* ignore */
+      }
+    }
+    // Heal runs that were already full when the drop was lost: a batch whose
+    // images are all present is completed, whatever the recorded status says.
+    let healed = false
+    for (const job of gallery.jobs) {
+      if (job.status === 'running' && job.count > 0 && job.items.length >= job.count) {
+        job.status = 'completed'
+        healed = true
+      }
+    }
+    if (healed) writeGallery(gallery)
+  }
+
+  const handler = async (req, res) => {
+    try {
+      const pathname = new URL(req.url ?? '/', 'http://dsh.internal').pathname
+      const search = new URL(req.url ?? '/', 'http://dsh.internal').searchParams
+      const method = pathname.startsWith(`${ROUTE_PREFIX}/`)
+        ? pathname.slice(ROUTE_PREFIX.length + 1)
+        : ''
+
+      if (!isLocalProcess(req)) {
+        const connection = ctx.connection
+        const rejection = connection && typeof connection.requestRejection === 'function'
+          ? connection.requestRejection(req)
+          : undefined
+        if (rejection !== undefined && rejection !== null) {
+          return send(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+        }
+      }
+
+      // GET only: image bytes for the gallery thumbnails.
+      if (method === 'img') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use GET' } })
+        }
+        return serveImage(req, res, search.get('f') ?? '', gallery)
+      }
+
+      // GET only: preview of *any* canvas asset, for the hover thumbnails in the
+      // smart-tool form. Unlike /img this is not gallery-whitelisted — the whole
+      // point is assets that never passed through this panel. mori only gives
+      // ≤1024 px, and the bytes are cached on disk after the first fetch.
+      if (method === 'preview') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use GET' } })
+        }
+        const assetId = search.get('asset') ?? ''
+        const canvasId = search.get('canvas') ?? ''
+        if (assetId === '' || canvasId === '') {
+          return send(res, 400, {
+            ok: false,
+            error: { code: 'bad-request', message: 'missing asset or canvas' },
+          })
+        }
+        const dir = join(dataDir(), 'previews')
+        for (const hit of ['.jpg', '.png']) {
+          const cached = join(dir, `${assetId}${hit}`)
+          if (existsSync(cached)) return serveFileBytes(res, cached)
+        }
+        const image = await moriImage(assetId, canvasId)
+        if (!image.ok) {
+          return send(res, 502, {
+            ok: false,
+            error: { code: 'preview-failed', message: String(image.reason ?? 'unknown') },
+          })
+        }
+        const ext = image.mime === 'image/png' ? '.png' : '.jpg'
+        const file = join(dir, `${assetId}${ext}`)
+        try {
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(file, Buffer.from(image.data, 'base64'))
+        } catch {
+          return send(res, 500, { ok: false, error: { code: 'internal', message: 'cannot cache preview' } })
+        }
+        return serveFileBytes(res, file)
+      }
+
+      if (req.method !== 'POST') {
+        return send(res, 405, { ok: false, error: { code: 'method-not-allowed', message: 'use POST' } })
+      }
+
+      if (method === 'state') {
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' && body.session !== '' ? body.session : null
+        // The panel always shows what this conversation will actually use, so a
+        // session override reads back as the current values.
+        const effective = settingsOf(state, session)
+        const ledger = readLedger()
+        const spent = totalSpend(ledger, null)
+        const since = Number.isFinite(state.creditsAt) ? totalSpend(ledger, state.creditsAt) : spent
+        const ready = mcpReady()
+        const active = platformOf(effective.platform)
+        // Both platforms ship in one payload: the switcher needs the other one's
+        // catalogue before the user ever clicks it, or the panel would blink
+        // through an empty state on switch.
+        const platforms = PLATFORM_IDS.map((id) => {
+          const item = PLATFORMS[id]
+          return {
+            id: item.id,
+            label: item.label,
+            models: item.models,
+            ratios: item.ratios,
+            resolutions: item.resolutions,
+            hasChannel: item.hasChannel,
+            hasQuality: item.hasQuality,
+            qualityLabels: item.hasQuality ? MORI_QUALITY_LABELS : {},
+            budgetHint: item.budgetHint,
+            endpoint: item.endpoint,
+            ready: Boolean(ready[item.id]),
+          }
+        })
+        return send(res, 200, {
+          ok: true,
+          value: {
+            state: { ...effective },
+            session,
+            override: Boolean(session && Object.hasOwn(sessionMap(state), session)),
+            platform: active.id,
+            platforms,
+            models: active.models,
+            ratios: active.ratios,
+            resolutions: active.resolutions,
+            policies: POLICY_IDS,
+            // In `auto` the agent owns the parameters; the panel stays read-only.
+            locked: effective.policy === 'auto',
+            mcpReady: Boolean(ready[active.id]),
+            mcpReadyByPlatform: ready,
+            spend: {
+              spent,
+              since,
+              remaining: Number.isFinite(state.credits) ? Math.max(0, state.credits - since) : null,
+              runs: ledger.entries.length,
+            },
+          },
+        })
+      }
+
+      if (method === 'quote') {
+        const body = await readJsonBody(req)
+        const raw = body && typeof body.settings === 'object' && body.settings ? body.settings : null
+        if (!raw) {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'settings required' } })
+        }
+        // mori wants `1K`, the panel stores artclaw-style `1k`. `quality` is a
+        // required string in the quote schema even for the models that declare no
+        // quality axis (the two bananas), so an absent one becomes the default
+        // high — the platform ignores it there instead of rejecting the call.
+        const settings = {
+          model: String(raw.model ?? ''),
+          aspect: String(raw.aspect ?? '1:1'),
+          resolution: String(raw.resolution ?? '1K').toUpperCase(),
+          quality: typeof raw.quality === 'string' && raw.quality !== '' ? raw.quality : 'high',
+          count: Math.max(1, Number(raw.count) || 1),
+        }
+        const value = await quoteMori(settings)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'save/pick') {
+        // A path you have to type by hand is a path you get wrong. The host runs
+        // on the same machine as the window, so it can raise the real picker.
+        const body = await readJsonBody(req)
+        const picked = await pickFolder(typeof body?.initial === 'string' ? body.initial : '')
+        return send(res, 200, { ok: true, value: picked })
+      }
+
+      if (method === 'save/dir') {
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' ? body.session : ''
+        const current = settingsOf(state, session)
+        return send(res, 200, { ok: true, value: resolveSaveDir(ctx, current, session) })
+      }
+
+      if (method === 'save/media') {
+        // mori: fetch the 4K original straight from the media URL it hands back.
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' ? body.session : ''
+        const assetId = String(body?.assetId ?? '')
+        const canvasId = String(body?.canvasId ?? '')
+        if (assetId === '' || canvasId === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'assetId and canvasId required' } })
+        }
+        const image = await moriOriginal(assetId, canvasId)
+        if (!image.ok) return send(res, 200, { ok: true, value: { ok: false, reason: image.reason, detail: image.detail } })
+        const target = resolveSaveDir(ctx, settingsOf(state, session), session)
+        const ext = /png/i.test(image.mime) ? 'png' : 'jpg'
+        const named = writeSaved(target.dir, String(body?.name || `mori-${assetId.slice(0, 8)}.${ext}`), image.bytes)
+        return send(res, 200, {
+          ok: true,
+          value: named.ok
+            ? { ok: true, path: named.path, bytes: image.bytes.length, dir: target.dir, source: target.source }
+            : { ok: false, reason: 'write', detail: named.detail },
+        })
+      }
+
+      if (method === 'save/gallery') {
+        // artclaw: the file already sits in our own media directory.
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' ? body.session : ''
+        const file = String(body?.file ?? '')
+        if (!/^[A-Za-z0-9._-]+$/.test(file)) {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'file required' } })
+        }
+        const source = join(dataDir(), 'media', file)
+        if (!existsSync(source)) return send(res, 200, { ok: true, value: { ok: false, reason: 'missing' } })
+        const target = resolveSaveDir(ctx, settingsOf(state, session), session)
+        const named = writeSaved(target.dir, body?.name || file, readFileSync(source))
+        return send(res, 200, {
+          ok: true,
+          value: named.ok
+            ? { ok: true, path: named.path, dir: target.dir, source: target.source }
+            : { ok: false, reason: 'write', detail: named.detail },
+        })
+      }
+
+      if (method === 'update/check') {
+        const body = await readJsonBody(req)
+        const feed = await fetchFeed(body?.fresh === true)
+        const current = selfVersion()
+        if (!feed.ok) return send(res, 200, { ok: true, value: { ok: false, reason: feed.reason, current } })
+        const latest = feed.feed
+        return send(res, 200, {
+          ok: true,
+          value: {
+            ok: true,
+            current,
+            latest: latest.version,
+            newer: cmpVersion(latest.version, current) > 0,
+            notes: typeof latest.notes === 'string' ? latest.notes : '',
+            publishedAt: typeof latest.publishedAt === 'string' ? latest.publishedAt : '',
+            url: typeof latest.url === 'string' ? latest.url : '',
+          },
+        })
+      }
+
+      if (method === 'update/apply') {
+        const body = await readJsonBody(req)
+        const feed = await fetchFeed(body?.fresh === true)
+        if (!feed.ok) return send(res, 200, { ok: true, value: { ok: false, reason: feed.reason } })
+        const result = await applyUpdate(feed.feed)
+        return send(res, 200, { ok: true, value: result })
+      }
+
+      if (method === 'canvases') {
+        // The reload button must reach the platform, not the 15 s cache — a
+        // canvas created two seconds ago is exactly why the user pressed it.
+        const body = await readJsonBody(req)
+        const value = await listCanvases(body && body.fresh === true)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tools') {
+        const body = await readJsonBody(req)
+        const value = await listTools(body && body.fresh === true)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tool') {
+        const body = await readJsonBody(req)
+        const toolId = String(body?.toolId ?? '')
+        if (toolId === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'toolId required' } })
+        }
+        const value = await getToolDetail(toolId)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'assets') {
+        const body = await readJsonBody(req)
+        const canvasId = String(body?.canvasId ?? '')
+        if (canvasId === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'canvasId required' } })
+        }
+        const value = await listAssets(canvasId)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'asset/import') {
+        // Uploads arrive as data URLs, so the default 1 MB body cap would reject
+        // most real photos with an opaque socket reset.
+        let body = null
+        try {
+          body = await readJsonBody(req, 12 * 1024 * 1024)
+        } catch (cause) {
+          const tooLarge = String(cause && cause.message) === 'too large'
+          return send(res, 200, {
+            ok: true,
+            value: {
+              ok: false,
+              reason: tooLarge ? 'too-big' : 'body',
+              detail: tooLarge ? '图片太大（上限 8 MB）' : '请求体无法解析',
+            },
+          })
+        }
+        const value = await importAsset(body)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tool/prepare') {
+        const body = await readJsonBody(req)
+        const value = await prepareTool(body)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tool/handoff') {
+        // The panel prepared a plan but will not run it. Record the plan on the
+        // conversation so the prompt section can tell the agent exactly which
+        // preparationId to execute when the user says "render".
+        const body = await readJsonBody(req)
+        const plan = body?.plan
+        const session = typeof body?.session === 'string' ? body.session : ''
+        const ok = plan && typeof plan === 'object' && typeof plan.preparationId === 'string' && plan.preparationId !== ''
+        if (!ok) {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'plan.preparationId required' } })
+        }
+        const next = storeSession(state, session, normalize({ toolPlan: plan }, settingsOf(state, session)))
+        state = next
+        writeState(state)
+        return send(res, 200, { ok: true, value: { ok: true, plan: settingsOf(state, session).toolPlan } })
+      }
+
+      if (method === 'canvas/create') {
+        // Create the canvas from the panel instead of asking the agent to do it.
+        // The agent used to be told "new canvas named X" and could get the name
+        // wrong or skip the call entirely; here the id lands in the session state
+        // and the next generation is pinned to it.
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' ? body.session : ''
+        const name = String(body?.name ?? '').trim().slice(0, 80)
+        if (name === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'name required' } })
+        }
+        const created = await moriCall('mori_create_canvas', { name, clientRequestId: `aci-canvas-${Date.now()}` })
+        if (!created.ok) {
+          return send(res, 200, { ok: true, value: { ok: false, reason: created.reason, detail: created.detail ?? '' } })
+        }
+        const payload = created.value
+        const id = String(payload?.id ?? payload?.canvasId ?? '')
+        if (id === '') {
+          return send(res, 200, { ok: true, value: { ok: false, reason: 'platform', detail: '平台没有返回画布 id' } })
+        }
+        canvasCache.delete('list')
+        state = storeSession(state, session, normalize({ canvasId: id, canvasName: name }, settingsOf(state, session)))
+        writeState(state)
+        return send(res, 200, { ok: true, value: { ok: true, id, name } })
+      }
+
+      if (method === 'tool/run') {
+        const body = await readJsonBody(req)
+        const value = await runTool(body)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tool/status') {
+        const body = await readJsonBody(req)
+        const canvasId = String(body?.canvasId ?? '')
+        const runId = String(body?.runId ?? '')
+        if (canvasId === '' || runId === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'canvasId and runId required' } })
+        }
+        const value = await toolRunStatus(canvasId, runId)
+        // Terminal run with results: pull the previews down so the panel (and the
+        // strip above the composer) can show what actually happened.
+        if (value && value.ok && value.value) {
+          const run = value.value
+          const status = String(run.status ?? '')
+          const done = status === 'completed' || status === 'partial' || status === 'failed' || status === 'interrupted'
+          const settled = Array.isArray(run.assetIds) && run.assetIds.length > 0
+          if (done && settled && !Array.isArray(run.files)) {
+            const session = typeof body?.session === 'string' ? body.session : ''
+            const target = resolveSaveDir(ctx, settingsOf(state, session), session)
+            const files = await captureRunImages(canvasId, run, target)
+            if (files.length > 0) value.value = { ...run, files, savedDir: target.dir, savedSource: target.source }
+          }
+        }
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'tool/cancel') {
+        const body = await readJsonBody(req)
+        const canvasId = String(body?.canvasId ?? '')
+        const runId = String(body?.runId ?? '')
+        if (canvasId === '' || runId === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'canvasId and runId required' } })
+        }
+        const value = await cancelToolRun(canvasId, runId)
+        return send(res, 200, { ok: true, value })
+      }
+
+      if (method === 'balance') {
+        const body = await readJsonBody(req)
+        const raw = body && typeof body === 'object' ? body.credits : undefined
+        if (raw !== null && !Number.isFinite(raw)) {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'credits must be a number or null' } })
+        }
+        state = normalize({ credits: raw }, state)
+        writeState(state)
+        return send(res, 200, { ok: true, value: { state: { ...state } } })
+      }
+
+      if (method === 'set') {
+        const body = await readJsonBody(req)
+        const patch = body && typeof body === 'object' && body.patch && typeof body.patch === 'object'
+          ? body.patch
+          : body
+        const session = typeof body?.session === 'string' && body.session !== '' ? body.session : null
+        if (session) {
+          // Read-modify-write against the file, not against this process's
+          // in-memory copy: a second window (or a restart racing a write) would
+          // otherwise have its whole block erased by our stale snapshot.
+          const disk = readState()
+          const effective = normalize(patch, settingsOf(disk, session))
+          state = storeSession({ ...disk }, session, effective)
+          // The platform is a habit, not a per-conversation secret: a launch
+          // that lands in a fresh conversation id should still open on the one
+          // the user last picked, so mirror it into the account defaults.
+          if (Object.hasOwn(patch, 'platform')) state = normalize({ platform: effective.platform }, state)
+          writeState(state)
+          return send(res, 200, { ok: true, value: { state: { ...settingsOf(state, session) }, session } })
+        }
+        state = normalize(patch, state)
+        writeState(state)
+        return send(res, 200, { ok: true, value: { state: { ...state }, session: null } })
+      }
+
+      if (method === 'sync') {
+        const body = await readJsonBody(req)
+        const session = typeof body?.session === 'string' && body.session !== '' ? body.session : null
+        const effective = settingsOf(state, session)
+        let canvasId = typeof body?.canvasId === 'string' && body.canvasId !== '' ? body.canvasId : effective.canvasId
+        if (!canvasId) {
+          const listed = await listCanvases(true)
+          canvasId = listed.ok ? String(listed.defaultCanvasId || '') : ''
+        }
+        if (!canvasId) return send(res, 200, { ok: true, value: { ok: false, reason: 'no-canvas' } })
+        const value = await syncCanvas(canvasId, resolveSaveDir(ctx, effective, session))
+        return send(res, 200, { ok: true, value: { ...value, canvasId } })
+      }
+
+      if (method === 'gallery') {
+        const body = await readJsonBody(req)
+        const wanted = typeof body?.session === 'string' && body.session !== '' ? body.session : null
+        // Runs recorded before history became per-session have no owner; the
+        // first conversation that asks claims them once instead of showing the
+        // same thumbnails in every conversation.
+        let changed = false
+        if (wanted) {
+          for (const job of gallery.jobs) {
+            if (!job.session) {
+              job.session = wanted
+              changed = true
+            }
+          }
+        }
+        if (changed) writeGallery(gallery)
+        const jobs = gallery.jobs
+          .filter((job) => (wanted ? job.session === wanted : !job.session))
+          // Newest first, always: the list used to mix disk order (newest first)
+          // with in-memory append order (oldest first), so a fresh run could slip
+          // past the visible cap while older ones stayed on screen.
+          .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
+        return send(res, 200, { ok: true, value: { jobs, updatedAt: gallery.updatedAt } })
+      }
+
+      if (method === 'push') {
+        const body = await readJsonBody(req)
+        if (!body || typeof body.jobId !== 'string' || body.jobId.trim() === '') {
+          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'jobId required' } })
+        }
+        const job = upsert(body.jobId.trim(), body)
+        return send(res, 200, { ok: true, value: { job } })
+      }
+
+      if (method === 'clear') {
+        const body = await readJsonBody(req)
+        const jobId = typeof body?.jobId === 'string' ? body.jobId : ''
+        if (jobId) {
+          gallery.jobs = gallery.jobs.filter((job) => job.jobId !== jobId)
+        } else {
+          // Without a session id this wipes every conversation's history.
+          const wanted = typeof body?.session === 'string' && body.session !== '' ? body.session : null
+          gallery.jobs = wanted ? gallery.jobs.filter((job) => job.session !== wanted) : []
+        }
+        writeGallery(gallery)
+        return send(res, 200, { ok: true, value: { jobs: gallery.jobs } })
+      }
+
+      return send(res, 404, { ok: false, error: { code: 'not-found', message: `unknown method: ${method}` } })
+    } catch (error) {
+      send(res, 500, {
+        ok: false,
+        error: { code: 'internal', message: String(error && error.message ? error.message : error) },
+      })
+    }
+  }
+
+  ctx.effect(
+    () => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }),
+    'artclaw-imagegen routes',
+  )
+
+  ctx.effect(() => {
+    const timer = setInterval(drainPending, 1500)
+    if (typeof timer.unref === 'function') timer.unref()
+    drainPending()
+    return () => clearInterval(timer)
+  }, 'artclaw-imagegen gallery drain')
+
+  // How many agents managed to register their own section. Stays 0 only when the
+  // scope API is missing for every agent, which is exactly when the fallback above
+  // has to speak.
+  let scopedSections = 0
+
+  // A global section and a per-agent section of the same name are NOT deduped by
+  // the assembler: both land in the prompt. That was invisible while both read
+  // the same account-wide settings, but with two platforms it literally says
+  // "use artclaw" and "use mori" in the same breath. So the global one only
+  // speaks while no agent has registered its own — a fallback for total failure.
+  ctx.effect(
+    () => ctx.systemPrompt.section({
+      name: 'artclaw-imagegen',
+      order: 900,
+      text: () => (scopedSections > 0 ? '' : promptText(normalize({}, state), mcpReady())),
+    }),
+    'artclaw-imagegen prompt section (fallback)',
+  )
+
+  // Every agent gets its own section in its own scope, which shadows the global
+  // one above. That is what makes the three-state switch per conversation: the
+  // text is resolved from `state.sessions[agent.id]` at assembly time.
+  // `agent/created` is dispatched with `this` bound to that agent's scope, so the
+  // listener must be a real function: an arrow would lose the scoped context.
+  ctx.on('agent/created', function (payload) {
+    try {
+      const agent = payload && payload.agent
+      const session = agent && typeof agent.id === 'string' ? agent.id : null
+      if (!session) return
+      const scoped = (this && this.ctx) || (agent && agent.ctx) || null
+      if (!scoped || typeof scoped.effect !== 'function') return
+      scoped.effect(() => {
+        const service = scoped.systemPrompt
+          ?? (typeof scoped.get === 'function' ? scoped.get('systemPrompt') : null)
+        if (!service || typeof service.section !== 'function') return () => {}
+        return service.section({
+          name: 'artclaw-imagegen',
+          order: 900,
+          text: () => promptText(settingsOf(state, session), mcpReady()),
+        })
+      }, 'artclaw-imagegen prompt section')
+      scopedSections += 1
+    } catch {
+      // `agent/created` is serial and awaited: a throw here would fail the whole
+      // creation, so the fallback is to let the global section speak for it.
+    }
+  })
+}

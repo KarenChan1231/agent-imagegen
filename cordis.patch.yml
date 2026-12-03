@@ -1,0 +1,3 @@
+- insert:
+    - id: artclaw-imagegen
+      name: '@local/artclaw-imagegen'

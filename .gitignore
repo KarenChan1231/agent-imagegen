@@ -1,0 +1,12 @@
+node_modules/
+.tmp/
+.update-*/
+.backup/
+dist/
+*.log
+*.zip
+latest.local.json
+
+# never commit local runtime state (holds session ids and your save folders)
+state.json
+.credentials.yaml

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "生图控制条",
+    "description": "输入框下方一条控制条，可在 artclaw 与 mori 之间切换平台，并按各自的原生控件预置模型、比例、分辨率、质量、渠道与张数。",
+    "detail": "detail/DETAIL.zh.md"
+  }
+}
