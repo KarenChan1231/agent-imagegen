@@ -38,14 +38,30 @@ const ROUTE_PREFIX = '/artclaw-imagegen/api'
 const LOCAL_HEADER = 'x-artclaw-local'
 
 /* ------------------------------------------------------------------ updates
- * The plugin updates itself from GitHub Releases: `latest.json` on main holds
- * the published version + a zip URL + its sha256, and `update/apply` swaps the
- * files in place (backing up the old ones first). Nothing here needs a token —
- * public repos serve release assets anonymously.
+ * The plugin updates itself from a `latest.json` committed to main: it holds the
+ * published version + a zip URL + its sha256, and `update/apply` swaps the files
+ * in place (backing up the old ones first). Nothing here needs a token.
+ *
+ * Two mirrors, jsDelivr first. GitHub raw is unreachable from mainland ISPs
+ * (fetch fails in ~50 ms with no HTTP status at all), while jsDelivr serves the
+ * same file from a CDN those networks can reach. Both are tried in order because
+ * the reverse is true for some overseas users, and a mirror can be cold or rate
+ * limited; a single failed host must never look like "you are up to date".
  */
 const REPO = 'KarenChan1231/artclaw-imagegen'
-const UPDATE_FEED = `https://raw.githubusercontent.com/${REPO}/main/latest.json`
+const UPDATE_FEEDS = [
+  `https://cdn.jsdelivr.net/gh/${REPO}@main/latest.json`,
+  `https://raw.githubusercontent.com/${REPO}/main/latest.json`,
+]
 const UPDATE_TTL_MS = 6 * 60 * 60 * 1000
+/** Host name only — the panel shows which mirror said what, not the whole URL. */
+function feedHost(url) {
+  try {
+    return new URL(url).host
+  } catch {
+    return String(url)
+  }
+}
 const SELF_DIR = dirname(fileURLToPath(import.meta.url))
 /** Files that may be replaced by an update; anything else in the folder is left alone. */
 const UPDATE_FILES = ['index.js', 'client.js', 'package.json', 'cordis.patch.yml', 'icon.svg']
@@ -1171,25 +1187,41 @@ function selfVersion() {
 let feedCache = { at: 0, value: null }
 
 /**
- * Reads latest.json from the repo. `fresh` skips the 6h cache; a failed fetch
- * never throws — the panel just shows nothing.
+ * Reads latest.json, trying every mirror in order. `fresh` skips the 6h cache.
+ *
+ * A failed check is *reported*, never thrown: the panel renders the reason and
+ * offers a retry. `detail` carries one line per mirror so "network" is never the
+ * whole answer — jsDelivr and GitHub raw fail for different reasons and only the
+ * text tells them apart.
  */
 async function fetchFeed(fresh) {
   const now = Date.now()
   if (!fresh && feedCache.value && now - feedCache.at < UPDATE_TTL_MS) return feedCache.value
-  try {
-    const response = await fetch(`${UPDATE_FEED}?t=${now}`, {
-      headers: { accept: 'application/json', 'cache-control': 'no-cache' },
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (!response.ok) return { ok: false, reason: `http-${response.status}` }
-    const feed = await response.json()
-    if (!feed || typeof feed.version !== 'string') return { ok: false, reason: 'bad-feed' }
-    feedCache = { at: now, value: { ok: true, feed } }
-    return feedCache.value
-  } catch (error) {
-    return { ok: false, reason: 'network', detail: String(error && error.message ? error.message : error) }
+  const failures = []
+  for (const feedUrl of UPDATE_FEEDS) {
+    const host = feedHost(feedUrl)
+    try {
+      const response = await fetch(`${feedUrl}?t=${now}`, {
+        headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!response.ok) {
+        failures.push(`${host}: http-${response.status}`)
+        continue
+      }
+      const feed = await response.json()
+      if (!feed || typeof feed.version !== 'string') {
+        failures.push(`${host}: bad-feed`)
+        continue
+      }
+      feedCache = { at: now, value: { ok: true, feed, source: host } }
+      return feedCache.value
+    } catch (error) {
+      const message = String(error && error.message ? error.message : error)
+      failures.push(`${host}: ${message}`)
+    }
   }
+  return { ok: false, reason: 'network', detail: failures.join('; ') }
 }
 
 function sha256(buffer) {
@@ -2682,7 +2714,12 @@ export function apply(ctx, config) {
         const body = await readJsonBody(req)
         const feed = await fetchFeed(body?.fresh === true)
         const current = selfVersion()
-        if (!feed.ok) return send(res, 200, { ok: true, value: { ok: false, reason: feed.reason, current } })
+        if (!feed.ok) {
+          return send(res, 200, {
+            ok: true,
+            value: { ok: false, reason: feed.reason, detail: feed.detail || '', current },
+          })
+        }
         const latest = feed.feed
         return send(res, 200, {
           ok: true,
@@ -2694,6 +2731,7 @@ export function apply(ctx, config) {
             notes: typeof latest.notes === 'string' ? latest.notes : '',
             publishedAt: typeof latest.publishedAt === 'string' ? latest.publishedAt : '',
             url: typeof latest.url === 'string' ? latest.url : '',
+            source: feed.source || '',
           },
         })
       }
@@ -2701,7 +2739,12 @@ export function apply(ctx, config) {
       if (method === 'update/apply') {
         const body = await readJsonBody(req)
         const feed = await fetchFeed(body?.fresh === true)
-        if (!feed.ok) return send(res, 200, { ok: true, value: { ok: false, reason: feed.reason } })
+        if (!feed.ok) {
+          return send(res, 200, {
+            ok: true,
+            value: { ok: false, reason: feed.reason, detail: feed.detail || '' },
+          })
+        }
         const result = await applyUpdate(feed.feed)
         return send(res, 200, { ok: true, value: result })
       }

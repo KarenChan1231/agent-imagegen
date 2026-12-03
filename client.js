@@ -104,6 +104,9 @@ window.__ModuleLoader__.load({
   'panel.update.busy': '更新中…',
   'panel.update.done': '已替换文件，重启 DSH 生效',
   'panel.update.failed': '更新失败',
+  'panel.update.checkFailed': '检查更新失败',
+  'panel.update.retry': '重试',
+  'panel.update.checking': '检查中…',
       'panel.cost': '预计消耗',
       'panel.cost.each': '单张',
       'panel.cost.total': '合计',
@@ -254,6 +257,9 @@ window.__ModuleLoader__.load({
   'panel.update.busy': 'Updating…',
   'panel.update.done': 'Files replaced — restart DSH to load them',
   'panel.update.failed': 'Update failed',
+  'panel.update.checkFailed': 'Update check failed',
+  'panel.update.retry': 'Retry',
+  'panel.update.checking': 'Checking…',
       'panel.cost': 'Estimated cost',
       'panel.cost.each': 'each',
       'panel.cost.total': 'total',
@@ -1196,19 +1202,39 @@ window.__ModuleLoader__.load({
       const [updateInfo, setUpdateInfo] = useState(null)
       const [updateBusy, setUpdateBusy] = useState(false)
       const [updateNote, setUpdateNote] = useState('')
+      // A silent check looks exactly like a working one: when the feed could not
+      // be read the panel rendered nothing at all, which is why the update button
+      // appeared to not exist. Failures now get a row and a retry button.
+      const [updateFail, setUpdateFail] = useState(null)
+      const [updateChecking, setUpdateChecking] = useState(true)
 
-      /* One quiet check per page load: reads latest.json from the repo, never
-       * blocks the panel, never nags when the feed is unreachable.
+      const checkUpdate = useCallback(async () => {
+        setUpdateChecking(true)
+        let value = null
+        try {
+          value = await call('update/check', { fresh: true })
+        } catch (error) {
+          value = { ok: false, reason: 'network', detail: error && error.message ? error.message : String(error) }
+        }
+        if (value && value.ok === true && value.newer === true) {
+          setUpdateInfo(value)
+          setUpdateFail(null)
+        } else if (value && value.ok === false) {
+          setUpdateInfo(null)
+          setUpdateFail({ reason: value.reason || 'unknown', detail: value.detail || '' })
+        } else {
+          setUpdateInfo(null)
+          setUpdateFail(null)
+        }
+        setUpdateChecking(false)
+      }, [])
+
+      /* One check per page load, and `fresh`: the 6h cache made the panel before
+       * and after a restart disagree about the same feed.
        */
       useEffect(() => {
-        let alive = true
-        call('update/check', {})
-          .then((value) => {
-            if (alive && value && value.ok === true && value.newer === true) setUpdateInfo(value)
-          })
-          .catch(() => { /* offline is not an error worth showing */ })
-        return () => { alive = false }
-      }, [])
+        checkUpdate().catch(() => {})
+      }, [checkUpdate])
 
       /* Saving one image: mori hands us the 4K original through the host's
        * /mcp/media route; artclaw already has the file in our own media dir.
@@ -3266,7 +3292,7 @@ window.__ModuleLoader__.load({
                     setUpdateBusy(true)
                     setUpdateNote(t('panel.update.busy'))
                     try {
-                      const result = await call('update/apply', {})
+                      const result = await call('update/apply', { fresh: true })
                       if (result && result.ok === true) {
                         setUpdateNote(`${t('panel.update.done')} (v${result.from} → v${result.to})`)
                         setUpdateInfo(null)
@@ -3281,9 +3307,24 @@ window.__ModuleLoader__.load({
                   },
                 }, t('panel.update.apply')),
               )
-            : updateNote
-              ? h('div', { className: 'aci-update-text' }, updateNote)
-              : null,
+            : updateFail
+              ? h('div', { className: 'aci-update' },
+                  h('span', {
+                    className: 'aci-update-text',
+                    // One line per mirror lives here: hovering shows which host
+                    // said what, without pushing the panel wider.
+                    title: updateFail.detail || '',
+                  }, `${t('panel.update.checkFailed')} · ${updateFail.reason}`),
+                  h('button', {
+                    type: 'button',
+                    className: 'aci-update-btn',
+                    disabled: updateChecking,
+                    onClick: () => { checkUpdate().catch(() => {}) },
+                  }, updateChecking ? t('panel.update.checking') : t('panel.update.retry')),
+                )
+              : updateNote
+                ? h('div', { className: 'aci-update-text' }, updateNote)
+                : null,
 
           error ? h('div', { className: 'aci-err' }, `${t('panel.error')}: ${error}`) : null,
 

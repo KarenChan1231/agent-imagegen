@@ -1,9 +1,9 @@
 {
-  "version": "0.12.1",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.12.1/artclaw-imagegen-0.12.1.zip",
-  "sha256": "08f6174136b89af5178deaabd559715bfe287eb2d6131519b08058334bcc314a",
-  "size": 133734,
-  "publishedAt": "2026-12-03T09:23:16.551Z",
-  "notes": "审美风格：悬停看封面，位置挪到模型上面\n\n风格下拉现在回答\"这个风格长什么样\"：\n\n- 鼠标停在任一行上，面板外侧弹出该风格的封面小图（最大 260×220，等比缩放不裁切）。\n- 首次大约 1.5 秒（要问平台两次：先找封面 id，再取图），之后读本地缓存，1 毫秒。\n- 没有封面的风格、取不到图、没配凭据，都只是不显示缩略图，下拉本身照常能用。\n\n位置也换了：「审美风格」整行移到「模型」上面——先定观感，再定谁画。\n\n内部变化：\n- 新增 GET /style/preview（只读，GET/HEAD），把封面缓存在 $DSH_HOME/artclaw-imagegen/previews/ 下复用。\n- listStyles 每行的 references 仍是 referenceCount（目录接口不返回 asset id），asset id 按需从 get_library_style 解析。\n- 自测增至 36 项，新增缩略图路由的 GET-only 与\"没有封面要安静失败\"两条。\n",
+  "version": "0.12.2",
+  "url": "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@main/releases/artclaw-imagegen-0.12.2.zip",
+  "sha256": "18b9a74b6bb8c521cdbce4a7b978b2f679103554886f1f658427f820f154accc",
+  "size": 147867,
+  "publishedAt": "2026-12-03T09:37:56.004Z",
+  "notes": "更新走国内可达的 CDN，检查失败不再静默\n\n- 检查更新改为 jsDelivr 优先、GitHub raw 兜底（GitHub raw 在国内约 50 ms 内直接失败，连 HTTP 状态都没有）。两个源都失败时，面板会明说「检查更新失败 · network」，并给一个「重试」按钮——以前失败一字不吐，所以更新按钮看起来根本不存在。\n- 检查与安装都不再吃 6 小时缓存，重启前后看到的同一份 feed 不会再打架。\n- 安装包改由仓库里的 releases/ 托管、经 jsDelivr 分发；latest.json 的 url 指向 jsDelivr。发版脚本会顺带 purge 一次 CDN 缓存。\n- 新增 docs/DETAIL.md（DSH 详情页读的单文件）。原来只有 DETAIL.zh.md / DETAIL.en.md，详情页因此报「插件声明的详细介绍文件无效」。\n",
   "minDsh": ""
 }

@@ -165,6 +165,39 @@ await check('latest.json agrees with package.json', () => {
   return `v${version}`
 })
 
+await check('feed: the download url is jsDelivr and names this version', () => {
+  const latest = readJson(join(root, 'latest.json'))
+  const version = String(latest.version || '')
+  const slug = String(pkg.repository?.url || '')
+    .replace(/^git\+/, '')
+    .replace(/^https:\/\/github\.com\//, '')
+    .replace(/\.git$/, '')
+  // GitHub raw and release assets are unreachable from mainland networks, so the
+  // only URL that matters is jsDelivr's, and it must point at releases/ inside
+  // the repo. Hand-editing latest.json is how this drifts, hence the check.
+  const want = `https://cdn.jsdelivr.net/gh/${slug}@main/releases/artclaw-imagegen-${version}.zip`
+  const url = String(latest.url || '')
+  assert(
+    url === want,
+    `latest.json url is ${url || '(empty)'} — expected ${want} (run node scripts/release.mjs)`,
+  )
+  return `jsdelivr ${version}`
+})
+
+// DSH's plugin detail page reads exactly one file, docs/DETAIL.md, and says the
+// declared detail document is invalid when it is missing. DETAIL.zh.md carries the
+// same body under a language-specific name, so the two are one document with two
+// filenames — and two copies of one document drift in silence. Keep them identical.
+await check('docs: DETAIL.md mirrors DETAIL.zh.md', () => {
+  const single = readFileSync(join(root, 'docs', 'DETAIL.md'), 'utf8')
+  const zh = readFileSync(join(root, 'docs', 'DETAIL.zh.md'), 'utf8')
+  assert(
+    single === zh,
+    'docs/DETAIL.md and docs/DETAIL.zh.md differ — refresh the copy: node -e "require(\'fs\').writeFileSync(\'docs/DETAIL.md\', require(\'fs\').readFileSync(\'docs/DETAIL.zh.md\',\'utf8\'))"',
+  )
+  return 'one body, two filenames'
+})
+
 // ---------------------------------------------------------------------------
 // 3. the real zip
 //
@@ -204,11 +237,12 @@ await check('dist: a release zip exists', () => {
   return `${zipPath.split(/[\\/]/).pop()} (${statSync(zipPath).size} bytes)`
 })
 
+let zipEntries = []
 await check('zip: unpacks with the plugin reader', () => {
   if (zipPath === '') return skipPack()
   assert(typeof unzipTo === 'function', 'index.js no longer exports unzipTo through __test')
   const out = join(scratch, 'unzipped')
-  unzipTo(readFileSync(zipPath), out)
+  zipEntries = unzipTo(readFileSync(zipPath), out)
   const need = [
     'index.js',
     'client.js',
@@ -217,9 +251,24 @@ await check('zip: unpacks with the plugin reader', () => {
     'icon.svg',
     'locale/zh.json',
     'locale/en.json',
+    // DSH reads a single docs/DETAIL.md for the plugin detail page; without it
+    // the page says the declared detail file is invalid.
+    'docs/DETAIL.md',
   ]
   for (const rel of need) assert(existsSync(join(out, rel)), `zip is missing ${rel}`)
   return `${need.length} entries, inner version ${readJson(join(out, 'package.json')).version}`
+})
+
+// releases/ holds the published packs, one per version. Packing it into the pack
+// would double the download every release and nest old versions inside new ones.
+await check('zip: carries no published packs', () => {
+  if (zipPath === '') return skipPack()
+  const nested = zipEntries.filter((name) => name === 'releases' || name.startsWith('releases/'))
+  assert(
+    nested.length === 0,
+    `zip carries releases/ (${nested.length} entries) — pack the files, never the pack folder`,
+  )
+  return `${zipEntries.length} entries, no releases/`
 })
 
 // The documents the pack carries. These are compared separately from the code
@@ -229,7 +278,7 @@ await check('zip: unpacks with the plugin reader', () => {
 await check('zip: the shipped documents are not older than the tree', () => {
   if (zipPath === '') return skipPack()
   const out = join(scratch, 'unzipped')
-  const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.en.md']
+  const docs = ['README.md', 'AGENTS.md', 'KNOWN-LIMITATIONS.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/DETAIL.en.md']
   const behind = []
   for (const file of docs) {
     let packed

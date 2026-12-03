@@ -2,19 +2,33 @@
  * 打包并生成 latest.json。
  *
  *   node scripts/release.mjs            # 用 package.json 的 version
- *   node scripts/release.mjs 0.10.1     # 顺手改版本号
+ *   node scripts/release.mjs 0.12.2     # 顺手改版本号
  *
- * 产物写到 ../dist/：
- *   artclaw-imagegen-<version>.zip
- *   latest.json   （version / url / sha256 / size / notes / publishedAt）
+ * 产物写两份：
+ *   ../dist/artclaw-imagegen-<version>.zip   本地留档
+ *   releases/artclaw-imagegen-<version>.zip  进仓库，给 jsDelivr
+ *   latest.json                              version / url / sha256 / size / notes / publishedAt
  *
- * 然后：
- *   git tag v<version> && git push --tags
- *   gh release create v<version> ../dist/artclaw-imagegen-<version>.zip --title v<version> --notes-file ../dist/notes.md
- *   git add latest.json && git commit -m "release v<version>" && git push
+ * 为什么要有 releases/：jsDelivr 只能镜像 git 里真实存在的文件，而 GitHub raw
+ * 与 release assets 在国内网络下不可达。所以包必须进仓库，url 指向 jsDelivr。
+ *
+ * 打完会自动 purge 一次 jsDelivr 缓存（只警告，不会中断发版）。
+ *
+ * 然后（推送仍由人来做）：
+ *   git add latest.json releases/ && git commit -m "release v<version>"
+ *   git tag v<version> && git push && git push --tags
  */
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -22,6 +36,10 @@ import { execFileSync } from 'node:child_process'
 const here = dirname(fileURLToPath(import.meta.url))
 const pluginDir = resolve(here, '..')
 const distDir = resolve(pluginDir, '..', 'dist')
+/** Inside the repo on purpose: this is the copy jsDelivr serves. */
+const packDir = join(pluginDir, 'releases')
+/** Publishing packs to keep in the repo; older ones are reported, never deleted. */
+const KEEP_PACKS = 2
 
 const pkgPath = join(pluginDir, 'package.json')
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
@@ -41,12 +59,16 @@ if (!repo.includes('/')) {
   process.exit(1)
 }
 
+const jsdelivr = `https://cdn.jsdelivr.net/gh/${repo}@main`
+
 mkdirSync(distDir, { recursive: true })
+mkdirSync(packDir, { recursive: true })
 const zipName = `artclaw-imagegen-${version}.zip`
 const zipPath = join(distDir, zipName)
 if (existsSync(zipPath)) writeFileSync(zipPath, Buffer.alloc(0))
 
-// Compress-Archive 会把目录一起打进去，插件解压后需要能找到 artclaw-imagegen/index.js
+// Compress-Archive 会把目录一起打进去，插件解压后需要能找到 artclaw-imagegen/index.js。
+// 显式列文件，不要用 'releases' 或工作区通配：那会把已发布的包再打进新包，体积翻倍。
 execFileSync('powershell.exe', [
   '-NoProfile', '-Command',
   `Compress-Archive -Path '${join(pluginDir, 'index.js')}','${join(pluginDir, 'client.js')}',` +
@@ -66,9 +88,11 @@ const sha = await new Promise((ok, fail) => {
 })
 const size = statSync(zipPath).size
 
+copyFileSync(zipPath, join(packDir, zipName))
+
 const feed = {
   version,
-  url: `https://github.com/${repo}/releases/download/v${version}/${zipName}`,
+  url: `${jsdelivr}/releases/${zipName}`,
   sha256: sha,
   size,
   publishedAt: new Date().toISOString(),
@@ -76,14 +100,43 @@ const feed = {
   minDsh: '',
 }
 writeFileSync(join(pluginDir, 'latest.json'), `${JSON.stringify(feed, null, 2)}\n`, 'utf8')
-mkdirSync(distDir, { recursive: true })
 if (feed.notes) writeFileSync(join(distDir, 'notes.md'), `${feed.notes}\n`, 'utf8')
 
+/**
+ * jsDelivr caches @main for up to 12h; a purge makes the new latest.json visible
+ * immediately. It is best effort — a failed purge must not fail the release,
+ * because the tag and the commit are what actually matter.
+ */
+async function purge(relPath) {
+  const url = `https://purge.jsdelivr.net/gh/${repo}@main/${relPath}`
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+    const text = await response.text()
+    console.log(`purge   ${response.status} ${relPath}${response.ok ? '' : ` — ${text.slice(0, 160)}`}`)
+    return response.ok
+  } catch (error) {
+    console.warn(`purge   failed ${relPath}: ${error && error.message ? error.message : error}`)
+    return false
+  }
+}
+
 console.log(`\nzip     ${zipPath}`)
+console.log(`pack    ${join(packDir, zipName)}   (committed, served by jsDelivr)`)
 console.log(`size    ${(size / 1024).toFixed(1)} KB`)
 console.log(`sha256  ${sha}`)
 console.log(`feed    ${join(pluginDir, 'latest.json')}`)
-console.log(`\n下一步：`)
-console.log(`  git add latest.json && git commit -m "release v${version}"`)
+console.log(`url     ${feed.url}`)
+
+const packs = readdirSync(packDir).filter((name) => name.endsWith('.zip'))
+if (packs.length > KEEP_PACKS) {
+  console.log(`\n注意：releases/ 里有 ${packs.length} 个包（约定最多留 ${KEEP_PACKS} 个）。最老的可以删掉再提交：`)
+  for (const name of packs.slice(0, packs.length - KEEP_PACKS)) console.log(`  ${join(packDir, name)}`)
+}
+
+console.log('')
+await purge('latest.json')
+await purge(`releases/${zipName}`)
+
+console.log(`\n下一步（推送由人执行）：`)
+console.log(`  git add latest.json releases/ && git commit -m "release v${version}"`)
 console.log(`  git tag v${version} && git push && git push --tags`)
-console.log(`  gh release create v${version} "${zipPath}" --title v${version} --notes "..."`)
