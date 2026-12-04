@@ -1005,17 +1005,18 @@ await check('prompt: the remembered canvas is what sync reads first', async () =
 // ---------------------------------------------------------------------------
 // aesthetic styles (libraryStyleIds)
 // ---------------------------------------------------------------------------
-await check('styles: the host clamps the picked ids to three unique ones', () => {
+await check('styles: the host keeps exactly one picked id', () => {
   const patch = { libraryStyleIds: ['a', ' a ', 'b', 'c', 'd', 42, '', null] }
   const once = __test.normalize(patch, { ...__test.DEFAULTS })
-  assertEqual(once.libraryStyleIds, ['a', 'b', 'c'], 'trimmed, de-duplicated, capped at 3')
-  // The field is a list, so a stale id must survive a read/write round trip
-  // rather than being treated as a form error.
+  assertEqual(once.libraryStyleIds, ['a'], 'trimmed, de-duplicated, capped at 1')
+  // One look at a time: a list left over from an older version (or from a client
+  // that still sends three) collapses on the next read instead of quietly
+  // sending several looks the platform would then blend.
   const kept = __test.normalize({}, { ...__test.DEFAULTS, libraryStyleIds: ['x', 'y'] })
-  assertEqual(kept.libraryStyleIds, ['x', 'y'], 'an untouched list is kept')
+  assertEqual(kept.libraryStyleIds, ['x'], 'a stale multi-entry list collapses to the first')
   const dropped = __test.normalize({ libraryStyleIds: 'not-a-list' }, { ...__test.DEFAULTS, libraryStyleIds: ['x'] })
   assertEqual(dropped.libraryStyleIds, ['x'], 'a non-array patch is ignored, not fatal')
-  return 'a,b,c'
+  return 'a'
 })
 
 await check('styles: the route answers with no-credential when the platform is unreachable', async () => {
@@ -1054,16 +1055,17 @@ await check('prompt: the picked styles reach the generate call', async () => {
       platform: 'mori',
       policy: 'manual',
       canvasId: 'canvas-styled',
-      libraryStyleIds: ['style-one', 'style-two'],
+      libraryStyleIds: ['style-one'],
     },
   })
   const text = sectionTextFor(id)
   assert(text.includes('libraryStyleIds'), 'the prompt must name the argument')
-  assert(text.includes('style-one') && text.includes('style-two'), 'both ids must be listed')
+  assert(text.includes('style-one'), 'the picked id must be listed')
+  assert(text.includes('只能 1 个'), 'the prompt must say one style, not three')
   assert(text.includes('canvas-styled'), 'the canvas must still be named')
-  assert(text.includes('不要擅自替换'), 'the panel pick must not be silently swapped')
+  assert(text.includes('不要替换成别的'), 'the panel pick must not be silently swapped')
   assert(text.includes('不要自己建风格'), 'even with a pick, building a style stays forbidden')
-  return 'two styles on generate'
+  return 'one style on generate'
 })
 
 await check('prompt: nothing picked means the agent may choose, not send nothing', async () => {

@@ -84,6 +84,22 @@ function tagFeedUrl(tag) {
   return `https://cdn.jsdelivr.net/gh/${REPO}@${String(tag || '').trim()}/latest.json`
 }
 /**
+ * The same immutable feed from both hosts, raw first.
+ *
+ * A tag that was published minutes ago is not on jsDelivr yet — it has to fetch it
+ * once, and until then it answers 404 for a file that plainly exists in the repo.
+ * raw has no such step, so stage 2 asks raw first and keeps jsDelivr as the mirror
+ * for the case where raw is the blocked one.
+ */
+function tagFeedUrls(tag) {
+  const t = String(tag || '').trim()
+  if (t === '') return []
+  return [
+    `https://raw.githubusercontent.com/${REPO}/${t}/latest.json`,
+    `https://cdn.jsdelivr.net/gh/${REPO}@${t}/latest.json`,
+  ]
+}
+/**
  * The highest version among the answers we got, ties going to the earlier one.
  *
  * Separate from the fetch loop so it can be proved: "first answer wins" is the
@@ -518,7 +534,10 @@ async function listCanvases(fresh = false) {
  * fetching 77 snapshots to draw a dropdown would burn the library scope for
  * nothing.
  */
-const LIBRARY_STYLE_LIMIT = 3
+// One, not the platform's three. Three ids are legal on the wire, but they fight
+// each other — the web app is single-select for the same reason — so the panel and
+// the agent both stop at one. `mori_generate_image` still accepts an array.
+const LIBRARY_STYLE_LIMIT = 1
 const STYLES_TTL_MS = 5 * 60_000
 const styleCache = new Map()
 
@@ -1304,10 +1323,11 @@ async function fetchFeed(fresh) {
   const tagNote = api.ok ? (tag === '' ? 'no-tag' : dshTag ? dshTag : `${tag} (not a DSH tag, ignored)`) : api.why
   notes.push(`${GITHUB_API_HOST}: ${tagNote} (${api.ms} ms)`)
 
-  // Stage 2: that tag's own feed, on the immutable path.
-  if (dshTag !== '') {
-    const url = `${tagFeedUrl(dshTag)}?t=${now}`
-    const got = await timedJson(url, JSON_HEADERS, 10_000)
+  // Stage 2: that tag's own feed, on the immutable path. Both hosts, because this
+  // is the only stage that can see a release the moving mirrors have not indexed
+  // yet; losing it to a single 404 is exactly how a user "does not get the update".
+  for (const url of tagFeedUrls(dshTag)) {
+    const got = await timedJson(`${url}?t=${now}`, JSON_HEADERS, 10_000)
     const host = feedHost(url)
     if (got.ok && got.value && typeof got.value.version === 'string') {
       notes.push(`${host}: ${got.value.version} (${got.ms} ms)`)
@@ -1698,7 +1718,7 @@ function normalize(patch, base) {
   if (typeof next.agentCanvasId !== 'string' || next.agentCanvasId.length > 120) next.agentCanvasId = ''
   // Aesthetic library ids are opaque platform uuids. Unlike canvas ids they come
   // straight from `mori_list_library_styles`, so a stale one is only a dead
-  // style — sanitised by shape, capped at the 3 the platform accepts.
+  // style — sanitised by shape, capped at one (see LIBRARY_STYLE_LIMIT).
   if (Array.isArray(p.libraryStyleIds)) {
     next.libraryStyleIds = [...new Set(p.libraryStyleIds
       .filter((id) => typeof id === 'string')
@@ -2237,7 +2257,7 @@ function styleRules() {
   return [
     '1. **什么时候挑**：只有这一轮的图明确属于某一种能说出名字的观感（"暗调产品渲染""白色产品渲染""新中式""像素风"这类）才挑；说不出名字就别挑，用平台默认观感。一两张随手的概念图通常不需要。',
     '2. **怎么挑**：先 `mori_list_library_styles` 读账号的风格库（只读、零积分）。每行只有 `id` / `name` / `description` / `scope`，**没有缩略图**，按名字和那一句说明判断；看不清就先 `mori_get_library_style` 看它的 features。',
-    '3. **怎么传**：只传列表里**真实存在**的 `id`，最多 3 个，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。面板已经选满 3 个时不要再补——平台只收 3 个，多出来的会被静默截掉，你在报告里说的就和实际发出去的不一致了。要补就把面板的 id 和补的 id **并进同一个数组**，不是替换面板的选择。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
+    '3. **怎么传**：只传列表里**真实存在**的 `id`，**只能 1 个**，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。平台虽然收 3 个，但两个以上会互相打架，产品上只给一个：面板选了就用那一个，**不要替换、也不要再补第二个**。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
     '4. **用户明说了偏好**（"要暗调""要莫兰迪色""像无印良品那种"）时，按他的说法去库里找最接近的；库里没有就直说没有，不要硬凑一个近似的糊过去。',
     '5. **要交代**：报告里写清用了哪几个风格（名字 + id）以及为什么选它。他说"不要风格"就立刻去掉重新提交。',
     '6. **不要自己建风格**：`mori_extract_style` / `mori_style_action` 这条链路插件没有接，它会花积分、往用户的风格库里写东西，而风格库没有删除接口。要跨图一致就靠同一张锚图 + 复述同一段形态/结构/CMF 描述。他要求"把这个存成风格"时，告诉他现在只能在 mori 网页上做。',
@@ -2296,8 +2316,8 @@ function moriPrompt(state, policy, banned) {
   const styleLine = styleIds.length
     ? [
         `**审美风格库已选 ${styleIds.length} 个：** \`${styleIds.join('`、`')}\`。`,
-        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（最多 3 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
-        '这是面板的选择，不要擅自替换成别的；任务明显是另一种观感、而这几个里没有时，可以照下面的规矩再补一个（总数仍然不超过 3 个），并在报告里说明补了什么。',
+        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（只能 1 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
+        '这是面板的选择，直接用，不要替换成别的，也不要再加第二个——多个风格会互相打架。',
         styleRules(),
       ].join('\n')
     : ['面板没选审美风格。**这一轮可以自己挑，但按下面的规矩来：**', styleRules()].join('\n')

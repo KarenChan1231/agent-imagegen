@@ -1,14 +1,14 @@
 {
-  "version": "0.13.2",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.2/artclaw-imagegen-0.13.2.zip",
+  "version": "0.13.3",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.3/artclaw-imagegen-0.13.3.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.2/artclaw-imagegen-0.13.2.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.2/releases/artclaw-imagegen-0.13.2.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.2/releases/artclaw-imagegen-0.13.2.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.3/artclaw-imagegen-0.13.3.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.3/releases/artclaw-imagegen-0.13.3.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.3/releases/artclaw-imagegen-0.13.3.zip"
   ],
-  "sha256": "676abe0d2e665f55bd8f6e5a2d5143e0c8f91b4757c8385615c582769d8ab682",
-  "size": 136358,
-  "publishedAt": "2026-12-04T07:07:02.574Z",
-  "notes": "同仓两版本线的隔离加固。`/releases/latest` 按发布时间排序而不是按版本，Codex 线用 `codex-v<ver>` 发版时会排在前面；这个 tag 一旦被当成 DSH 的版本号，第二段的 feed 路径就会指向另一个宿主的文件（今天只是因为两份 feed 都在仓库根才显得没事）。现在只接受 `^v<major>.<minor>.<patch>$` 形态的 tag，非 DSH tag 在诊断里标注为 ignored 并跳过该段，发现逻辑继续走三源取最新。",
+  "sha256": "daa165f9bb70c978ec2f70a60bbdc1d28bb24a2618e5fb7f43758483fa4bf198",
+  "size": 137560,
+  "publishedAt": "2026-12-04T08:04:32.960Z",
+  "notes": "审美风格收紧为**一次一个**：面板改成单选（选中后其余置灰，再点一次取消），提示词也从\"最多 3 个\"改成\"选了就用那一个，不要替换、也不要再补第二个\"。平台协议仍然收 3 个 id，但几个风格会互相打架，网页端本来也是单选，所以两版统一按 1 个走。\n\n修\"检查更新\"踩到的两个坑：`/releases/latest` 会返回**另一个宿主**的 tag（现在只认 `vX.Y.Z`，别的标成 ignored 并跳过），新 tag 刚发布时 jsDelivr 首次回源会给 404（现在 raw 优先、jsDelivr 兜底）。\n\n文档：新增「装完说这一句」——给 agent 的一次性使用说明（只在第一次会话说一次，不进系统提示词）；README 与 KNOWN-LIMITATIONS 同步。",
   "minDsh": ""
 }

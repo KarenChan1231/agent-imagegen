@@ -140,7 +140,7 @@ window.__ModuleLoader__.load({
       'styles.none': '不指定（平台默认观感）',
       'styles.loading': '读取风格库…',
       'styles.search': '搜索风格名或说明',
-      'styles.full': '已满 3 个',
+      'styles.full': '已满 1 个',
       'styles.empty': '风格库里还没有可用的风格',
       'styles.clear': '清空已选风格',
       'panel.summary': '当前参数',
@@ -293,7 +293,7 @@ window.__ModuleLoader__.load({
       'styles.none': 'None (platform default look)',
       'styles.loading': 'Reading the style library…',
       'styles.search': 'Search a style name or description',
-      'styles.full': '3 is the limit',
+      'styles.full': '1 is the limit',
       'styles.empty': 'The library has no saved styles yet',
       'styles.clear': 'Clear the picked styles',
       'panel.summary': 'Current',
@@ -1640,7 +1640,7 @@ window.__ModuleLoader__.load({
       })
       const toggleStyle = (id) => {
         const picked = styleIds.includes(id)
-        if (!picked && styleIds.length >= 3) return
+        if (!picked && styleIds.length >= 1) return
         patch({ libraryStyleIds: picked ? styleIds.filter((row) => row !== id) : styleIds.concat(id) })
       }
 
@@ -2992,7 +2992,7 @@ window.__ModuleLoader__.load({
                             key: row.id,
                             type: 'button',
                             className: 'aci-mitem' + (picked ? ' is-active' : ''),
-                            disabled: !picked && styleIds.length >= 3,
+                            disabled: !picked && styleIds.length >= 1,
                             title: row.description || row.name,
                             onClick: () => toggleStyle(row.id),
                             onMouseEnter: (event) => peekStyle(row.id, event),
@@ -3005,7 +3005,7 @@ window.__ModuleLoader__.load({
                                     h('path', { d: 'M3 8.6l3.2 3.2L13 4.9', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }),
                                   ),
                                 )
-                              : (styleIds.length >= 3
+                              : (styleIds.length >= 1
                                   ? h('span', { className: 'aci-mitem-tag' }, t('styles.full'))
                                   : null),
                           )

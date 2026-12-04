@@ -147,6 +147,7 @@ Codex 版的代码在 [`hosts/codex/`](hosts/codex/)，它实现的边界、装�
 | **已修 v0.11.0** | #4 `/sync` 画布来源（记住交给 agent 的画布、多画布、按名字认领、年轻画布首见即报、回前台立即拉）；#13 `scripts/selftest.mjs`（29 项，`--strict` 供发版用）；顺带修 `readState()` 把解析结果当 patch 传导致每次读盘清空全部会话覆盖的 bug |
 | **已修 v0.12.0** | #3 面板审美风格选择器（`/styles` + 最多 3 个 `libraryStyleIds` 跟着 `generate_image` 走，不依赖平台写接口）；selftest 加到 33 项（风格夹取、`/styles` 无凭据形状、提示词带不带 `libraryStyleIds`） |
 | **已修 v0.13.0** | #3 提示词层放行"agent 自己挑风格"（能说出观感名字、先读库、只传真 id、报告交代；用户明说偏好就照他的找），同时写死**禁止自建风格**（`extract_style` / `style_action save` 不接、也不许 agent 自己调）；selftest 48 项（两个分支都要断言"可以挑 / 不许编 / 不许建"） |
+| **已改 v0.13.3** | #3 风格从"最多 3 个"收紧到**一次 1 个**：三个 id 在协议上合法，但多个风格会互相打架，网页端本来也是单选，所以面板（`LIBRARY_STYLE_LIMIT=1`、选中后其余置灰）和提示词（"选了一个就不要替换也不要再补"）都按 1 个走；agent 仍可自选，但同样只选一个 |
 | **P1** | #2 表单缺项（`rules` 一开就能补联动） |
 | **不做** | #3 的 `styleRunIds`（临时风格，理由见第三节）；#3 的**提炼/保存风格**（MCP 有 `extract_style` / `style_action`，但花积分 + 写进用户库 + 库没有删除接口，面板不开入口，提示词层也禁止 agent 自己调） |
 | **P2** | #1 建工具（等平台）；#15 npm 分发（`plugin_manager install_bundle` 一条命令装，更新交给 DSH）；#7 硬闸门（等平台批量接口） |
