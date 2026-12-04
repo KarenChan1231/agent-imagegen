@@ -1158,7 +1158,7 @@ await check("prompt: the gate names no tool, so its template cannot be copied", 
   await call('set', { session: id, patch: { platform: 'mori', policy: 'auto', canvasId: 'canvas-shape', libraryStyleIds: [] } })
   const text = sectionTextFor(id)
   const start = text.indexOf('长任务开跑前')
-  const end = text.indexOf('## 22 个工具怎么选')
+  const end = text.indexOf('## 22 个工具各自要什么')
   assert(start !== -1 && end > start, 'the gate section must be present')
   const gate = text.slice(start, end)
   const titles = ['产品外观发散', '产品设计发散', '正交多视角', 'CMF 材质实验室', '包装设计工作室']
@@ -1203,6 +1203,20 @@ await check("prompt: required image slots are copied into the plan, not remember
   assert(text.includes('补不上的阶段不要写进清单'), 'a stage whose slots cannot be filled is dropped, not promised')
   assert(text.includes('抄进去'), 'the form reading is copied into the plan rather than eyeballed')
   return 'material line sourced from inputs, unfillable stages dropped'
+})
+await check('prompt: smart tools and styles are opt-in, not the default path', async () => {
+  const text = sectionTextFor('selftest-shape-auto')
+  // Both sections used to read as "these exist, find a reason to use them":
+  // "命中就该用" for tools and "只有能说出名字才挑" for styles, with nothing
+  // saying that using neither is the normal outcome. The bias is the bug.
+  assert(text.includes('能就别动工具'), 'plain generation is asked first, before any tool')
+  assert(text.includes('默认直出'), 'and stated as the default answer')
+  assert(text.includes('一个工具都不用，是正常结果'), 'using no tool at all is called normal, not lazy')
+  assert(text.includes('别拿它当任务清单'), 'the cue table is a lookup, not a to-do list')
+  assert(!text.includes('命中就该用'), 'the old "hit it and you must use it" heading is gone')
+  assert(text.includes('不带是常态'), 'a style is dropped by default, not carried by default')
+  assert(text.includes('多数任务整轮不带风格'), 'and that outcome is named explicitly')
+  return 'tools and styles read as opt-in, with the no-op outcome called normal'
 })
 await check("prompt: the gate criteria are an OR, and the text says so", async () => {
   const text = sectionTextFor('selftest-shape-auto')

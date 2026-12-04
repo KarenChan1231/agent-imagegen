@@ -142,13 +142,13 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
 
 ```bash
-node scripts/selftest.mjs            # 56 项，全绿才算过
+node scripts/selftest.mjs            # 57 项，全绿才算过
 node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
 ```
 
 `--strict` 会自己把"包里那六份文档比工作树旧"这件事**印出来**（`behind the tree: …`），不依赖 `--verbose`：发布前最需要它说话的时刻，恰恰不会记得加 `--verbose`。文档漂移只报不判——文档修复是单独 commit/push 的，本来就早于下一次打包。加 `--verbose` 才会逐项打印每条的结论。
 
-**裸 clone 没有 `../dist` 时不报红**：六条打包检查会 `skip`，汇总写成 `50/50 checks passed (6 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿六行同样的话淹掉它；汇总行会把两种计数分开写清：`50/51 checks passed (1 failed, 5 pack checks skipped — no ../dist)`。
+**裸 clone 没有 `../dist` 时不报红**：六条打包检查会 `skip`，汇总写成 `51/51 checks passed (6 pack checks skipped — no ../dist)`。而 `--strict` 的含义是"这是一次发布"，所以那种情况下它只报**一次**失败并直接给出解法（`node scripts/release.mjs <version>`）——不会拿六行同样的话淹掉它；汇总行会把两种计数分开写清：`51/52 checks passed (1 failed, 5 pack checks skipped — no ../dist)`。
 
 覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、提示词形状（闸门里不许出现工具名、读表单在闸门之前、`prepare` 前有素材自检）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
 

@@ -1,14 +1,14 @@
 {
-  "version": "0.15.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.0/artclaw-imagegen-0.15.0.zip",
+  "version": "0.15.1",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.1/artclaw-imagegen-0.15.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.0/artclaw-imagegen-0.15.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.15.0/releases/artclaw-imagegen-0.15.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.15.0/releases/artclaw-imagegen-0.15.0.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.1/artclaw-imagegen-0.15.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.15.1/releases/artclaw-imagegen-0.15.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.15.1/releases/artclaw-imagegen-0.15.1.zip"
   ],
-  "sha256": "fbb527579fa3a6047f67251f084af7fdaf03eb89771a05e4438558bf191e55b3",
-  "size": 143769,
-  "publishedAt": "2026-12-04T15:43:17.240Z",
-  "notes": "审美风格从\"这一轮的命令\"改成\"**默认值**\"，并且**按图判断**。\n\n自动模式下：多数图照面板那个走；要求中性的图（形态比较、白底三视图、CMF 本色对照、色卡）**这一次就不带**——一张图统一了氛围，九格发散就只剩\"同一种灯光下的九种外形\"；要求观感的图（场景渲染、包装平铺、海报）可以换成库里更合适的那个。判断只来自\"这张图的用途\"，不来自\"我觉得哪个好看\"。\n\n交付时**逐张交代**：每张图后面写清「风格：默认「X」／未用（形态比较）／换成「Y」（场景氛围）」。\n\n手动模式不变：严格照面板那个出，不按图区分——要按图分配就切自动。侧边说明里还更新了两处过时表述（原来写\"最多 3 个\"，实际自 0.13.3 起就是 1 个）。",
+  "sha256": "c78abfcfc4ec07741e88f41ff6447ea7210a17c2647b3ba01ab3aa3249c0b4b4",
+  "size": 144224,
+  "publishedAt": "2026-12-04T15:49:20.331Z",
+  "notes": "智能工具和审美风格都改成**默认不用**，而不是\"有就该用\"。\n\n三处措辞换向：\n\n- 智能工具小标题从「**命中就该用**」改成「**它更省事时才用，不是默认走这条路**」，并把它自己的代价摆到最前面（模型/比例/分辨率/张数在 `prepare` 时锁死、带识别的多一步付费与等待、你的描述会被它的 prompt 骨架改写），第一句就是「**先自问：普通生成能不能做？能就别动工具**」。一次任务一个工具都不用，写明是正常结果。\n- 工具索引表的标题从「22 个工具怎么选」改成「**22 个工具各自要什么（查表用的，不是任务清单）**」，末尾加一句「别拿它当任务清单对着找活干」。\n- 风格规则第一条从「按图算」扩成「**按图算；不带是常态**」，补上「**说不出名字的观感就不带**——多数任务整轮不带风格，这不是没判断力」。\n\n侧边说明（中英）同步补一句：不用风格、也不用智能工具，是常态。",
   "minDsh": ""
 }
