@@ -1068,16 +1068,25 @@ await check('prompt: the picked styles reach the generate call', async () => {
   return 'one style on generate'
 })
 
-await check('prompt: nothing picked means the agent may choose, not send nothing', async () => {
-  const id = 'selftest-styles-empty'
-  await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', libraryStyleIds: [] } })
-  const text = sectionTextFor(id)
-  assert(text.includes('mori_list_library_styles'), 'it has to read the library before picking')
-  assert(text.includes('libraryStyleIds'), 'the argument still has to be named')
-  assert(!text.includes('libraryStyleIds: ['), 'with nothing picked, no id may be prescribed')
-  assert(text.includes('绝不编造'), 'inventing ids stays forbidden')
-  assert(text.includes('不要自己建风格'), 'building a style of its own stays forbidden')
-  return 'may pick, may not invent'
+await check('prompt: an empty style field gates manual, and only auto may choose', async () => {
+  const manualId = 'selftest-styles-empty-manual'
+  await call('set', { session: manualId, patch: { platform: 'mori', policy: 'manual', libraryStyleIds: [] } })
+  const manualText = sectionTextFor(manualId)
+  assert(manualText.includes('手动模式：不要自己加风格'), 'manual must not pick a look for the user')
+  assert(!manualText.includes('可以自己挑'), 'manual must not carry the auto-only permission')
+  assert(!manualText.includes('libraryStyleIds: ['), 'manual must not prescribe any id')
+  assert(manualText.includes('绝不编造'), 'inventing ids stays forbidden in every mode')
+  assert(manualText.includes('不要自己建风格'), 'building a style of its own stays forbidden in every mode')
+
+  const autoId = 'selftest-styles-empty-auto'
+  await call('set', { session: autoId, patch: { platform: 'mori', policy: 'auto', libraryStyleIds: [] } })
+  const autoText = sectionTextFor(autoId)
+  assert(autoText.includes('mori_list_library_styles'), 'auto has to read the library before picking')
+  assert(autoText.includes('可以自己挑'), 'auto may pick when the panel is empty')
+  assert(!autoText.includes('libraryStyleIds: ['), 'with nothing picked, no id may be prescribed')
+  assert(autoText.includes('绝不编造'), 'inventing ids stays forbidden')
+  assert(autoText.includes('不要自己建风格'), 'building a style of its own stays forbidden')
+  return 'manual gates, auto chooses'
 })
 
 // ---------------------------------------------------------------------------

@@ -2308,10 +2308,11 @@ function moriPrompt(state, policy, banned) {
   // (quote_image is strict-schema `settings` only) — so they go on the generate
   // call and nowhere else.
   //
-  // The panel's pick is a starting point, not a permission gate: with nothing
-  // picked the agent may still choose, as long as it names the look, reads the
-  // library, and only ever passes ids that came back from it. What it may not do
-  // is invent an id or build a style of its own.
+  // In auto the agent may pick a look as long as it names it, reads the library,
+  // and only passes ids that came back from it. Manual is a gate: the panel did
+  // not pick one, so the agent does not either — otherwise "严格照面板" would be a
+  // lie the moment the style field happened to be empty. What it may never do is
+  // invent an id or build a style of its own.
   const styleIds = Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
   const styleLine = styleIds.length
     ? [
@@ -2320,7 +2321,9 @@ function moriPrompt(state, policy, banned) {
         '这是面板的选择，直接用，不要替换成别的，也不要再加第二个——多个风格会互相打架。',
         styleRules(),
       ].join('\n')
-    : ['面板没选审美风格。**这一轮可以自己挑，但按下面的规矩来：**', styleRules()].join('\n')
+    : policy === 'auto'
+      ? ['面板没选审美风格。**自动模式下这一轮可以自己挑，但按下面的规矩来：**', styleRules()].join('\n')
+      : '面板没选审美风格。**手动模式：不要自己加风格**，按平台默认观感出图；若任务明显需要某种观感，在报告里说明"面板没选风格"，由用户决定要不要选。这一轮不要传 `libraryStyleIds`，**也绝不编造 id、不要自己建风格**。'
 
   const flow = [
     '执行方式（顺序不能乱）：',

@@ -1,14 +1,14 @@
 {
-  "version": "0.13.3",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.3/artclaw-imagegen-0.13.3.zip",
+  "version": "0.13.4",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.4/artclaw-imagegen-0.13.4.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.3/artclaw-imagegen-0.13.3.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.3/releases/artclaw-imagegen-0.13.3.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.3/releases/artclaw-imagegen-0.13.3.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.4/artclaw-imagegen-0.13.4.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.4/releases/artclaw-imagegen-0.13.4.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.4/releases/artclaw-imagegen-0.13.4.zip"
   ],
-  "sha256": "daa165f9bb70c978ec2f70a60bbdc1d28bb24a2618e5fb7f43758483fa4bf198",
-  "size": 137560,
-  "publishedAt": "2026-12-04T08:04:32.960Z",
-  "notes": "审美风格收紧为**一次一个**：面板改成单选（选中后其余置灰，再点一次取消），提示词也从\"最多 3 个\"改成\"选了就用那一个，不要替换、也不要再补第二个\"。平台协议仍然收 3 个 id，但几个风格会互相打架，网页端本来也是单选，所以两版统一按 1 个走。\n\n修\"检查更新\"踩到的两个坑：`/releases/latest` 会返回**另一个宿主**的 tag（现在只认 `vX.Y.Z`，别的标成 ignored 并跳过），新 tag 刚发布时 jsDelivr 首次回源会给 404（现在 raw 优先、jsDelivr 兜底）。\n\n文档：新增「装完说这一句」——给 agent 的一次性使用说明（只在第一次会话说一次，不进系统提示词）；README 与 KNOWN-LIMITATIONS 同步。",
+  "sha256": "cf91176e6716651788824fa4298c425602bf740abc89d3c63721ead53a5d6ba5",
+  "size": 137920,
+  "publishedAt": "2026-12-04T08:10:21.704Z",
+  "notes": "补一条前提：**自主调用只发生在「自动」模式，且只在 mori**。装完回执与 README 都改了——原来的写法读起来像\"随时能自己调智能工具和风格\"，手动模式下会让人等一个不会发生的动作。\n\n同时收紧提示词：**手动模式下即使审美风格是空的，也不再由 agent 自己挑**（原先只有\"面板已选\"时才禁止替换）。\"严格按面板\"现在对所有参数成立；而\"绝不编造 id\"\"不要自己建风格\"这两条绝对约束在两种模式下都保留，不随模式消失。\n\nselftest 把那条断言拆成两个模式各测一遍（48 项）。",
   "minDsh": ""
 }
