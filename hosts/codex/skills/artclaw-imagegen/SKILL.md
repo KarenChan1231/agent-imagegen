@@ -45,8 +45,9 @@ CLI 优先使用固定安装入口 `<CODEX_HOME>/skills/artclaw-imagegen/scripts
 
 - 普通生成：mori_models → 确定画布 → mori_read_canvas → mori_quote_image → 本地 prepare → submit-request → 实际 mori_generate_image → mori_get_job → 逐张 mori_read_image。
 - settings 严格只有 model / aspect / resolution / quality / count；resolution 发送大写 1K/2K/4K，quality 始终必填，不适用质量的模型固定 high。用真实模型能力核实本地上游快照。
-- 面板未选风格时，只有本轮图能明确说出观感（如「哑光磨砂质感」「复古胶片颗粒」）才主动挑选，否则用平台默认观感。用户明确说了偏好就按该偏好查找，库里没有合适的就直说。面板已有选择时保留原风格，确有需要时最多补一个。
-- 挑选前先调用 `mori_list_library_styles`，用实际返回的 ID，总数不超过 3。报告写明本次用了哪些风格（名称和 ID）及选择理由。将本轮额外挑到的 ID 作为 `additionalLibraryStyleIds` 交给普通图的 `prepare`。最终 `libraryStyleIds` 只在生成请求顶层，报价只收 `settings`。风格授权失败如实报告，不能静默去掉风格重试。智能工具保留原方案的绑定参数。
+- 一次只能用 1 个风格。面板已选时只用原选项。手动模式下面板未选就使用平台默认观感，用户希望套用库中风格时请他在面板选择。
+- 只有 Mori 自动模式、面板未选且本轮有明确观感时，才主动从库中挑 1 个。用户说了偏好就照他的找，库里没有合适的就直说。先用 `mori_list_library_styles` 读库，把返回的真实 ID 作为单元素 `additionalLibraryStyleIds` 数组传给普通图的 `prepare`，并在报告写明名称、ID 和理由。
+- `libraryStyleIds` 只在普通生成的请求顶层，报价只收 `settings`。风格授权失败如实报告，不能静默去掉风格重试。智能工具保留原方案的绑定参数。
 - 不自行调用 `mori_extract_style` 或 `mori_style_action` 提炼或新建风格。这会消耗积分并写入用户风格库，平台没有删除接口。跨图一致时复用同一张锚图和同一段形态、结构与 CMF 描述。
 - 面板钉住画布就使用该 ID；没钉住则为本任务新建，不能按同名匹配别人的画布。提交前读真实 revision；409 后重读，保持原 clientRequestId。
 - 智能工具按实时标题/定义选择，ID 不写死。先读取 inputs、defaults、version、analysisTasks；必需识别先 mori_analyze_smart_tool，不伪造分析。prepare 免费，run 才付费。手动模式由用户在工具表单准备；自动模式可按任务匹配。

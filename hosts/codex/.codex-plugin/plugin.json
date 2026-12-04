@@ -1,6 +1,6 @@
 {
   "name": "artclaw-imagegen",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "ArtClaw / Mori 全局生图控制、画布、智能工具与动态提示词规则的 Codex 适配版",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",

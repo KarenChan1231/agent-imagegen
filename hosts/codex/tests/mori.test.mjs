@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync} from 'node:fs'
+import {existsSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createMori,conditionMatches,formFields,validateForm} from '../skills/artclaw-imagegen/scripts/lib/mori.mjs'
@@ -69,9 +69,9 @@ test('Mori 请求独立预算字段、画布 revision、幂等和跨平台隔离
 
 test('审美风格只传生成顶层，保持准备时快照，不污染报价和智能工具',async()=>{
   const dir=fresh(),styled={...state,libraryStyleIds:['style-a','style-b']}
-  const plan=prepareMori(dir,{...input,additionalLibraryStyleIds:['style-extra']},styled,{totalPoints:1.5})
+  const plan=prepareMori(dir,input,styled,{totalPoints:1.5})
   const ready=stageMori(dir,{session:input.session,requestId:plan.requestId,canvas:{revision:1}}, {...styled,libraryStyleIds:['later-style']})
-  assert.deepEqual(ready.submitRequest.libraryStyleIds,['style-a','style-extra'])
+  assert.deepEqual(ready.submitRequest.libraryStyleIds,['style-a'])
   assert.equal(ready.submitRequest.settings.libraryStyleIds,undefined)
   const toolDir=fresh(),toolPlan=prepareMori(toolDir,{...input,additionalLibraryStyleIds:['style-extra'],smartPreparation:{preparationId:'prepared-styled',totalPoints:1}},styled,{})
   assert.equal(stageMori(toolDir,{session:input.session,requestId:toolPlan.requestId,canvas:{revision:1}},styled).submitRequest.libraryStyleIds,undefined)
@@ -81,17 +81,32 @@ test('审美风格只传生成顶层，保持准备时快照，不污染报价�
   assert.equal(calls.filter(call=>call.name==='mori_list_library_styles').length,1)
   assert.deepEqual(Object.keys(calls.find(call=>call.name==='mori_quote_image').arguments),['settings'])
 })
-test('未选风格时支持本轮三项，面板已选时只补一项',()=>{
+test('只有自动模式且面板未选时才能为本轮选择一个风格',()=>{
   const quote={totalPoints:1.5}
-  const chosen=['matte','film-grain','studio']
-  const dir=fresh(),plan=prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},state,quote)
+  const chosen=['matte'], automatic={...state,policy:'auto'}
+  const dir=fresh(),plan=prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},automatic,quote)
   const submit={session:input.session,requestId:plan.requestId,canvas:{revision:1}}
-  assert.deepEqual(stageMori(dir,submit,state).submitRequest.libraryStyleIds,chosen)
-  assert.throws(()=>prepareMori(dir,{...input,requestId:plan.requestId,additionalLibraryStyleIds:['other']},state,quote),/同一 requestId/)
-  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[...chosen,'fourth']},state,quote),/最多使用三个/)
-  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},{...state,libraryStyleIds:['panel']},quote),/最多补一个/)
-  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[' ']},state,quote),/ID 数组/)
-  assert.throws(()=>prepareMori(dir,{...input,arguments:{libraryStyleIds:chosen}},state,quote),/additionalLibraryStyleIds/)
+  assert.deepEqual(stageMori(dir,submit,automatic).submitRequest.libraryStyleIds,chosen)
+  assert.throws(()=>prepareMori(dir,{...input,requestId:plan.requestId,additionalLibraryStyleIds:['other']},automatic,quote),/同一 requestId/)
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:['matte','film-grain']},automatic,quote),/一次只能用 1 个风格/)
+  for (const mode of [state,automatic]) {
+    assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},{...mode,libraryStyleIds:['panel']},quote),/一次只能用 1 个风格/)
+  }
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},state,quote),/手动模式请在面板选择风格/)
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[' ']},automatic,quote),/ID 数组/)
+  assert.throws(()=>prepareMori(dir,{...input,arguments:{libraryStyleIds:chosen}},automatic,quote),/additionalLibraryStyleIds/)
+  const manual=prepareMori(dir,input,state,quote)
+  assert.equal(stageMori(dir,{...submit,requestId:manual.requestId},state).submitRequest.libraryStyleIds,undefined)
+})
+test('旧版多风格计划不能绕过单选上限或预留预算',()=>{
+  const dir=fresh(),plan=prepareMori(dir,input,state,{totalPoints:1.5})
+  const file=join(dir,'plans',plan.requestId+'.json')
+  const before=JSON.stringify({...plan,libraryStyleIds:['panel','extra']})
+  writeFileSync(file,before)
+  const submit={session:input.session,requestId:plan.requestId,canvas:{revision:1}}
+  assert.throws(()=>stageMori(dir,submit,state),/一次只能用 1 个风格/)
+  assert.equal(readFileSync(file,'utf8'),before)
+  assert.equal(existsSync(join(dir,'budgets.json')),false)
 })
 test('长任务执行闸门与智能工具原 preparationId 不被重新准备',()=>{
   const dir=fresh(),plan=prepareMori(dir,{...input,stageCount:3,smartPreparation:{structuredContent:{preparationId:'prepared-original',quote:{totalPoints:30}}}},state,{})

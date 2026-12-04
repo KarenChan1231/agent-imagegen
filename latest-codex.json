@@ -1,13 +1,13 @@
 {
-    "version":  "0.7.2",
-    "url":  "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.2/artclaw-imagegen-codex-0.7.2.zip",
-    "sources":  [
-                    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.2/artclaw-imagegen-codex-0.7.2.zip",
-                    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.2/releases/codex/artclaw-imagegen-codex-0.7.2.zip",
-                    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.2/releases/codex/artclaw-imagegen-codex-0.7.2.zip"
-                ],
-    "sha256":  "1ca539219ee64188134c8ed3939f3cd3989efa71a4a5f3a513099e512ff95338",
-    "size":  721245,
-    "publishedAt":  "2026-12-04T06:58:27.990Z",
-    "notes":  "同步 DSH v0.13.0 的审美风格规则：面板未选风格时，只有本轮的图能明确说出观感才主动挑，挑前先读风格库、只传真 ID、总数不超过 3；本轮额外挑的走 additionalLibraryStyleIds，面板已选最多补一个。同时禁止自行提炼新建风格（花积分、写用户库、平台无删除接口），并显式拒绝在 arguments 里塞 libraryStyleIds 的绕行写法。"
+  "version": "0.7.3",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
+  "sources": [
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip"
+  ],
+  "sha256": "7ce70027ac64a65b376102a9f3129d4a213d35cd48cc446419ff578e639e6f6d",
+  "size": 723902,
+  "publishedAt": "2026-12-04T09:23:18.873Z",
+  "notes": "风格一次只用一个：面板已选就只用面板那一个，不替换、不叠加；面板没选时，只有自动模式才会自己挑一个，手动模式一律走平台默认观感，并请用户去面板选。浮窗上直接给钩子信任提醒，安装脚本不再只把这句话写在文档里。"
 }

@@ -13,8 +13,50 @@ namespace ArtClawFloating {
         Button updateCheck, updateApply;
         TextBlock updateStatus, updateNotes, updateDetail;
         Expander updateDetails;
+        Border hookTrustNotice;
+        TextBlock hookTrustMessage;
+        Button dismissHookTrust;
+        string hookTrustVersion;
         bool updateRunning;
         string lastUpdateResult;
+
+        void BuildHookTrustNotice(StackPanel root) {
+            var content = new StackPanel();
+            hookTrustMessage = DshText("", 11.5, "Fg");
+            content.Children.Add(hookTrustMessage);
+            dismissHookTrust = Action("知道了", "收起本版本的钩子提醒", delegate {
+                api.Write("hook-trust-reminder.json", new { version = hookTrustVersion });
+                hookTrustNotice.Visibility = Visibility.Collapsed;
+            });
+            dismissHookTrust.Margin = new Thickness(0, 6, 0, 0);
+            dismissHookTrust.HorizontalAlignment = HorizontalAlignment.Left;
+            content.Children.Add(dismissHookTrust);
+            hookTrustNotice = new Border {
+                Child = content, Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1), Padding = new Thickness(9), Margin = new Thickness(0, 0, 0, 10)
+            };
+            BindBrush(hookTrustNotice, Border.BackgroundProperty, "Bg2");
+            BindBrush(hookTrustNotice, Border.BorderBrushProperty, "Accent");
+            root.Children.Add(hookTrustNotice);
+        }
+
+        void ShowHookTrustNotice(Dictionary<string, object> install) {
+            hookTrustVersion = Value.Text(install, "version");
+            if (hookTrustVersion == "" || Value.Text(install, "previousVersion") == "") return;
+            string acknowledged = "";
+            try { acknowledged = Value.Text(api.Read("hook-trust-reminder.json"), "version"); }
+            catch (IOException) { } catch (ArgumentException) { } catch (InvalidOperationException) { }
+            hookTrustMessage.Text = "已更新到 " + hookTrustVersion + "。请在 Codex「设置 → 钩子」重新信任 SessionStart 和 UserPromptSubmit。CLI 可用 /hooks。";
+            hookTrustNotice.Visibility = acknowledged == hookTrustVersion ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        void LoadHookTrustNotice() {
+            string marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "installed-version.json");
+            try {
+                var install = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(marker, Encoding.UTF8));
+                ShowHookTrustNotice(install);
+            } catch (IOException) { } catch (ArgumentException) { } catch (InvalidOperationException) { }
+        }
 
         void BuildUpdateControls(StackPanel root) {
             var section = DshField(root, "插件更新");
@@ -73,8 +115,11 @@ namespace ArtClawFloating {
             try {
                 string result = File.ReadAllText(Path.Combine(root, "artclaw-updates", "last-result.json"), Encoding.UTF8);
                 if (result == lastUpdateResult) return true;
+                var update = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(result);
+                string reportedVersion = Value.Text(update, "current");
+                if (!String.IsNullOrEmpty(hookTrustVersion) && reportedVersion != "" && reportedVersion != hookTrustVersion) return false;
                 lastUpdateResult = result;
-                RenderUpdate(new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(result));
+                RenderUpdate(update);
                 return true;
             } catch (IOException) { } catch (ArgumentException) { }
             return false;

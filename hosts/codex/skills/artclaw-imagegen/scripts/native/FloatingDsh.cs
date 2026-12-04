@@ -82,6 +82,7 @@ namespace ArtClawFloating {
             panelFrame=new Border {CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(13,13,7,11)};BindBrush(panelFrame,Border.BackgroundProperty,"Bg");BindBrush(panelFrame,Border.BorderBrushProperty,"Line");
             panelStack=new StackPanel {Margin=new Thickness(0,0,6,0)};panelLayers=new Grid {ClipToBounds=true};var scroll=new ScrollViewer {Content=panelStack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};panelLayers.Children.Add(scroll);panelFrame.Child=panelLayers;panel.Content=panelFrame;
             var heading=new DockPanel {Margin=new Thickness(0,0,0,11)};var close=Action("×","收起生图参数",delegate {ClosePanel();});close.Background=Brushes.Transparent;close.BorderThickness=new Thickness(0);close.Width=20;close.Height=20;close.Padding=new Thickness(0);DockPanel.SetDock(close,Dock.Right);heading.Children.Add(close);panelTitle=DshText("artclaw 生图参数",12.5,"Fg");panelTitle.FontWeight=FontWeights.SemiBold;heading.Children.Add(panelTitle);panelStack.Children.Add(heading);
+            BuildHookTrustNotice(panelStack);
             BuildProviderControls(panelStack);
             var policy=DshField(panelStack,"生图模式");policy.Children.Add(Segments("policy",new string[]{"off","auto","manual"},new string[]{"关闭","自动","手动"}));description=DshText("",10.5,"Dim");description.Margin=new Thickness(2,6,2,0);policy.Children.Add(description);
             BuildStylePicker(panelStack);

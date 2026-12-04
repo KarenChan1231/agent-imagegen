@@ -106,7 +106,9 @@ try {
     foreach ($required in @('assets\app.js','assets\native\ArtClawFloating.exe','scripts\bridge.mjs','scripts\mcp-server.mjs')) {
         if (-not (Test-Path -LiteralPath (Join-Path $candidate $required) -PathType Leaf)) { throw "Missing package file: $required" }
     }
-    @{version=$manifest.version} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $candidate 'installed-version.json') -Encoding ASCII
+    $installedVersion = @{version=$manifest.version}
+    if ($hadOld -and -not $SkillOnly) { $installedVersion.previousVersion = $oldVersion }
+    $installedVersion | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $candidate 'installed-version.json') -Encoding ASCII
     if (-not $SkillOnly) {
         $pluginRoot = Join-Path $marketplaceRoot 'plugins\artclaw-imagegen'
         New-Item -ItemType Directory -Path (Split-Path -Parent $marketplaceFile),$pluginRoot -Force | Out-Null
@@ -161,7 +163,11 @@ try {
         $verified
     }
     if ($Popup) { Use-Bridge $destination @('popup') | Out-Null }
-    if ($Float) { Use-Bridge $destination @('float') | Out-Null }
+    if ($Float) {
+        $floatArgs = @('float')
+        if ($installedVersion.previousVersion) { $floatArgs += '--expand' }
+        Use-Bridge $destination $floatArgs | Out-Null
+    }
     if ($Open) { Use-Bridge $destination @('open') | Out-Null }
     @{version=$manifest.version; applied=$true; marketplace=$marketplaceFile; backup=$backup} | ConvertTo-Json -Compress
 } catch {

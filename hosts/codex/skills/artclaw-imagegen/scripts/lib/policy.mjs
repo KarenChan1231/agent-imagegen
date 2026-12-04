@@ -320,11 +320,13 @@ function moriPrompt(state, policy, banned) {
     qualityLine,
     '',
     '## 普通生成的审美风格',
+    '一次只能用 1 个风格。',
     state.libraryStyleIds?.length
-      ? `面板已选风格 ${state.libraryStyleIds.join('、')}。保留面板选择，任务确有不同观感需求时可从库里补一个，总数不超过 3。`
-      : '面板未选风格时，只有本轮图能明确说出观感（如「哑光磨砂质感」「复古胶片颗粒」）才主动挑选，否则用平台默认观感。',
-    '用户明说偏好时照他的说法找，库里没有合适的就直说。挑选前先调用 `mori_list_library_styles`，只使用它实际返回的 ID。报告写明用到的风格名称、ID 和选择理由。',
-    '把本轮额外挑到的 ID 作为 `additionalLibraryStyleIds` 传给普通图的 `prepare`。它会保留面板选择并保存本轮快照，最多 3 个。只在 `mori_generate_image` 的顶层 libraryStyleIds 发送，报价只收 strict settings。缺少 mori:library 授权就如实报告，不偷偷去掉风格重试。智能工具沿用原方案的绑定参数。',
+      ? `面板已选风格 ${state.libraryStyleIds.join('、')}。只使用面板选择，不叠加、不替换。`
+      : policy === 'auto'
+        ? '自动模式且面板未选时，有明确观感（如「哑光磨砂质感」「复古胶片颗粒」）才挑 1 个。用户明说偏好时按偏好找，库里没有合适的就直说。先调用 `mori_list_library_styles`，把返回的真实 ID 放进 `additionalLibraryStyleIds` 数组传给普通图的 `prepare`，并在报告写明名称、ID 和理由。没有合适风格时使用平台默认观感。'
+        : '手动模式只用面板选择。面板未选时使用平台默认观感，不自行查库选风格，也不传 `additionalLibraryStyleIds`。用户希望套用库中风格时，请他在面板选择。',
+    '风格由 `prepare` 保存到本轮快照，只在 `mori_generate_image` 的顶层 libraryStyleIds 发送。报价只收 strict settings。缺少 mori:library 授权就如实报告，不偷偷去掉风格重试。智能工具沿用原方案的绑定参数。',
     '禁止自行用 `mori_extract_style` 或 `mori_style_action` 提炼或新建风格。这会消耗积分、写入用户的库，平台没有删除接口。',
     '',
     '**clientRequestId** 由本地请求固定。只有远端明确报 revision 冲突时才重读 `mori_read_canvas`，向 `submit-request` 提交新画布和 `revisionConflict:true`，保持原 requestId。',

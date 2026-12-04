@@ -112,7 +112,7 @@ function importImage(input) {
 
 async function codexApi(method, input) {
   if (method === 'meta') return {
-    version: '0.7.2', sessions: {}, settingsProfile: GLOBAL_PROFILE,
+    version: '0.7.3', sessions: {}, settingsProfile: GLOBAL_PROFILE,
     catalogAt: catalog?.verifiedAt ?? catalog?.updatedAt ?? null,
     mcpReady, dataDirectory,
   }
@@ -248,7 +248,7 @@ export async function startServer(port = 0) {
   })
   await new Promise((resolveReady, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolveReady) })
   origin = `http://127.0.0.1:${server.address().port}`
-  writeJson(runtimeFile, { origin, token, pid: process.pid, version: '0.7.2', startedAt: Date.now() })
+  writeJson(runtimeFile, { origin, token, pid: process.pid, version: '0.7.3', startedAt: Date.now() })
   return { origin, token, close: () => new Promise(resolveClosed => { disposers.forEach(dispose => dispose()); server.close(resolveClosed) }) }
 }
 

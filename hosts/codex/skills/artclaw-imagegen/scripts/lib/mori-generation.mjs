@@ -5,16 +5,20 @@ import {moriSettings} from './providers.mjs'
 import {moriQuotedPoints,valueOf} from './mori.mjs'
 import {reserve} from './budgets.mjs'
 
-function selectedLibraryStyles(panelStyleIds, additionalStyleIds = []) {
+const LIBRARY_STYLE_LIMIT = 1
+const libraryStyleLimitMessage = '一次只能用 1 个风格'
+
+function selectedLibraryStyles(panelStyleIds, policy, additionalStyleIds = []) {
   if (!Array.isArray(additionalStyleIds) || additionalStyleIds.some(id =>
     typeof id !== 'string' || !id.trim() || id.trim().length > 120)) {
     throw new Error('additionalLibraryStyleIds 必须使用 Mori 库返回的风格 ID 数组')
   }
-  const added = [...new Set(additionalStyleIds.map(id => id.trim()))].filter(id => !panelStyleIds.includes(id))
-  if (panelStyleIds.length && added.length > 1) throw new Error('面板已选风格时最多补一个')
-  const selected = [...panelStyleIds, ...added]
-  if (selected.length > 3) throw new Error('Mori 每次生成最多使用三个风格')
-  return selected
+  if (panelStyleIds.length + additionalStyleIds.length > LIBRARY_STYLE_LIMIT) {
+    throw new Error(libraryStyleLimitMessage)
+  }
+  if (!additionalStyleIds.length) return panelStyleIds
+  if (policy !== 'auto') throw new Error('手动模式请在面板选择风格')
+  return additionalStyleIds.map(id => id.trim())
 }
 
 export function prepareMori(directory,input,state,quote) {
@@ -49,10 +53,10 @@ export function prepareMori(directory,input,state,quote) {
   if(state.canvasId&&canvasId!==state.canvasId&&!input.replacementReason&&canvasId!==preparedCanvas)throw new Error('画布与面板钉住的 ID 不一致')
   if (input.arguments?.libraryStyleIds !== undefined) throw new Error('请用 additionalLibraryStyleIds 提供本轮额外风格')
   const panelStyleIds = [...new Set((Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : [])
-    .filter(id => typeof id === 'string' && id.trim()))].slice(0, 1)
+    .filter(id => typeof id === 'string' && id.trim()))].slice(0, LIBRARY_STYLE_LIMIT)
   const libraryStyleIds = preparation?.preparationId
     ? panelStyleIds
-    : selectedLibraryStyles(panelStyleIds, input.additionalLibraryStyleIds)
+    : selectedLibraryStyles(panelStyleIds, state.policy, input.additionalLibraryStyleIds)
   const identity=JSON.stringify({settings,prompt,canvasId,preparationId:preparation?.preparationId,arguments:input.arguments||{},libraryStyleIds})
   if(previous){if(previous.session!==input.session||previous.identity!==identity||input.taskId&&previous.taskId!==input.taskId)throw new Error('同一 requestId 不得改变 Mori 请求');return previous}
   const plan={platform:'mori',session:input.session,settingsProfile:'artclaw-global',requestId,taskId,limit,totalPoints,settings,prompt,canvasId,identity,libraryStyleIds,preparationId:preparation?.preparationId||null,arguments:input.arguments||{},stageCount:input.stageCount||1,toolCount:input.toolCount||1,createdAt:Date.now()}
@@ -94,8 +98,11 @@ export function stageMori(directory,input,state) {
   }
   else{request.settings=plan.settings;request.prompt=plan.prompt;if(plan.libraryStyleIds?.length)request.libraryStyleIds=plan.libraryStyleIds}
   if(!/^[\w-]{8,100}$/.test(request.clientRequestId))throw new Error('Mori clientRequestId 必须为 8–100 位字母、数字、下划线或连字符')
-  const budget=reserve(join(directory,'budgets.json'),{session:plan.session,taskId:plan.taskId,requestId:plan.requestId,maxCost:plan.totalPoints,limit:plan.limit,platform:'mori'},state.maxEstimatedCost)
   const stable=plan.submitRequest&&!input.revisionConflict?plan.submitRequest:request
+  if (!plan.preparationId && stable.libraryStyleIds?.length > LIBRARY_STYLE_LIMIT) {
+    throw new Error(libraryStyleLimitMessage + '，请核对旧请求状态后重新准备尚未提交的请求')
+  }
+  const budget=reserve(join(directory,'budgets.json'),{session:plan.session,taskId:plan.taskId,requestId:plan.requestId,maxCost:plan.totalPoints,limit:plan.limit,platform:'mori'},state.maxEstimatedCost)
   writeJson(file,{...plan,submitRequest:stable})
   return {...plan,submitRequest:stable,tool:plan.preparationId?'mori_run_smart_tool':'mori_generate_image',budget,submitted:false}
 }

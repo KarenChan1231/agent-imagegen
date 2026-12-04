@@ -722,6 +722,18 @@ namespace ArtClawFloating
                 using(FileStream output=File.Create(System.IO.Path.Combine(dataDirectory,"native-mori-panel.png")))moriEncoder.Save(output);
                 await Patch("platform","artclaw");
                 if(Value.Text(state,"ratio")!="9:16" || Value.Text(state,"resolution")!="2k") throw new Exception("平台切换丢失 ArtClaw 参数");
+                ShowHookTrustNotice(new Dictionary<string, object> { { "version", "0.7.3" } });
+                if (hookTrustNotice.Visibility != Visibility.Collapsed) throw new Exception("首次安装不应显示更新提醒");
+                var upgrade = new Dictionary<string, object> { { "version", "0.7.3" }, { "previousVersion", "0.7.2" } };
+                ShowHookTrustNotice(upgrade);
+                if (hookTrustNotice.Visibility != Visibility.Visible || !hookTrustMessage.Text.Contains("重新信任 SessionStart 和 UserPromptSubmit"))
+                    throw new Exception("更新后应明确提醒重新信任两项钩子");
+                dismissHookTrust.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ShowHookTrustNotice(upgrade);
+                if (hookTrustNotice.Visibility != Visibility.Collapsed) throw new Exception("已确认的版本不应重复显示提醒");
+                upgrade["version"] = "0.7.4";
+                ShowHookTrustNotice(upgrade);
+                if (hookTrustNotice.Visibility != Visibility.Visible) throw new Exception("下次升级应再次提醒");
                 var fixtureTool=new Dictionary<string,object>{{"id","fixture-tool"},{"title","表单回归示例"},{"defaults",new Dictionary<string,object>{{"kind","add"},{"designConfig",new Dictionary<string,object>{{"keep",true}}}}},{"inputs",new object[]{new Dictionary<string,object>{{"id","kind"},{"type","select"},{"options",new object[]{"add","remove"}}},new Dictionary<string,object>{{"id","target"},{"type","text"},{"visibleWhen",new Dictionary<string,object>{{"fieldId","kind"},{"operator","equals"},{"value","remove"}}}},new Dictionary<string,object>{{"id","designConfig"},{"type","json"}},new Dictionary<string,object>{{"id","future"},{"type","future-kind"}}}}};
                 fixtureTool["description"]="第一段很长的智能工具说明，用来模拟社区工作流的提示词和素材要求。\r\n\r\n第二段保留在详情页。\n\n第三段补充输出要求。";
                 var fixtureInputs=new List<object>(Value.List(fixtureTool,"inputs"));
@@ -753,7 +765,7 @@ namespace ArtClawFloating
             }
         }
 
-        void WriteRuntime() { api.Write("floating-runtime.json", new { pid = Process.GetCurrentProcess().Id, version = "0.7.2", session = session, ready = true, requestId = requestId, presentation = popupMode ? "popup" : "floating", hotkey = popupMode ? hotkey : null, hotkeyRegistered = hotkeyRegistered, hotkeyError = hotkeyError, badgeVisible = badge.IsVisible, panelVisible = panel.IsVisible }); }
+        void WriteRuntime() { api.Write("floating-runtime.json", new { pid = Process.GetCurrentProcess().Id, version = "0.7.3", session = session, ready = true, requestId = requestId, presentation = popupMode ? "popup" : "floating", hotkey = popupMode ? hotkey : null, hotkeyRegistered = hotkeyRegistered, hotkeyError = hotkeyError, badgeVisible = badge.IsVisible, panelVisible = panel.IsVisible }); }
 
         async void CheckControl()
         {
@@ -842,7 +854,8 @@ namespace ArtClawFloating
             panelOpen = true; panel.Show();
             if (popupMode) PositionPopup(); else Track();
             panel.Activate();
-            bool checkUpdates = !testMode && !ShowLastUpdate() && String.IsNullOrEmpty(updateStatus.Text);
+            if (!testMode) LoadHookTrustNotice();
+            bool checkUpdates = !testMode && !ShowLastUpdate() && hookTrustNotice.Visibility != Visibility.Visible && String.IsNullOrEmpty(updateStatus.Text);
             await Refresh();
             WriteRuntime();
             if (checkUpdates) await RunUpdate("check");
