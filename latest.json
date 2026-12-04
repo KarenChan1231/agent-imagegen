@@ -1,14 +1,14 @@
 {
-  "version": "0.14.1",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.1/artclaw-imagegen-0.14.1.zip",
+  "version": "0.14.2",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.2/artclaw-imagegen-0.14.2.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.1/artclaw-imagegen-0.14.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.14.1/releases/artclaw-imagegen-0.14.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.14.1/releases/artclaw-imagegen-0.14.1.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.2/artclaw-imagegen-0.14.2.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.14.2/releases/artclaw-imagegen-0.14.2.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.14.2/releases/artclaw-imagegen-0.14.2.zip"
   ],
-  "sha256": "7b18bdc9ecfded6b8df8c7b17b09e5dc0c7b93c95c308378b784fbade6cc691b",
-  "size": 142816,
-  "publishedAt": "2026-12-04T15:18:56.841Z",
-  "notes": "v0.14.1 —— 三处平台事实修正\n\n- 长任务闸门的三条判据改成显式的\"或\"：≥2 个阶段 / ≥2 个工具 / 预估 >25 积分，命中任一条就停。此前写成顿号并列，被读成\"且\"，出现过\"预估才 5.5 分，按文本可以不停\"的自我说服。\n- 素材自检的理由改对：平台现在会在 prepare 时拦下缺的必填图槽并报\"请添加 XX\"，逐槽自查是为了在出清单前就知道缺什么、省掉一轮往返，不再说成\"平台静默收下空槽\"。\n- 包装工作室的字段枚举按 designKind 分组：只保留 prepare 实测收下的值，其余字段回到纯文本输入；只剩一个合法值的字段显示成固定值 + \"该工具当前只支持这一项\"，不再给只有一个选项的假下拉。\n",
+  "sha256": "dd616ea950b6fdb5b2293eaa6d5be1986eea692a790e58e081df611aee3c65bd",
+  "size": 142945,
+  "publishedAt": "2026-12-04T15:32:36.970Z",
+  "notes": "长任务的物料清单里多一行「素材」，它不是复述模板，而是从候选工具的 `inputs` 里把 `required && type === 'image'` 的槽位抄出来、逐个标 ✓/✗ 并写清怎么补（画布已有 / `mori_import_image` / 等上一阶段产出）。\n\n这样\"缺图\"在计划阶段就暴露，而不是跑到 `prepare` 被平台拦下才发现。配套一条硬约束：**补不上的阶段不要写进清单**——承诺一个素材拿不到的阶段，比少给一项更糟。\n\n另附本轮的两处实测结论（未改代码，只作记录）：industrial-concept 的 style / philosophy / base.kind 共 12 个取值全部合法；ortho-views 的 lighting 只有 `commercial_studio` / `soft_matte` / `crisp_edge` 三个合法。面板的取值表与平台一致，无需补丁。",
   "minDsh": ""
 }

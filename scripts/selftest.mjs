@@ -1179,13 +1179,21 @@ await check("prompt: prepare is gated by a per-slot material check", async () =>
   assert(text.includes('prepare 之前逐槽核对素材'), 'the self-check has to be stated')
   assert(text.includes('请添加 XX'), 'and what the platform actually says when a required slot is empty')
   assert(!text.includes('静默收下'), 'the old claim that prepare accepts empty slots is gone')
-  assert(text.includes('缺必填槽'), 'with the required-slot branch spelled out')
+  assert(text.includes('必填图槽'), 'with the required-slot branch spelled out')
   assert(text.includes('第一个扣积分的动作之前'), 'the gate lands before the first paid call, not before run')
   assert(text.includes('`analyze` → `prepare` → `run`'), 'the tool that needs analysis gates before analyze')
   assert(text.includes('识别费另计'), 'an unsourced analysis fee is called out, not priced by a secret analyze')
   assert(!text.includes('花钱的只有'), 'run is not described as the only paid call')
   assert(text.includes('执行中可以换工具'), 'a mid-run swap stays allowed inside the same scope')
   return 'material check + paid gate before analyze and run'
+})
+await check("prompt: required image slots are copied into the plan, not remembered", async () => {
+  const text = sectionTextFor('selftest-shape-auto')
+  assert(/^素材：/m.test(text), 'the plan template carries a material line of its own')
+  assert(text.includes("required && type === 'image'"), 'and says where the line comes from: the inputs, not memory')
+  assert(text.includes('补不上的阶段不要写进清单'), 'a stage whose slots cannot be filled is dropped, not promised')
+  assert(text.includes('抄进去'), 'the form reading is copied into the plan rather than eyeballed')
+  return 'material line sourced from inputs, unfillable stages dropped'
 })
 await check("prompt: the gate criteria are an OR, and the text says so", async () => {
   const text = sectionTextFor('selftest-shape-auto')
