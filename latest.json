@@ -6,9 +6,9 @@
     "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.0/releases/artclaw-imagegen-0.13.0.zip",
     "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.0/releases/artclaw-imagegen-0.13.0.zip"
   ],
-  "sha256": "b15ef18917774d80b618a17e5c2a8236bd590e57255228e281dce9cc53ad8ed8",
-  "size": 135870,
-  "publishedAt": "2026-12-04T06:11:24.494Z",
-  "notes": "v0.13.0 — the agent may pick a style, and may not build one\n\nBefore: with nothing picked in the panel the prompt said \"do not pass\nlibraryStyleIds, nothing is the platform default\". In practice the agent could\nstill read the library and pass a real id (reading was never forbidden), so the\nrule was written in a place nobody could enforce, and it silently conflicted\nwith the long-task section that told it to extract a style and reuse it.\n\nNow the two behaviours are stated separately, because they are not the same act:\n\n- Picking is allowed. When the task is clearly one nameable look, the agent may\n  read the account's library (mori_list_library_styles, read-only, free) and\n  pass up to three real ids. It has to name the look, use only ids that came\n  back from the list, and say which one it used and why. A preference the user\n  states in the turn outranks the panel; if the library has nothing close, it\n  says so instead of forcing an approximation. The panel's own pick is not\n  silently replaced — a clearly different look may add one, and the report has\n  to mention it.\n- Building one is forbidden. mori_extract_style / mori_style_action are in the\n  MCP surface, but the panel has no entry for them, one run costs credits, and\n  what it writes goes into the user's library, which has no delete endpoint.\n  Cross-image consistency belongs to an anchor image plus a repeated\n  form/structure/CMF description. Asked to \"save this as a style\", the agent\n  says it has to be done on the mori website for now.\n\nThe 0.12.9 line that told the agent to extract a style after the anchor image is\ngone, so the prompt no longer argues with itself.\n\nAlso carries the panel wording for the style row (above the model) and the\nCodex port's SKILL.md, which had the older one-line rule.\n\nselftest 48: both branches now assert \"may pick\", \"never invent\", \"never build\".\n",
+  "sha256": "f91e7660c0b544076310d58a8a2e062745b7d44c4f4df5988a51e2cab9860aec",
+  "size": 135914,
+  "publishedAt": "2026-12-04T06:12:45.880Z",
+  "notes": "",
   "minDsh": ""
 }

@@ -8,7 +8,7 @@
 
 ### 1. agent 端创建智能工具 —— 平台侧没有接口
 
-mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `publish_tool`；`server/` + `shared/` 里也不存在这些名字。权限模型里 `mori:library` 的语义是「**读取**当前账号的风格和工具定义」，只读、且只读已发布的；`mori:tools` 是「运行智能工具」。
+mori 的 MCP 现在是 37 个工具（2026-12-04 `tools/list` 实测；它随平台增删变化，别把这个数字当常量），**没有** `create_tool` / `save_tool` / `publish_tool`；`server/` + `shared/` 里也不存在这些名字。权限模型里 `mori:library` 的语义是「**读取**当前账号的风格和工具定义」，只读、且只读已发布的；`mori:tools` 是「运行智能工具」。
 
 网页端的 Tool Builder 是**对话式**的（一个大输入框 + 参考图，说得出来就生成工具），背后是 `POST /api/tools/draft|publish` 这类 REST，没有暴露给 MCP。
 
@@ -146,7 +146,7 @@ Codex 版的代码在 [`hosts/codex/`](hosts/codex/)，它实现的边界、装�
 |---|---|
 | **已修 v0.11.0** | #4 `/sync` 画布来源（记住交给 agent 的画布、多画布、按名字认领、年轻画布首见即报、回前台立即拉）；#13 `scripts/selftest.mjs`（29 项，`--strict` 供发版用）；顺带修 `readState()` 把解析结果当 patch 传导致每次读盘清空全部会话覆盖的 bug |
 | **已修 v0.12.0** | #3 面板审美风格选择器（`/styles` + 最多 3 个 `libraryStyleIds` 跟着 `generate_image` 走，不依赖平台写接口）；selftest 加到 33 项（风格夹取、`/styles` 无凭据形状、提示词带不带 `libraryStyleIds`） |
-| **已修 v0.12.9** | #3 提示词层放行"agent 自己挑风格"（能说出观感名字、先读库、只传真 id、报告交代；用户明说偏好就照他的找），同时写死**禁止自建风格**（`extract_style` / `style_action save` 不接、也不许 agent 自己调）；selftest 48 项（两个分支都要断言"可以挑 / 不许编 / 不许建"） |
+| **已修 v0.13.0** | #3 提示词层放行"agent 自己挑风格"（能说出观感名字、先读库、只传真 id、报告交代；用户明说偏好就照他的找），同时写死**禁止自建风格**（`extract_style` / `style_action save` 不接、也不许 agent 自己调）；selftest 48 项（两个分支都要断言"可以挑 / 不许编 / 不许建"） |
 | **P1** | #2 表单缺项（`rules` 一开就能补联动） |
 | **不做** | #3 的 `styleRunIds`（临时风格，理由见第三节）；#3 的**提炼/保存风格**（MCP 有 `extract_style` / `style_action`，但花积分 + 写进用户库 + 库没有删除接口，面板不开入口，提示词层也禁止 agent 自己调） |
 | **P2** | #1 建工具（等平台）；#15 npm 分发（`plugin_manager install_bundle` 一条命令装，更新交给 DSH）；#7 硬闸门（等平台批量接口） |
