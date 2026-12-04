@@ -2,7 +2,7 @@
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
-> 如果你不是 DSH，先停一下：本仓库根目录只服务 DSH。Codex / WorkBuddy / 其它宿主的同价插件将来放在 `hosts/<host>/`，见文末「多宿主」。
+> 如果你不是 DSH，先停一下：本仓库根目录只服务 DSH。Codex 版已经单独做出来并单独分发，不在这里；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
 
 ---
 
@@ -16,7 +16,7 @@
 test -d "$HOME/.dsh" && echo DSH      # Windows: test-path "$env:USERPROFILE\.dsh"
 ```
 
-宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，去看 `hosts/<host>/README.md`，不要装这一份。
+宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，**不要装这一份**：Codex 版请用那个独立包里的 `INSTALL-FOR-AGENT-<version>.md`（见文末「多宿主」），WorkBuddy 等还没有。
 
 ### 1. 取代码
 
@@ -157,18 +157,27 @@ node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算�
 
 ```
 artclaw-imagegen/
-├── index.js client.js …   ← 根目录 = DSH 版（当前唯一）
+├── index.js client.js …   ← 根目录 = DSH 版
 └── hosts/
-    ├── codex/             ← 将来
     └── workbuddy/         ← 将来
 ```
 
+**Codex 版已经做出来了，但不在本仓库**：它是独立目录、独立分发的包（`artclaw-imagegen-codex-<version>.zip`，插件 ID `artclaw-imagegen@artclaw-local`），自带原名悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子。装它请看那个包里的 `INSTALL-FOR-AGENT-<version>.md`——**本仓库下面「装」的步骤对 Codex 不适用**。
+
 约定：
 
-- **根目录永远是 DSH 版**，hosts 下的宿主各自独立打包，互不引用；
-- Release tag 带宿主前缀：`dsh-v0.10.0`、`codex-v0.1.0`，避免「我照 README 装的却装成别的宿主」；
-- 每个 `hosts/<host>/` 自带 `README.md` 与 `AGENTS.md`，第一句写清「这个目录只服务 X，不是 X 请回根目录 / 去你自己的目录」；
+- **根目录永远是 DSH 版**，各宿主独立打包，互不引用；
+- Release tag 带宿主前缀：`dsh-v0.12.9`、`codex-v0.6.3`，避免「我照 README 装的却装成别的宿主」；
 - 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档与发版脚本思路。
+
+### 宿主能力差异（读这段再决定用哪个）
+
+| 能力 | DSH 版 | Codex 版 |
+|---|---|---|
+| 参数按会话隔离 | 是：每条会话各自有平台、模型、比例、画布、风格 | **否：全局一份** |
+| 切换平台的影响面 | 只影响当前会话 | 影响之后所有线程 |
+
+**Codex 端不能按会话绑定参数，这是宿主的硬限制，不是待修项。** `bridge` 的 `state` / `set` 一律写全局 profile，所以把平台切到 mori 之后，**所有线程都变成 mori**，做不到「这条对话用 mori、那条用 artclaw」；多个任务并行时建议一次只跑一个平台的活，或开跑前先切好。细节见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)。
 
 ## 已知缺陷 / 路线图
 

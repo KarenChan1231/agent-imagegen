@@ -5,12 +5,12 @@
 ## 这个仓库是什么
 
 `artclaw-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
-仓库根目录**只服务 DSH**。其它宿主（Codex / WorkBuddy …）的版本在 `hosts/<host>/`，没有就是还没做。
+仓库根目录**只服务 DSH**。Codex 版已单独做出来、单独分发（`artclaw-imagegen-codex-<version>.zip`），不在这里；WorkBuddy / 其它宿主还没有。
 
 ## 装之前的硬判定
 
 1. `$DSH_HOME`（默认 `~/.dsh`）存在，且 `profiles/` 下有目录 → 是 DSH，继续。
-2. 不存在 → 不是 DSH。**停下**，去 `hosts/` 找对应宿主；那里没有就说「这个宿主还没做」。
+2. 不存在 → 不是 DSH。**停下**。Codex 走它自己那个包里的 `INSTALL-FOR-AGENT-<version>.md`；其它宿主直接回「这个宿主还没做」。
 3. 不要把这个仓库装进非 DSH 的宿主，装进去也跑不起来（它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务）。
 
 ## 装
