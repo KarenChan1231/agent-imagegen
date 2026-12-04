@@ -2149,11 +2149,11 @@ async function startSnapshotRefresh() {
     body: JSON.stringify({ skip: [] }),
   }, 6000);
   if (!started) {
-    refreshFailed('本地参数桥未启动', 'WorkBuddy 启动时会自动拉起参数桥；若刚重启过仍离线，请再等几秒，或双击工作区根目录的 start-bridge.cmd 兜底。桥离线时面板参数也不会同步给 Agent。');
+    refreshFailed('本地参数桥未启动', 'WorkBuddy 启动时会自动拉起参数桥；若刚重启过仍离线，请再等几秒，或检查扩展是否被禁用。桥离线时面板参数也不会同步给 Agent。');
     return;
   }
   if (started.__http === 404) {
-    refreshFailed('本地桥版本过旧', '当前桥没有 /refresh 端点；重启 WorkBuddy（或双击 start-bridge.cmd）拉起新桥后即可用面板刷新。');
+    refreshFailed('本地桥版本过旧', '当前桥没有 /refresh 端点；重启 WorkBuddy 拉起新桥后即可用面板刷新。');
     return;
   }
   if (started.__http === 401) {
@@ -2180,10 +2180,10 @@ try {
 
 /* ===== 自更新：失败必须可见（原因 + 重试），绝不静默吞掉 ===== */
 let updateLastAction = 'check';
-function setUpdateLine(text, bad) {
+function setUpdateLine(text, bad, warn) {
   const el = $('updateLine'); if (!el) return;
   el.textContent = text;
-  el.style.color = bad ? '#ff9b9b' : 'var(--aci-dim)';
+  el.style.color = bad ? '#ff9b9b' : (warn ? '#f0b429' : 'var(--aci-dim)');
 }
 async function updateCall(action) {
   updateLastAction = action;
@@ -2212,8 +2212,9 @@ async function updateCall(action) {
         + (r.newer ? '有更新，点「下载并更新」' : '已是最新'), false);
       $('updateApply').hidden = !r.newer;
     } else {
-      setUpdateLine(r.applied ? ('更新完成 v' + r.current + ' · 来源 ' + (r.source || '—'))
-        : ('当前 v' + r.current + ' 已是最新'), false);
+      setUpdateLine(r.applied
+        ? ('更新完成 v' + r.current + ' · 请重启 WorkBuddy 后生效（来源 ' + (r.source || '—') + '）')
+        : ('当前 v' + r.current + ' 已是最新'), false, !!r.applied);
     }
     const line = $('updateLine'); if (line && r && r.detail) line.title = String(r.detail);
   } catch (e) {
@@ -2226,8 +2227,17 @@ async function updateCall(action) {
 $('updateCheck').addEventListener('click', () => updateCall('check'));
 $('updateApply').addEventListener('click', () => updateCall('apply'));
 $('updateRetry').addEventListener('click', () => updateCall(updateLastAction));
-fetch(BRIDGE_URL + '/update/status').then((r) => r.json()).then((r) => {
-  if (r && r.current) setUpdateLine('当前版本 v' + r.current + (r.last && r.last.applied ? ' · 上次更新成功' : ''), false);
+Promise.all([
+  fetch(BRIDGE_URL + '/update/status').then((r) => r.json()).catch(() => null),
+  fetch(BRIDGE_URL + '/ping').then((r) => r.json()).catch(() => null),
+]).then(([s, p]) => {
+  if (!s || !s.current) return;
+  var running = (p && p.update && p.update.version) || s.running || s.current;
+  if (s.restartNeeded || (running && running !== s.current)) {
+    setUpdateLine('已更新到 v' + s.current + ' · 请重启 WorkBuddy 生效', false, true);
+  } else {
+    setUpdateLine('当前版本 v' + s.current + (s.last && s.last.applied ? ' · 已是最新' : ''), false);
+  }
 }).catch(() => {});
 
 applyCache();

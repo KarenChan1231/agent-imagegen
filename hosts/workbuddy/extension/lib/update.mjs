@@ -232,29 +232,45 @@ export function resolveInstallLayout(scriptDir) {
   return { extensionRoot, packRoot, skillRoot }
 }
 
+/**
+ * The extension keeps bridge-service.json at its root, while the Skill keeps
+ * the same config under assets/extension/. Preserve either location; losing the
+ * Skill copy silently breaks the UserPromptSubmit hook's workspace resolution.
+ */
+const BRIDGE_CONFIG_PATHS = ['bridge-service.json', 'assets/extension/bridge-service.json']
+
 function readBridgeConfig(root) {
-  try {
-    const file = join(root, 'bridge-service.json')
-    if (!existsSync(file)) return null
-    const value = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-    return value && typeof value.workspace === 'string' && value.workspace
-      ? { workspace: value.workspace, nodeExe: value.nodeExe || '' }
-      : null
-  } catch {
-    return null
+  for (const rel of BRIDGE_CONFIG_PATHS) {
+    try {
+      const file = join(root, ...rel.split('/'))
+      if (!existsSync(file)) continue
+      const value = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+      if (value && typeof value.workspace === 'string' && value.workspace) {
+        return { path: rel, workspace: value.workspace, nodeExe: value.nodeExe || '' }
+      }
+    } catch {
+      /* try the next known location */
+    }
   }
+  return null
 }
 
 function writeBridgeConfig(root, saved) {
   if (!saved || !root) return
-  try {
-    const file = join(root, 'bridge-service.json')
-    const current = existsSync(file)
-      ? JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-      : {}
-    writeFileSync(file, JSON.stringify({ ...current, ...saved }, null, 2) + '\n', 'utf8')
-  } catch {
-    /* a local config must never turn a verified update into a failure */
+  for (const rel of [saved.path, ...BRIDGE_CONFIG_PATHS].filter(Boolean)) {
+    try {
+      const file = join(root, ...rel.split('/'))
+      if (!existsSync(file)) continue
+      const current = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+      writeFileSync(file, JSON.stringify({
+        ...current,
+        workspace: saved.workspace,
+        nodeExe: saved.nodeExe || current.nodeExe || '',
+      }, null, 2) + '\n', 'utf8')
+      return
+    } catch {
+      /* a local config must never turn a verified update into a failure */
+    }
   }
 }
 

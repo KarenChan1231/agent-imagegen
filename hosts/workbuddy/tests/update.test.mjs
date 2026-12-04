@@ -259,12 +259,15 @@ test('安装映射：extension 与 skill 分开落盘，保留工作区配置并
   await writeFile(join(oldExt, 'bridge-service.json'), JSON.stringify({ workspace: 'C:/my-workspace', nodeExe: '' }))
   const oldSkill = await mkdtemp(join(tmpdir(), 'aci-wb-old-skill-'))
   await writeFile(join(oldSkill, 'SKILL.md'), 'old skill')
-  await writeFile(join(oldSkill, 'bridge-service.json'), JSON.stringify({ workspace: 'C:/my-workspace' }))
+  await mkdirSync(join(oldSkill, 'assets', 'extension'), { recursive: true })
+  await writeFile(join(oldSkill, 'assets', 'extension', 'bridge-service.json'),
+    JSON.stringify({ workspace: 'C:/my-workspace', nodeExe: '' }))
 
   installPack(pack, { extensionRoot: oldExt, skillRoot: oldSkill }, '0.2.0')
   assert.equal(JSON.parse(await readFile(join(oldExt, 'extension.json'), 'utf8')).version, '0.2.0')
   assert.equal(JSON.parse(await readFile(join(oldExt, 'installed-version.json'), 'utf8')).version, '0.2.0')
   assert.equal(JSON.parse(await readFile(join(oldExt, 'bridge-service.json'), 'utf8')).workspace, 'C:/my-workspace')
   assert.equal(await readFile(join(oldSkill, 'SKILL.md'), 'utf8'), 'new skill')
-  assert.equal(JSON.parse(await readFile(join(oldSkill, 'bridge-service.json'), 'utf8')).workspace, 'C:/my-workspace')
+  const skillConfig = join(oldSkill, 'assets', 'extension', 'bridge-service.json')
+  assert.equal(JSON.parse(await readFile(skillConfig, 'utf8')).workspace, 'C:/my-workspace')
 })

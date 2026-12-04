@@ -79,7 +79,7 @@ node -e "const s=require('C:/Users/<user>/.workbuddy/settings.json'.replace(/\\/
 
 再发一条普通消息，看 `<workspace>/artclaw-imagegen/inject-hook.log` 最后一行：`error:null` 即注入链路通；`injected:false / bytes:0` 表示策略是「关闭」，属正常，不是故障。面板能打开、标题是「生图参数」、置顶按钮可用即可。
 
-面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/artclaw-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码。
+面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/artclaw-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码；面板会在更新成功和运行版本落后时明确提示重启。侧栏只保留一个面板实例：重复点开只会切到已有窗口，不会并存多个。
 
 ## 5. 装完说这一句（只一次）
 

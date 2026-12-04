@@ -87,3 +87,33 @@ test('更新失败文案不重复追加 detail 首行', () => {
     assert.doesNotMatch(html, /const first = String\(\(r && r\.detail\)/, f)
   }
 })
+
+test('启动器只允许一个面板实例：先 list/focus 再 open', () => {
+  const html = read('extension/launcher.html')
+  assert.match(html, /wb\.windows\.list/)
+  assert.match(html, /ownerModuleId === EXT/)
+  assert.match(html, /wb\.windows\.focus/)
+  assert.match(html, /function claimOpen/)
+  assert.match(html, /切到面板/)
+  assert.ok(html.indexOf('function listMine') < html.indexOf('function doOpen'), 'list must come before open')
+  assert.match(html, /function focusOrOpen[\s\S]*?listMine\(\)[\s\S]*?doOpen\(\)/, 'focus path must run before open')
+  assert.doesNotMatch(html, /again\.onclick = start/)
+})
+
+test('更新成功后显式提示重启，且运行版本落后时持续提示', () => {
+  for (const f of ['extension/window.html', 'extension/panel.html']) {
+    const html = read(f)
+    assert.match(html, /请重启 WorkBuddy 后生效/, f)
+    assert.match(html, /restartNeeded/, f)
+    assert.match(html, /p && p\.update && p\.update\.version/, f)
+  }
+  const bridge = read('extension/bridge.mjs')
+  assert.match(bridge, /const BRIDGE_VERSION = updater\.installedVersion\(\)/)
+  assert.match(bridge, /restartNeeded: compareVersions\(current, BRIDGE_VERSION\) > 0/)
+})
+
+test('UI 不再误导用户去找 start-bridge.cmd', () => {
+  for (const f of ['extension/launcher.html', 'extension/window.html', 'extension/panel.html']) {
+    assert.doesNotMatch(read(f), /start-bridge\.cmd/, f)
+  }
+})

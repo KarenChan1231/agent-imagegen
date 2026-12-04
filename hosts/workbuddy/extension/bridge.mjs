@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { clampStyleIds } from './lib/styles.mjs'
 import { createStyleCatalog } from './lib/styles.mjs'
-import { createUpdater, failureMessage, resolveInstallLayout } from './lib/update.mjs'
+import { createUpdater, failureMessage, resolveInstallLayout, compareVersions } from './lib/update.mjs'
 
 const PORT = Number(process.env.ARTCLAW_BRIDGE_PORT || 17823)
 const HOST = '127.0.0.1'
@@ -83,6 +83,8 @@ const updater = createUpdater({
   installRoot: INSTALL_ROOT,
   extraRoots: existsSync(LAYOUT.skillRoot) ? [LAYOUT.skillRoot] : [],
 })
+/** Version of the code this bridge process actually loaded, captured at boot. */
+const BRIDGE_VERSION = updater.installedVersion()
 let catalog = null
 /** Lazily create the cache directory: an unwritable workspace must not take the bridge down. */
 function styleCatalog() {
@@ -308,7 +310,7 @@ const server = createServer((req, res) => {
       stateFile: OUT_FILE,
       updatedAtMs: current?.updatedAtMs ?? null,
       capabilities: ['state', 'upload', 'uploads', 'refresh', 'styles', 'update'],
-      update: { version: updater.installedVersion(), root: INSTALL_ROOT },
+      update: { version: BRIDGE_VERSION, current: updater.installedVersion(), root: INSTALL_ROOT },
       refreshScript: existsSync(REFRESH_SCRIPT),
     })
     return
@@ -438,7 +440,14 @@ const server = createServer((req, res) => {
     try {
       last = JSON.parse(readFileSync(updater.resultFile, 'utf8').replace(/^\uFEFF/, ''))
     } catch { /* no update attempted yet */ }
-    send(res, 200, { ok: true, current: updater.installedVersion(), last })
+    const current = updater.installedVersion()
+    send(res, 200, {
+      ok: true,
+      current,
+      running: BRIDGE_VERSION,
+      restartNeeded: compareVersions(current, BRIDGE_VERSION) > 0,
+      last,
+    })
     return
   }
 
