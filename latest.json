@@ -1,14 +1,14 @@
 {
-  "version": "0.13.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.0/artclaw-imagegen-0.13.0.zip",
+  "version": "0.13.1",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.1/artclaw-imagegen-0.13.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.0/artclaw-imagegen-0.13.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.0/releases/artclaw-imagegen-0.13.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.0/releases/artclaw-imagegen-0.13.0.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.1/artclaw-imagegen-0.13.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.1/releases/artclaw-imagegen-0.13.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.1/releases/artclaw-imagegen-0.13.1.zip"
   ],
-  "sha256": "f91e7660c0b544076310d58a8a2e062745b7d44c4f4df5988a51e2cab9860aec",
-  "size": 135914,
-  "publishedAt": "2026-12-04T06:12:45.880Z",
-  "notes": "",
+  "sha256": "e1cfa41782902961fe59e033db769db09bce4096476998f383a744a7ce14c0b3",
+  "size": 136137,
+  "publishedAt": "2026-12-04T07:04:24.312Z",
+  "notes": "提示词吸收 Codex 0.7.2 验证过的两处更严的说法：①面板已选满 3 个风格时不要再补——平台只收 3 个，多出来的会被静默截掉，报告的与实际发出的会不一致；要补就把面板的 id 和补的 id 并进同一个数组，而不是替换面板的选择。②明确智能工具不吃 libraryStyleIds——它的模型/比例/分辨率/张数在 prepare 时就绑进工具自己的 settings 了，需要某种观感要先带风格用 mori_generate_image 出一张锚图，再拿它当工具的参考图。行为无变化，只补约束表述。",
   "minDsh": ""
 }
