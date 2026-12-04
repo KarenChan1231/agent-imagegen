@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -69,6 +69,15 @@ test('四处版本号一致（独立版本线，不写进根 package.json）', (
   assert.equal(JSON.parse(read('installed-version.json')).version, v)
   assert.equal(JSON.parse(read('extension/extension.json')).version, v)
   assert.equal(JSON.parse(read('extension/distribution.json')).version, v)
+})
+
+test('refresh-snapshot.mjs 实际在 scripts/ 下，服务与桥都兼容该位置', () => {
+  assert.ok(existsSync(join(H, 'extension/scripts/refresh-snapshot.mjs')))
+  for (const f of ['extension/server/index.cjs', 'extension/bridge.mjs']) {
+    const text = read(f)
+    assert.match(text, /'scripts', 'refresh-snapshot\.mjs'/, f)
+    assert.match(text, /existsSync\(p\)/, f)
+  }
 })
 
 test('更新失败文案不重复追加 detail 首行', () => {

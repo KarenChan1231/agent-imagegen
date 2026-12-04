@@ -33,7 +33,13 @@ const MAX_UPLOAD_BODY = 12 * 1024 * 1024
 const DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 /** The one and only script the refresh endpoint may launch. Never user-supplied. */
-const REFRESH_SCRIPT = join(SCRIPT_DIR, 'refresh-snapshot.mjs')
+// Accept both layouts: this pack ships refresh-snapshot.mjs under scripts/,
+// while older installs had it next to bridge.mjs. Checking only one location
+// used to make the panel's refresh button report a missing script.
+const REFRESH_SCRIPT = [
+  join(SCRIPT_DIR, 'refresh-snapshot.mjs'),
+  join(SCRIPT_DIR, 'scripts', 'refresh-snapshot.mjs'),
+].find((p) => existsSync(p)) || join(SCRIPT_DIR, 'refresh-snapshot.mjs')
 const REFRESH_TIMEOUT_MS = 5 * 60 * 1000
 /** Only these skip flags may be forwarded; every other request field is ignored. */
 const REFRESH_SKIP_FLAGS = {

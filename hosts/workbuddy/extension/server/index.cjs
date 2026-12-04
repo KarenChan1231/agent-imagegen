@@ -27,7 +27,12 @@ const path = require('node:path')
 const EXT_DIR = path.resolve(__dirname, '..')
 const CONFIG_FILE = path.join(EXT_DIR, 'bridge-service.json')
 const BRIDGE_SCRIPT = path.join(EXT_DIR, 'bridge.mjs')
-const REFRESH_SCRIPT = path.join(EXT_DIR, 'refresh-snapshot.mjs')
+// The pack ships this under scripts/. Older layouts had it at the extension
+// root; accept both so an upgrade never leaves the bridge permanently offline.
+const REFRESH_SCRIPT = [
+  path.join(EXT_DIR, 'refresh-snapshot.mjs'),
+  path.join(EXT_DIR, 'scripts', 'refresh-snapshot.mjs'),
+].find((p) => existsSync(p)) || path.join(EXT_DIR, 'refresh-snapshot.mjs')
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.ARTCLAW_BRIDGE_PORT || 17823)
 const FALLBACK_WORKSPACE = 'D:\\DSH Workspace\\artclaw MCP\\additional host\\workbuddy'
