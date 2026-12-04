@@ -2,7 +2,7 @@
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
-> **如果用户要的是 Codex 版（或你正跑在 Codex 里），先停一下**：根目录这一份只服务 DSH，跟"这台机器上有没有装 DSH"无关——同一台机器两个宿主都装，也只按用户指的那个走。Codex 版在 [`hosts/codex/`](hosts/codex/)，同一个仓库、各发各的版本，**安装照 [`hosts/codex/GUIDE.md`](hosts/codex/GUIDE.md) 做**（或直接用 release `codex-v<version>` 里的 zip），别照着下面「给 agent：从零装好这个插件」执行；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
+> **如果你要的是 Codex / WorkBuddy 版，或者你正跑在其中一个里，先停一下**：根目录这一份只服务 DSH，跟"这台机器上装了什么"无关——同一台机器多个宿主都装了，也只按用户指的那个走。Codex 版在 [`hosts/codex/`](hosts/codex/)，WorkBuddy 版在 [`hosts/workbuddy/`](hosts/workbuddy/)；同一个仓库、各发各的版本（`codex-v<version>` / `workbuddy-v<version>`），**安装照各自目录里的 `GUIDE.md` / `README.md` 做**，别照着下面「给 agent：从零装好这个插件」执行。其它宿主还没有。见文末「多宿主」。
 
 ---
 
@@ -13,10 +13,11 @@
 ### 0. 判定宿主（先做，做错等于白干）
 
 ```bash
-test -d "$HOME/.dsh" && echo DSH      # Windows: test-path "$env:USERPROFILE\.dsh"
+test -d "$HOME/.dsh" && echo DSH              # Windows: test-path "$env:USERPROFILE\.dsh"
+test -d "$HOME/.workbuddy" && echo WorkBuddy  # Windows: test-path "$env:USERPROFILE\.workbuddy"
 ```
 
-宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，**不要装这一份**：Codex 版在 [`hosts/codex/`](hosts/codex/)，装法见那里的说明（发行包里则看 `INSTALL-FOR-AGENT-<version>.md`），WorkBuddy 等还没有。
+宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，**不要装这一份**：Codex 版在 [`hosts/codex/`](hosts/codex/)（装法看那里的 `GUIDE.md`，发行包里是 `INSTALL-FOR-AGENT-<version>.md`），WorkBuddy 版在 [`hosts/workbuddy/`](hosts/workbuddy/)（装法看那里的 `README.md`，要装进宿主自带的扩展目录 + 用户级 `~/.workbuddy/skills/`）。其它宿主还没有。
 
 ### 1. 取代码
 
@@ -160,28 +161,32 @@ artclaw-imagegen/
 ├── index.js client.js …   ← 根目录 = DSH 版（主线，功能最全）
 └── hosts/
     ├── codex/             ← Codex 版（Skill + hook + MCP，独立打包独立发版）
-    └── workbuddy/         ← 将来
+    └── workbuddy/         ← WorkBuddy 版（原生扩展 + 参数桥 + Skill，独立打包独立发版）
 ```
 
 **Codex 版就在本仓库的 [`hosts/codex/`](hosts/codex/)**：插件 ID `artclaw-imagegen@artclaw-local`，自带悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子；它**独立打包、独立发版**（`codex-v<version>` tag、`releases/codex/` 下的 zip、`latest-codex.json` feed），与 DSH 版不共享代码也不共享版本号。装法见 [`hosts/codex/README.md`](hosts/codex/README.md)——**本文下面「装」的步骤对 Codex 不适用**。
+
+**WorkBuddy 版在 [`hosts/workbuddy/`](hosts/workbuddy/)**：宿主原生扩展（`extension/`）+ 参数桥服务 + Skill，`workbuddy-v<version>` tag、`releases/workbuddy/` 下的 zip、根目录 `latest-workbuddy.json` feed。它把 DSH 的口径对齐了过来：三档策略、长任务闸门、智能工具流程、审美风格**单选 1 个**、更新链路四条契约，但它**不复制** `index.js` / `client.js`，也不使用任何 cordis 服务名。装法见 [`hosts/workbuddy/README.md`](hosts/workbuddy/README.md)。
 
 要往新宿主移植时，先读 [PORTING.md](PORTING.md)：它讲清哪个能力是宿主的、哪个是我们自己加的，以及哪些差异属于硬限制。
 
 约定：
 
 - **根目录永远是 DSH 版**（主线），各宿主在 `hosts/<host>/` 各自打包，互不引用；
-- Release tag 带宿主前缀：`dsh-v0.12.9`、`codex-v0.6.3`，避免「我照 README 装的却装成别的宿主」；
-- 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档、发版脚本思路与提示词口径。
+- Release tag 带明确的宿主归属：DSH 是 `v<version>`（`v0.13.4`），Codex 是 `codex-v<version>`，WorkBuddy 是 `workbuddy-v<version>`；feed 也各自分开（`latest.json` / `latest-codex.json` / `latest-workbuddy.json`），避免「我照 README 装的却装成别的宿主」；
+- 宿主之间**不共享代码**（DSH 的 cordis 插件模型、Codex 的 hook+skill、WorkBuddy 的扩展+参数桥，三者差异太大，硬抽公共层只会两头别扭），只共享文档、发版脚本思路与提示词口径。
 
 ### 宿主能力差异（读这段再决定用哪个）
 
-| 能力 | DSH 版 | Codex 版 |
-|---|---|---|
-| 代码位置 | 仓库根目录 | [`hosts/codex/`](hosts/codex/) |
-| 参数按会话隔离 | 是：每条会话各自有平台、模型、比例、画布、风格 | **否：全局一份** |
-| 切换平台的影响面 | 只影响当前会话 | 影响之后所有线程 |
+| 能力 | DSH 版 | Codex 版 | WorkBuddy 版 |
+|---|---|---|---|
+| 代码位置 | 仓库根目录 | [`hosts/codex/`](hosts/codex/) | [`hosts/workbuddy/`](hosts/workbuddy/) |
+| 入口形态 | 输入框上方的悬浮控制条 | 悬浮胶囊 + 两条钩子 + `artclaw-controls` MCP | 宿主原生扩展面板 + 参数桥服务 |
+| 参数按会话隔离 | 是：每条会话各自有平台、模型、比例、画布、风格 | **否：全局一份** | **否：全局一份** |
+| 切换平台的影响面 | 只影响当前会话 | 影响之后所有线程 | 影响之后所有对话与工作区 |
+| 独立发版 | `v<version>` / `latest.json` | `codex-v<version>` / `latest-codex.json` | `workbuddy-v<version>` / `latest-workbuddy.json` |
 
-**Codex 端不能按会话绑定参数，这是宿主的硬限制，不是待修项。** `bridge` 的 `state` / `set` 一律写全局 profile，所以把平台切到 mori 之后，**所有线程都变成 mori**，做不到「这条对话用 mori、那条用 artclaw」；多个任务并行时建议一次只跑一个平台的活，或开跑前先切好。细节见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)。
+**Codex 与 WorkBuddy 都做不到按会话绑参数，这是宿主的硬限制，不是待修项。** Codex 的 `bridge` 把 `state` / `set` 一律写全局 profile；WorkBuddy 给不出稳定且跨进程可用的会话标识，参数桥只有一份 `panel-state.json`、用户级 hook 对所有对话生效。所以把平台切到 mori 之后，**之后的所有线程/对话都变成 mori**；多个任务并行时建议一次只跑一个平台的活，或开跑前先切好。细节见各自的 `KNOWN-LIMITATIONS.md`。
 
 ## 已知缺陷 / 路线图
 

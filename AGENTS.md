@@ -5,18 +5,19 @@
 ## 这个仓库是什么
 
 `artclaw-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
-仓库根目录是 **DSH 版**（主线，功能最全）。Codex 版在 `hosts/codex/`，独立打包、独立发版（`codex-v<version>` / `latest-codex.json`），与根目录不共享代码也不共享版本号。WorkBuddy / 其它宿主还没有。
+仓库根目录是 **DSH 版**（主线，功能最全）。Codex 版在 `hosts/codex/`（独立打包独立发版，`codex-v<version>` / `latest-codex.json`），WorkBuddy 版在 `hosts/workbuddy/`（同样独立，`workbuddy-v<version>` / `latest-workbuddy.json`），两者都不与根目录共享代码或版本号。其它宿主还没有。
 
 ## 装之前的硬判定
 
-**0. 用户指名了宿主，就以用户为准。** 用户说「给 Codex 装」「装 Codex 版」时，直接去 `hosts/codex/GUIDE.md`，**不要做任何 DSH 环境判断**——即使这台机器上就装着 DSH。用户要的是 Codex 版，不是"这台机器能装什么"。
+**0. 用户指名了宿主，就以用户为准。** 用户说「给 Codex 装」「装 WorkBuddy 版」时，直接去那个目录的说明，**不要做任何 DSH 环境判断**——即使这台机器上就装着 DSH。用户要的是那个宿主，不是"这台机器能装什么"。
 
 1. 用户没指名时，判断**你自己跑在哪个宿主里**，不是"这台机器上装了什么"：
    - 你能读到 `CODEX_HOME`（或 `~/.codex/config.toml`），插件/技能目录在 `.codex` 下 → Codex；
+   - 你能读到 `~/.workbuddy`（或宿主自带扩展目录里的 `extension.json`） → WorkBuddy；
    - 你由 DSH 启动、能拿到它的 `webServer` / `systemPrompt` 服务 → DSH；
-   - **两个都在（同一台机器装了多个宿主）→ 不要猜，问用户要装哪个。** 存在性检查在这种机器上必然误判。
-2. 走 DSH → 继续往下读；走 Codex → 只看 `hosts/codex/GUIDE.md`（安装/更新/钩子信任/发版契约都在那里；发行包里是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。
-3. 永远不要把根目录这份装进非 DSH 的宿主——它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务，装进 Codex 只会失败。
+   - **多个都在（同一台机器装了多个宿主）→ 不要猜，问用户要装哪个。** 存在性检查在这种机器上必然误判。
+2. 走 DSH → 继续往下读；走 Codex → 只看 `hosts/codex/GUIDE.md`（安装/更新/钩子信任/发版契约都在那里；发行包里是 `INSTALL-FOR-AGENT-<version>.md`）；走 WorkBuddy → 只看 `hosts/workbuddy/README.md`（扩展目录 + 用户级 `~/.workbuddy/skills/` + `UserPromptSubmit` hook 的合并写法）；其它宿主直接回「这个宿主还没做」。
+3. 永远不要把根目录这份装进非 DSH 的宿主——它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务，装进 Codex / WorkBuddy 只会失败。
 
 ## 装
 
@@ -62,7 +63,7 @@ git clone https://github.com/KarenChan1231/artclaw-imagegen.git <DEST>
 - 不要碰 `state.json`（运行时状态，含会话 id 与本地下载目录）。
 - 不要改动用户 `cordis.patch.yml` 里已有的其它 MCP 行，只追加自己的。
 - 更新走插件自己的 `/api/update/apply`（校验 sha256 + 备份 + 原地替换），不要手写 `rm -rf` 式替换。
-- `hosts/codex/` 是 Codex 版，**独立打包独立发版**：不要用根目录的 `scripts/release.mjs`（那是 DSH 版的），也不要把它的版本号写进根目录 `package.json` / `latest.json`。移植新宿主前读 `PORTING.md`。
+- `hosts/<host>/` 下每个宿主**独立打包独立发版**，各自有版本号、tag、feed、zip 目录：Codex 是 `codex-v<version>` / `latest-codex.json` / `releases/codex/`，WorkBuddy 是 `workbuddy-v<version>` / `latest-workbuddy.json` / `releases/workbuddy/`。**不要用根目录的 `scripts/release.mjs`**（那是 DSH 版的），也**不要**把它们的版本号写进根目录 `package.json` / `latest.json`。移植新宿主前读 `PORTING.md`。
 
 ## 断言要成链
 

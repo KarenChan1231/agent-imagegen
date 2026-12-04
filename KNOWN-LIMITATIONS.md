@@ -126,17 +126,20 @@ mori 的 MCP 现在是 37 个工具（2026-12-04 `tools/list` 实测；它随平
 
 ---
 
-## 五、宿主差异：Codex 端参数只能全局
+## 五、宿主差异：Codex / WorkBuddy 端参数只能全局
 
 **不是缺陷，是宿主的硬限制，不复现为待办。**
 
-DSH 版把参数按会话存在 `state.sessions[<会话 id>]`，所以「这条对话用 mori、那条用 artclaw」是成立的。Codex 版只有**一份全局参数**：`bridge` 里 `state` / `set` 固定写 `GLOBAL_PROFILE`（`skills/artclaw-imagegen/scripts/bridge.mjs:102`），虽然同处试过用 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 当会话键（`:94`），但参数这条路没走它。
+DSH 版把参数按会话存在 `state.sessions[<会话 id>]`，所以「这条对话用 mori、那条用 artclaw」是成立的。另外两版都只有**一份全局参数**：
 
-后果：**切换平台会改变之后所有线程**。把平台切到 mori，正在并行跑的另一个线程下一张图也会走 mori；反过来也一样。多任务并行时请一次只跑一个平台的活，或开跑前先切好。
+- **Codex**：`bridge` 里 `state` / `set` 固定写 `GLOBAL_PROFILE`（`skills/artclaw-imagegen/scripts/bridge.mjs:102`），虽然同处试过用 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 当会话键（`:94`），但参数这条路没走它。
+- **WorkBuddy**：宿主给不出「稳定且跨进程可用」的会话标识，参数桥只有一份 `panel-state.json`，用户级 `UserPromptSubmit` hook 对**所有对话、所有工作区**生效。
 
-为什么不修：要把参数分桶，需要有"稳定且跨进程可用"的会话标识 + 一份能被并发进程共享的存储；Codex 插件钩子给不到这两样，硬凑出来的键会在重开/并行时错位。宁可全局一份可见，也不要按会话分裂后对不上。
+后果：**切换平台会改变之后所有的线程/对话**。把平台切到 mori，正在并行跑的另一个线程或另一条对话，下一张图也会走 mori；反过来也一样。多任务并行时请一次只跑一个平台的活，或开跑前先切好。
 
-Codex 版的代码在 [`hosts/codex/`](hosts/codex/)，它实现的边界、装法与更新方式见 [`hosts/codex/README.md`](hosts/codex/README.md)；两条版本线互不影响（`dsh-v*` / `codex-v*`）。
+为什么不修：要把参数分桶，需要有"稳定且跨进程可用"的会话标识 + 一份能被并发进程共享的存储；两个宿主的插件/扩展接口都给不到这两样，硬凑出来的键会在重开/并行时错位。宁可全局一份可见，也不要按会话分裂后对不上。
+
+三版代码与各自的装法：DSH 在仓库根；Codex 在 [`hosts/codex/`](hosts/codex/)（见那里 `README.md` / `GUIDE.md`）；WorkBuddy 在 [`hosts/workbuddy/`](hosts/workbuddy/)（见那里 `README.md`）。三条版本线互不影响（`v*` / `codex-v*` / `workbuddy-v*`），feed 也是三份（`latest.json` / `latest-codex.json` / `latest-workbuddy.json`）。
 
 ---
 
