@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "artclaw-imagegen",
+  "version": "0.7.0",
+  "description": "ArtClaw / Mori 全局生图参数、画布与智能工具；原生悬浮按钮与动态提示词规则，图片返回发起请求的聊天。",
+  "license": "AGPL-3.0-or-later",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "ArtClaw 生图",
+        "shortDescription": "ArtClaw / Mori 全局调参与生图策略",
+        "category": "Creativity",
+        "capabilities": ["Interactive"],
+        "composerIcon": "./assets/icon.svg",
+        "logo": "./assets/icon.svg",
+        "brandColor": "#4C7DFF"
+      }
+    }
+  }
+}

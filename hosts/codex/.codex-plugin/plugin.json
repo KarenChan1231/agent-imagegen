@@ -1,0 +1,16 @@
+{
+  "name": "artclaw-imagegen",
+  "version": "0.7.0",
+  "description": "ArtClaw / Mori 全局生图控制、画布、智能工具与动态提示词规则的 Codex 适配版",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "ArtClaw 生图",
+    "shortDescription": "ArtClaw / Mori 全局调参与生图策略",
+    "category": "Creativity",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg",
+    "brandColor": "#4C7DFF"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "artclaw-local",
+  "interface": { "displayName": "ArtClaw Local" },
+  "plugins": [{
+    "name": "artclaw-imagegen",
+    "source": { "source": "local", "path": "./plugins/artclaw-imagegen" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Design"
+  }]
+}

@@ -1,64 +1,70 @@
-# Codex 版（`hosts/codex/`）
+# ArtClaw / Mori 悬浮生图按钮 · Codex 适配版 0.7.0
 
-DSH 版的同功能移植，跑在 **Codex** 上。插件 ID `artclaw-imagegen@artclaw-local`。
+对照 DSH 插件 v0.10.0（commit `630098329187dbfcdecae14274f4d24067ef06fc`）移植参数、执行策略与提示词内容。保留原生常驻悬浮胶囊；所有聊天只用全局参数，没有聊天绑定、方案选择或生图历史。图片逐张返回发起请求的聊天，旧参数与历史文件保留。
 
-> **当前状态：代码待合并。** 这一版由 Codex 会话在本地开发（`D:\codex workspace\artclaw\artclaw-codex`，本地 git + `codex-v<version>` tag），发布侧审查后合并进本目录。0.6.3 之前是**独立包独立分发**的形态（`artclaw-imagegen-codex-<version>.zip`），现在改为同仓两版本线。在下一次合并前，本目录只有这份说明。
+界面对照 DSH **0.12.9**（commit `59e04e73018aa31f82e21712d1b206db5772bec5`）：标题、平台分段、画布名→选择/新建/刷新同行→状态、智能工具、模式、审美风格、模型、比例、分辨率/质量、张数、参数摘要、费用、预算、下载目录。Mori 使用同款黑紫配色与 560px 面板，移除“已验证”成功状态文案；智能工具覆盖在参数面板内。
 
-## 它是什么
+风格库支持搜索、单选、恢复平台默认观感及面板内封面预览，选择保存在全局参数。普通生成使用顶层 libraryStyleIds，报价和智能工具的准备方案不混入风格字段。已只读实测 77 项风格目录和一张预览，没有生成图片。
 
-一条**原名悬浮胶囊**（原生 exe）+ 一个 **Skill** + 一个名为 `artclaw-controls` 的 **MCP 桥** + **两条 hooks**。和 DSH 版共用同一套平台协议（mori / artclaw 都是 MCP over HTTP），但界面与参数存储完全不同。
+Mori 智能工具支持按分类浏览、搜索、收藏和打开独立工具表单。可以选择画布素材、拖入或上传参考图，按工具定义编辑嵌套设计配置。准备方案后显示报价、工具参数和可展开的提示词，执行指令可复制到需要接收图片的聊天。
 
-| 组成部分 | 作用 |
-|---|---|
-| `assets/native/ArtClawFloating.exe` | 悬浮胶囊，显示当前平台/参数，点击进参数面板 |
-| `skills/artclaw-imagegen/SKILL.md` | 告诉 Codex "什么时候该生图、参数怎么念、长任务先报总价" |
-| `skills/artclaw-imagegen/scripts/bridge.mjs` | 参数读写、报价、提交、轮询、落盘（`state` / `set` / `quote` / `generate` / `job` 等子命令） |
-| `skills/artclaw-imagegen/scripts/mcp-server.mjs` | `artclaw-controls` MCP，把平台工具包一层给 Codex |
-| `hooks/` | 会话开始时注入 `context --compact`，让 Codex 一开始就知道当前参数 |
+0.5.1 修复钩子未被 Codex 发现：当前客户端会跳过通用 Agent Plugins 清单里的钩子，因此本机安装和 Codex ZIP 使用 `.codex-plugin/plugin.json`，不附带会抢先被识别的根 plugin.json。源码保留通用清单作未来兼容参考；不要把它复制进当前 Codex 安装包。安装器还会通过真实 `plugin/read` 和 `hooks/list` 检查两个钩子及 MCP，而不只检查文件或 JSON。保留既有全局参数与数据，不更新 GitHub。
 
-## 装
+## 本轮改动
 
-需要两件事先具备：
+- ArtClaw / Mori 一键切换，分别记住模型、比例、分辨率、渠道/质量及 Mori 画布偏好；模式、每批上限、预算全局共用。
+- Mori 增加画布新建/钉住、动态报价、质量档位、智能工具目录、条件表单、默认 JSON、预设及参考图入口；只准备方案，付费执行交给目标聊天。
+- 移植单图/载体配图/无关任务、自动/手动、跨批预算、面板变动不是下单、锚图一致性及长任务三种审核方式。
+- 使用 Codex 官方 UserPromptSubmit Hook 注入当前平台规则，关闭时为空；SessionStart Hook 启动单例悬浮按钮。这是受支持的消息前钩子，本地窗口仍不是输入框内置 UI。
+- 完整保留 ArtClaw quoteRequest / submitRequest 的公共字段，避免漏传 prompt；Mori 使用自己的 strict settings、revision、maxPoints 与稳定 clientRequestId，不混用价格或余额。
 
-1. **Codex 已安装**，且 `$HOME/.codex` 存在。
-2. **你自己有 artclaw 或 mori 的 MCP 连接**。没有连接，插件是空壳——它不会替你要 token，也不会自带额度。
+## 使用与本地更新
 
-然后：
+0.7.0 起，悬浮面板底部可检查并安装插件更新。安装、钩子和统一发行契约见 [Codex 接入说明](GUIDE.md)。
+
+需要 Windows、.NET Framework 4.8、Node.js 22+、支持插件 Hooks 的 Codex，以及所选平台的 MCP。运行包自带编译后的 WPF 程序和 MCP 服务，不需要 npm 安装依赖。
+
+本地更新命令（本次已执行）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/install.ps1          # 首次
-powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Update  # 升级（保留 data/）
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Update -Float
 ```
 
-装完**两条 hooks 需要你在 Codex 里审阅并信任**（Codex 设置 → 钩子，或 `/hooks`）。不信任 = 提示词不注入，插件看起来"没反应"。
+安装器保留原数据，通过本地 marketplace 注册同一插件身份。新 Hook 必须由用户在 Codex 的钩子管理中审阅并信任才会运行；安装不等于已信任，不使用跳过信任的开关。CLI 可通过 `/hooks` 审阅；桌面若未呈现该入口，Hook 的真实激活状态须另行核实。未启用时 Skill 仍可通过 `context --compact` 读取相同策略。
 
-详细步骤见发行包里的 `INSTALL-FOR-AGENT-<version>.md`。
+点击胶囊展开、拖动移动，Escape/×/点击外部收起，右键退出。修改自动保存，新聊天无需登记或发打开口令。Codex/ChatGPT 在前台时显示，其他应用前台时隐藏。不设置 Windows 开机自启，不修改 Codex 安装文件。
 
-## 两条宿主硬限制（不是缺陷，不要当 TODO）
+Mori 未连接时明确显示连接状态，不加载虚构目录或价格。原生面板可读取 Codex 已有 HTTP MCP 的固定头、环境变量头或 bearer 环境变量，凭据只在内存使用；OAuth/凭据 helper 等连接方式通过聊天实际 MCP 工具执行，面板直连尚不支持。不会复制 ArtClaw Token 到新配置。
 
-- **参数只能全局一份**：`bridge` 的 `state` / `set` 固定写 `GLOBAL_PROFILE`，切平台会改变**之后所有线程**。做不到"这条对话用 mori、那条用 artclaw"。多任务并行时一次只跑一个平台。
-- **hooks 需用户手动信任**，无法随安装自动生效。
+## 开发与验证
 
-细节见 [../../KNOWN-LIMITATIONS.md](../../KNOWN-LIMITATIONS.md) 第五节。
+```powershell
+npm install
+npm run build
+npm run build:native
+npm test
+powershell -ExecutionPolicy Bypass -File .\scripts\package.ps1
+```
 
-## 发版
+38 项本地测试覆盖实际 Codex 加载发行包、WPF 渲染与 DSH 控件顺序、平台切换、风格选择上限/参数快照与报价隔离、条件表单、钩子独立进程、Windows 两种 shell 的实际钩子命令、预算/幂等/跨平台费用隔离及 MCP/HTTP 链路。测试使用临时数据和模拟 Mori 响应，没有调用付费生成。
 
-与 DSH 版**两条独立版本线**，不共享版本号：
+Mori 的真实连接、模型、画布、工具目录/定义和普通图报价已实测；付费生成、智能工具准备/执行和原图下载未执行。Hook 输出协议已验证，Codex 宿主信任后的实际注入尚未实测。兼容 MCP App/网页只含基础参数，Mori 完整表单使用原生面板。
 
-- tag：`codex-v<version>`
-- zip：`releases/codex/artclaw-imagegen-codex-<version>.zip`（进仓库，供 jsDelivr 镜像）
-- feed：`latest-codex.json`（`version` / `url` / `sources[3]` / `sha256` / `size` / `publishedAt` / `notes`）
+CLI 示例（`<bridge>` 为技能 scripts/bridge.mjs）：
 
-更新逻辑与 DSH 版同款，五条定论照抄（`dev` 详见 [../../PORTING.md](../../PORTING.md) 第四节）：
+```text
+node <bridge> float --expand
+node <bridge> context --compact
+node <bridge> mori --input <JSON文件>
+node <bridge> prepare --input <JSON文件>
+node <bridge> submit-request --input <JSON文件>
+node <bridge> float-stop
+```
 
-1. 发现版本走 `api.github.com/.../releases/latest` 的 `tag_name`，**不要用 jsDelivr 的 `@latest`**（tag 别名缓存实测滞后过三版）
-2. zip 用 `@v<tag>` 钉死，`@main` 有 12 小时快照
-3. 三个源全试、取 version 最大者，失败要带回逐源原因
-4. 下载失败是常态，必须可重试
-5. 校验 sha256 + size，失败回滚并保留 `.backup/<旧版本>/`
+请求协议：[ArtClaw](skills/artclaw-imagegen/references/generation.md)、[Mori](skills/artclaw-imagegen/references/mori.md)。后台只监听回环地址并鉴权；数据目录可用 ARTCLAW_CODEX_DATA 覆盖。参数与任务归属分开，任务仍用真实聊天标识。
 
-## 维护约定
+## 来源
 
-- 本目录**由 Codex 会话开发**，发布侧审查后合并；不要在根目录的发布流程里混进 Codex 的版本号。
-- 包卫生：不带 token、`data/`、`node_modules/`、个人绝对路径。
-- 版本只增不改；**不许同名重打**（同名不同 sha 会让所有已装副本的永久校验失败）。
+DSH 源码只用于对照，不安装也不修改。原始 `artclaw-imagegen-0.2.1.zip` 保持不变，SHA-256：`6DC20CF7DB44D43F3D2527129B16CAD54D8D3EE1C366BA94866461234ABEAF03`。
+
+本地适配的来源与修改见 [NOTICE](NOTICE)，上游许可证见 [LICENSE](LICENSE)。DSH 更新包不适用于 Codex；此仓库的开发、打包与远程发布分开，本轮没有任何远程写入。

@@ -1,0 +1,19 @@
+ArtClaw / Mori Codex adaptation 0.6.0
+
+This local adaptation derives model capabilities, control-strip behavior and
+prompt policy from the user-provided DSH ArtClaw Imagegen plugin and:
+https://github.com/KarenChan1231/artclaw-imagegen
+DSH version 0.10.0, commit 630098329187dbfcdecae14274f4d24067ef06fc.
+Native UI and aesthetic styles updated against DSH 0.12.9,
+commit 59e04e73018aa31f82e21712d1b206db5772bec5.
+
+The upstream license is GNU Affero General Public License, version 3,
+reproduced in LICENSE. Existing upstream attribution is retained in adapted
+source files. Third-party bundled JavaScript retains its own license notices.
+
+Codex-specific changes: global-only settings, native Windows floating controls,
+MCP App bridge, official prompt hooks, separate provider protocols, budget and
+idempotency guards, native Mori canvas/tool forms, and removal of profile and
+gallery UI. These changes do not modify the original archive or DSH reference.
+
+Development was local. No GitHub push, pull request or release was performed.

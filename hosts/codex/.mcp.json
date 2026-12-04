@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "artclaw-controls": {
+      "command": "node",
+      "args": ["./skills/artclaw-imagegen/scripts/mcp-server.mjs"],
+      "cwd": ".",
+      "env_vars": ["ARTCLAW_CODEX_DATA", "CODEX_HOME"]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "ArtClaw / Mori 全局生图控制：启动胶囊与按当前参数动态注入规则；不调用付费接口。",
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "node -e \"require(process.env.PLUGIN_ROOT + '/hooks/launch.cjs')\"", "timeout": 5, "statusMessage": "启动生图胶囊"}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "node -e \"require(process.env.PLUGIN_ROOT + '/hooks/launch.cjs')\"", "timeout": 5, "statusMessage": "读取全局生图策略", "additionalContextLimit": 16000}]}]
+  }
+}

@@ -1,0 +1,1819 @@
+{
+  "models": [
+    {
+      "id": "seedream-5-5",
+      "name": "即梦 5.5",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": false,
+      "reason": "当前生成线路尚未适配外部调用",
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "即梦 5.5",
+          "pricing": {
+            "base": 20,
+            "cost2k": 30,
+            "cost4k": 30,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "当前生成线路尚未适配外部调用",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 20,
+        "cost2k": 30,
+        "cost4k": 30,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gemini-3.1-flash-lite-image",
+      "name": "香蕉2L(仅1K)",
+      "type": "image",
+      "mode": "quality",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "quality",
+          "name": "香蕉2L(仅1K)",
+          "pricing": {
+            "base": 25,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 25,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gemini-nano-banana-2.1",
+      "name": "香蕉2.1",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "香蕉2.1",
+          "pricing": {
+            "base": 15,
+            "cost2k": 25,
+            "cost4k": 30,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "香蕉2.1",
+          "pricing": {
+            "base": 50,
+            "cost2k": 55,
+            "cost4k": 55,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 15,
+        "cost2k": 25,
+        "cost4k": 30,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 50,
+        "cost2k": 55,
+        "cost4k": 55,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gemini-3.1-flash-image",
+      "name": "香蕉2+",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "香蕉2+",
+          "pricing": {
+            "base": 15,
+            "cost2k": 20,
+            "cost4k": 25,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "香蕉2+",
+          "pricing": {
+            "base": 50,
+            "cost2k": 55,
+            "cost4k": 60,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 15,
+        "cost2k": 20,
+        "cost4k": 25,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 50,
+        "cost2k": 55,
+        "cost4k": 60,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gemini-3-pro-image",
+      "name": "香蕉pro+",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "香蕉pro+",
+          "pricing": {
+            "base": 20,
+            "cost2k": 30,
+            "cost4k": 35,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "香蕉pro+",
+          "pricing": {
+            "base": 60,
+            "cost2k": 70,
+            "cost4k": 70,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 20,
+        "cost2k": 30,
+        "cost4k": 35,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 60,
+        "cost2k": 70,
+        "cost4k": 70,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gpt-image-2.6-sunburst",
+      "name": "GPT2.6设计",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "GPT2.6设计",
+          "pricing": {
+            "base": 5,
+            "cost2k": 10,
+            "cost4k": 20,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "GPT2.6设计",
+          "pricing": {
+            "base": 40,
+            "cost2k": 40,
+            "cost4k": 40,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 5,
+        "cost2k": 10,
+        "cost4k": 20,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 40,
+        "cost2k": 40,
+        "cost4k": 40,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gpt-image-2.5-sunburst",
+      "name": "GPT2.5设计",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "GPT2.5设计",
+          "pricing": {
+            "base": 5,
+            "cost2k": 10,
+            "cost4k": 20,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "GPT2.5设计",
+          "pricing": {
+            "base": 40,
+            "cost2k": 40,
+            "cost4k": 40,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 5,
+        "cost2k": 10,
+        "cost4k": 20,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 40,
+        "cost2k": 40,
+        "cost4k": 40,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "gpt-image-2",
+      "name": "GPT2设计",
+      "type": "image",
+      "mode": "quality",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "quality",
+          "name": "GPT2设计",
+          "pricing": {
+            "base": 36,
+            "cost2k": 36,
+            "cost4k": 36,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 36,
+        "cost2k": 36,
+        "cost4k": 36,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "midjourney-action",
+      "name": "Midjourney 操作(U/V)",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": false,
+      "reason": "该定价项属于已有作品操作，不能直接创建生成任务",
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "Midjourney 操作(U/V)",
+          "pricing": {
+            "base": 15,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "该定价项属于已有作品操作，不能直接创建生成任务",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "Midjourney 操作(U/V)",
+          "pricing": {
+            "base": 20,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "该定价项属于已有作品操作，不能直接创建生成任务",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 15,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "midjourney-generate",
+      "name": "Midjourney 生成",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": false,
+      "reason": "当前模式尚未配置可用的生成线路",
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "Midjourney 生成",
+          "pricing": {
+            "base": 25,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "当前模式尚未配置可用的生成线路",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "Midjourney 生成",
+          "pricing": {
+            "base": 30,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "当前模式尚未配置可用的生成线路",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 25,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "jimeng-5.0",
+      "name": "即梦 5.0",
+      "type": "image",
+      "mode": "quality",
+      "capabilities": [
+        "image"
+      ],
+      "available": false,
+      "reason": "当前模式尚未配置可用的生成线路",
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "quality",
+          "name": "即梦 5.0",
+          "pricing": {
+            "base": 30,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "当前模式尚未配置可用的生成线路",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 30,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "jimeng-5.5",
+      "name": "即梦 5.5t",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": false,
+      "reason": "当前模式尚未配置可用的生成线路",
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "即梦 5.5t",
+          "pricing": {
+            "base": 20,
+            "cost2k": 20,
+            "cost4k": 20,
+            "perSecond": false
+          },
+          "available": false,
+          "reason": "当前模式尚未配置可用的生成线路",
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 20,
+        "cost2k": 20,
+        "cost4k": 20,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "jimeng-4.6",
+      "name": "即梦 4.6",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "即梦 4.6",
+          "pricing": {
+            "base": 15,
+            "cost2k": 15,
+            "cost4k": 15,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        },
+        {
+          "mode": "quality",
+          "name": "即梦 4.6",
+          "pricing": {
+            "base": 30,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 15,
+        "cost2k": 15,
+        "cost4k": 15,
+        "perSecond": false
+      },
+      "fallbackMode": "quality",
+      "fallbackPricing": {
+        "base": 30,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "jimeng-4.5",
+      "name": "即梦 4.5",
+      "type": "image",
+      "mode": "quality",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "quality",
+          "name": "即梦 4.5",
+          "pricing": {
+            "base": 30,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 30,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "grok-imagine-2.0-ext",
+      "name": "Grok2文生",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "Grok2文生",
+          "pricing": {
+            "base": 15,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 15,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "grok-imagine-image-2.0",
+      "name": "Grok2图生",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "Grok2图生",
+          "pricing": {
+            "base": 45,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 45,
+        "perSecond": false
+      }
+    },
+    {
+      "id": "z-image-turbo",
+      "name": "Z人像文生",
+      "type": "image",
+      "mode": "speed",
+      "capabilities": [
+        "image"
+      ],
+      "available": true,
+      "supportedOptions": {
+        "ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "resolutions": [
+          "auto",
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "maxReferences": 8,
+        "minReferences": 0,
+        "countMax": 4
+      },
+      "modes": [
+        {
+          "mode": "speed",
+          "name": "Z人像文生",
+          "pricing": {
+            "base": 10,
+            "perSecond": false
+          },
+          "available": true,
+          "supportedOptions": {
+            "ratios": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "5:4",
+              "4:5",
+              "16:9",
+              "9:16",
+              "2:1",
+              "1:2",
+              "21:9",
+              "9:21",
+              "3:1",
+              "1:3"
+            ],
+            "resolutions": [
+              "auto",
+              "1k",
+              "2k",
+              "4k"
+            ],
+            "maxReferences": 8,
+            "minReferences": 0,
+            "countMax": 4
+          }
+        }
+      ],
+      "pricing": {
+        "base": 10,
+        "perSecond": false
+      }
+    }
+  ],
+  "updatedAt": 1796051572055,
+  "source": "ArtClaw models_list"
+}

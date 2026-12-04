@@ -1,0 +1,22 @@
+{
+  "name": "artclaw-codex",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Global ArtClaw and Mori image controls, native floating capsule and Codex prompt hooks",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node skills/artclaw-imagegen/scripts/bridge.mjs float",
+    "build:native": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "esbuild": "^0.25.12",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.6.7"
+  }
+}

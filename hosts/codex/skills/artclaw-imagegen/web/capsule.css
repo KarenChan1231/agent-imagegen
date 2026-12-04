@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font-family: system-ui, "Microsoft YaHei", sans-serif; }
+body { margin: 0; background: transparent; }
+* { box-sizing: border-box; }
+.capsule-shell { padding: 10px; max-width: 430px; }
+.capsule-shell .aci-embedded { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.capsule-shell .aci-pill { max-width: 100%; min-height: 32px; height: auto; padding-top: 5px; padding-bottom: 5px; flex-wrap: wrap; line-height: 1.3; }
+.capsule-shell .aci-panel-embedded { position: static; width: 100%; max-height: 560px; box-shadow: none; }
+.capsule-shell .aci-live { position: static; max-width: 100%; }
+.binding { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 11px; color: var(--color-text-secondary, #8794b5); }
+.binding button { border: 0; background: transparent; color: #7099ff; cursor: pointer; font: inherit; padding: 2px 0; }
+.capsule-error { color: #e98d83; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.capsule-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.capsule-preview button { align-self: flex-end; background: transparent; color: inherit; border: 1px solid #8794b5; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.capsule-preview img { display: block; width: 100%; height: auto; border-radius: 8px; }

@@ -1,0 +1,6 @@
+interface:
+  display_name: "ArtClaw 悬浮生图按钮"
+  short_description: "全局调整 ArtClaw / Mori 参数与画布，按模式和预算执行生图"
+  default_prompt: "使用 $artclaw-imagegen 读取全局参数及当前平台规则，处理生图或智能工具任务，图片逐张返回本聊天。"
+policy:
+  allow_implicit_invocation: true

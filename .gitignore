@@ -9,6 +9,8 @@ dist/
 # and GitHub raw / release assets are unreachable from mainland networks.
 !releases/
 !releases/*.zip
+!releases/codex/
+!releases/codex/*.zip
 latest.local.json
 
 # never commit local runtime state (holds session ids and your save folders)

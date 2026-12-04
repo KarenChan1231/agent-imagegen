@@ -1,0 +1,16 @@
+node_modules/
+data/
+**/data/
+dist/
+.validation-deps/
+*.log
+.local-marketplace/
+upstream/
+.checks/
+.env
+.env.*
+*.pem
+*.key
+.backup/
+runtime.json
+floating-runtime.json
