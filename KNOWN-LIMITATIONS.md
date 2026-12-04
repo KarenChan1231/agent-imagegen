@@ -27,16 +27,26 @@ mori 的 MCP 一共 38 个工具，**没有** `create_tool` / `save_tool` / `pub
 | 创作记录 / 历史 run 列表 | 只能看当前这一次 run |
 | 字段逐条说明文案 | 有字段 `description`，但网页那套逐字段解释（"提取轮廓、曲线、边角、纹理与设计风格"）是 UI 硬编码，社区工具里拿不到 |
 
-### 3. 网页版审美风格 —— 读已接、写仍未开
+### 3. 网页版审美风格 —— 读已接，写不做（agent 可自选，不可自建）
 
 已开放：`list_library_styles` / `get_library_style` / `read_library_image` / `extract_style`（从画布节点或组提炼）/ `style_action`（save / cancel）。
 **没有**：`create_style` / `update_style` / `delete_style` / `copy_public_style` / preview / restore。服务端 `server/aesthetic.mjs` 里有这些 REST 端点，MCP 层没接。
 
-**面板的选择器 v0.12.0 已接**：`/styles` 读账号风格库（5 分钟缓存），面板一行下拉最多选 3 个 `libraryStyleIds`，跟着 `mori_generate_image` 提交，由平台解析——不需要平台再开任何写接口。剩下两项：一项排期，一项**决定不做**。
-- **提炼/保存风格**（`extract_style` → `style_action save`）—— **排期，下一轮做**：能让用户"拿这张图当风格"存进库。技术上现在就能做，但要跑一次异步分析、会花积分，得配进度与失败回滚才敢上线，见下面的实现要点。
-- **`styleRunIds`（临时风格，不入库）** —— **决定不做**，不再列为待办：只在一次任务内有效，用户看不见、没法命名、重启即失，而风格库已经覆盖同一需求（还能复用、还能删）。除非平台哪天开放临时风格的命名或预览，否则不动。
+**面板的选择器 v0.12.0 已接**：`/styles` 读账号风格库（5 分钟缓存），面板一行下拉最多选 3 个 `libraryStyleIds`，跟着 `mori_generate_image` 提交，由平台解析——不需要平台再开任何写接口。
 
-**提炼/保存风格的实现要点**（下一轮照这个做，别临时发明）
+**agent 自己挑风格 —— v0.12.9 起明确允许**：面板没选时，提示词不再说"什么都别传"，而是允许它按任务挑，前提是四条：这一轮的图**能说出观感名字**；先 `mori_list_library_styles` 读库；只传库里**真实存在**的 id（≤3）；报告里交代用了哪个、为什么。用户这一轮明确说了偏好（"要暗调""要莫兰迪色"）就按他的说法去库里找最接近的，库里没有就直说没有。面板已选的**不会被擅自替换**，任务明显是另一种观感时可以补一个（总数仍 ≤3）并在报告里说明补了什么。
+
+**写库（提炼/保存风格）—— 插件不做，提示词层同时禁止 agent 自己动手**：`extract_style` / `style_action save` 在 MCP 工具列表里是**存在的**（`tools/list` 实测 37 个工具，含这两个），所以不接的理由不是"平台没提供"，而是三件事叠起来：
+- 一次提炼要跑异步分析、**花积分**，没有进度与失败回滚就会背着用户扣钱；
+- 写进的是**用户的**风格库，而平台**没有** `delete_style`，一旦入库只能去 mori 网页手动删；
+- 面板没有这条入口，agent 悄悄写库等于改了用户看不见的状态。
+
+所以 `moriPrompt` 里写死：要跨图一致就靠同一张锚图 + 复述同一段形态/结构/CMF 描述；用户要求"把这个存成风格"时，如实告诉他现在只能在 mori 网页上做。
+
+**`styleRunIds`（临时风格，不入库）—— 决定不做**：只在一次任务内有效，用户看不见、没法命名、重启即失，而风格库已经覆盖同一需求（还能复用）。除非平台哪天开放临时风格的命名或预览，否则不再评估；提示词里也已经不再教 agent 用临时风格保一致性。
+
+**将来若真要开「提炼/保存」，实现要点留在这里**（别临时发明）：
+
 1. 入口：面板风格行加「从当前画布提炼」，只在画布里确实有图时可用；点击前用一句话说清"会花一次分析积分"，要用户点确认。
 2. 两步走：`POST /style/extract {canvasId, nodeIds?, groupId?}` → `mori_extract_style`（异步，返回 runId，必须带 `clientRequestId` 做幂等）；`GET /style/extract?runId=` 轮询到完成 → 拿到提炼结果 → 面板弹一次预览让用户确认 → `POST /style/save {runId}` → `mori_style_action {action:'save', runId}`。
 3. 失败与回滚：轮询超时（默认 90s）或失败都置 `failed` 并保留 runId 供手动重试；用户取消走 `mori_style_action {action:'cancel'}`；**保存成功之前绝不写 `libraryStyleIds`**，成功之后清 `/styles` 缓存再拉一次列表。
@@ -136,6 +146,7 @@ Codex 版的代码在 [`hosts/codex/`](hosts/codex/)，它实现的边界、装�
 |---|---|
 | **已修 v0.11.0** | #4 `/sync` 画布来源（记住交给 agent 的画布、多画布、按名字认领、年轻画布首见即报、回前台立即拉）；#13 `scripts/selftest.mjs`（29 项，`--strict` 供发版用）；顺带修 `readState()` 把解析结果当 patch 传导致每次读盘清空全部会话覆盖的 bug |
 | **已修 v0.12.0** | #3 面板审美风格选择器（`/styles` + 最多 3 个 `libraryStyleIds` 跟着 `generate_image` 走，不依赖平台写接口）；selftest 加到 33 项（风格夹取、`/styles` 无凭据形状、提示词带不带 `libraryStyleIds`） |
-| **P1** | #3 提炼并保存风格（`extract_style` → `style_action save`，按第三节的实现要点做，重点是异步进度与失败回滚）；#2 表单缺项（`rules` 一开就能补联动） |
-| **不做** | #3 里的 `styleRunIds`（理由见第三、四节，决定已定，别再当待办） |
+| **已修 v0.12.9** | #3 提示词层放行"agent 自己挑风格"（能说出观感名字、先读库、只传真 id、报告交代；用户明说偏好就照他的找），同时写死**禁止自建风格**（`extract_style` / `style_action save` 不接、也不许 agent 自己调）；selftest 48 项（两个分支都要断言"可以挑 / 不许编 / 不许建"） |
+| **P1** | #2 表单缺项（`rules` 一开就能补联动） |
+| **不做** | #3 的 `styleRunIds`（临时风格，理由见第三节）；#3 的**提炼/保存风格**（MCP 有 `extract_style` / `style_action`，但花积分 + 写进用户库 + 库没有删除接口，面板不开入口，提示词层也禁止 agent 自己调） |
 | **P2** | #1 建工具（等平台）；#15 npm 分发（`plugin_manager install_bundle` 一条命令装，更新交给 DSH）；#7 硬闸门（等平台批量接口） |

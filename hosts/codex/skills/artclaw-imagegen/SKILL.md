@@ -45,7 +45,7 @@ CLI 优先使用固定安装入口 `<CODEX_HOME>/skills/artclaw-imagegen/scripts
 
 - 普通生成：mori_models → 确定画布 → mori_read_canvas → mori_quote_image → 本地 prepare → submit-request → 实际 mori_generate_image → mori_get_job → 逐张 mori_read_image。
 - settings 严格只有 model / aspect / resolution / quality / count；resolution 发送大写 1K/2K/4K，quality 始终必填，不适用质量的模型固定 high。用真实模型能力核实本地上游快照。
-- 面板审美风格为单选，使用真实风格库 ID。普通生成的 libraryStyleIds 在 settings 外的请求顶层，由 prepare 固定本次选择；quote 只收 settings。不指定就不传占位值；风格授权失败如实报告，不能静默去掉风格重试。智能工具保留自身已准备方案的绑定参数。
+- 面板审美风格为单选，使用真实风格库 ID。普通生成的 libraryStyleIds 在 settings 外的请求顶层，由 prepare 固定本次选择；quote 只收 settings。面板没指定时，只有这一轮的图能说出观感名字才自己挑：先 mori_list_library_styles 读库，只传库里真实存在的 ID（≤3），并在报告里交代用了哪个、为什么；用户明说了偏好就按他的说法找最接近的，库里没有就直说。绝不编造 ID 或传占位值；风格授权失败如实报告，不能静默去掉风格重试。不要自己建风格：mori_extract_style / mori_style_action save 这条链路没有接，它会花积分、往用户风格库里写、而库里没有删除接口；要跨图一致靠锚图 + 复述同一段形态/结构/CMF 描述。智能工具保留自身已准备方案的绑定参数。
 - 面板钉住画布就使用该 ID；没钉住则为本任务新建，不能按同名匹配别人的画布。提交前读真实 revision；409 后重读，保持原 clientRequestId。
 - 智能工具按实时标题/定义选择，ID 不写死。先读取 inputs、defaults、version、analysisTasks；必需识别先 mori_analyze_smart_tool，不伪造分析。prepare 免费，run 才付费。手动模式由用户在工具表单准备；自动模式可按任务匹配。
 - 全局 toolPlan 不是所有聊天的待办。仅本轮用户明确指定 preparationId 并要求执行时使用它；保留原 preparationId、原画布和报价，不随面板后来切换而替换。

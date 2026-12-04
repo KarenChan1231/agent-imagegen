@@ -39,7 +39,7 @@ Platform and parameters are **per conversation**: switching this one to mori lea
 
 **mori**
 
-- **Aesthetic style** (above the model): reads your own style library, up to 3, submitted with the generation and resolved by the platform. Each row carries a one-line description, and **hovering a row pops its cover image outside the panel**. There is a search box; once 3 are picked the rest grey out; the last row clears the selection. A style only sets the look — structure, materials and CMF still belong in the prompt.
+- **Aesthetic style** (above the model): reads your own style library, up to 3, submitted with the generation and resolved by the platform. Each row carries a one-line description, and **hovering a row pops its cover image outside the panel**. There is a search box; once 3 are picked the rest grey out; the last row clears the selection. A style only sets the look — structure, materials and CMF still belong in the prompt. With nothing picked the agent may still choose one itself in auto mode when the task clearly names a look, and it says which one it used and why. It does not create styles: that costs credits, writes into your library, and the library has no delete endpoint.
 - Model: Nano Banana 2 / 2.1 / Pro, GPT Image 2.0 / 2.5 / 2.6 (speed · refined), Midjourney V8.2 (4 images per group, priced per group).
 - Ratio / resolution / quality: whatever the chosen model supports; the quality row disappears when the model has no quality tiers.
 - Canvas: **create** one (the name defaults to the conversation title) or **pin** an existing one (the field goes read-only). Images are appended to that canvas. A pinned canvas that lands in the trash turns orange and asks for another.

@@ -1061,16 +1061,21 @@ await check('prompt: the picked styles reach the generate call', async () => {
   assert(text.includes('libraryStyleIds'), 'the prompt must name the argument')
   assert(text.includes('style-one') && text.includes('style-two'), 'both ids must be listed')
   assert(text.includes('canvas-styled'), 'the canvas must still be named')
+  assert(text.includes('不要擅自替换'), 'the panel pick must not be silently swapped')
+  assert(text.includes('不要自己建风格'), 'even with a pick, building a style stays forbidden')
   return 'two styles on generate'
 })
 
-await check('prompt: an empty style list tells the agent to send nothing', async () => {
+await check('prompt: nothing picked means the agent may choose, not send nothing', async () => {
   const id = 'selftest-styles-empty'
   await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', libraryStyleIds: [] } })
   const text = sectionTextFor(id)
-  assert(!text.includes('libraryStyleIds: ['), 'no argument must be prescribed')
-  assert(text.includes('不要'), 'the prompt must say not to invent ids')
-  return 'silent'
+  assert(text.includes('mori_list_library_styles'), 'it has to read the library before picking')
+  assert(text.includes('libraryStyleIds'), 'the argument still has to be named')
+  assert(!text.includes('libraryStyleIds: ['), 'with nothing picked, no id may be prescribed')
+  assert(text.includes('绝不编造'), 'inventing ids stays forbidden')
+  assert(text.includes('不要自己建风格'), 'building a style of its own stays forbidden')
+  return 'may pick, may not invent'
 })
 
 // ---------------------------------------------------------------------------

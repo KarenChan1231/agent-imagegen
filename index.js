@@ -1954,7 +1954,7 @@ function paramLines(state) {
     const styles = Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
     lines.push(styles.length
       ? `- 审美风格库：${styles.length} 个（${styles.join('、')}）`
-      : '- 审美风格库：未选')
+      : '- 审美风格库：未选（任务明确对应某种观感时，可以自己从库里挑，见下面的规矩）')
   }
   lines.push(`- 单次预算上限：${state.maxEstimatedCost} ${platform.budgetUnit}`)
   return lines
@@ -2218,8 +2218,23 @@ function smartToolSection(policy) {
     '- **一致性靠锚图，所以从零开始时必须串行**：先只跑一次拿到锚图，**不要**把外观 / 视角 / 场景 / CMF 塞进同一个 `mori_start_batch`——批次里各项互相独立、只共享提示词，出来会谁也不像谁。锚图定下来之后，后续各项都以它为参考，这时才可以同批提交。',
     '- **多格图分两类，别混**：*发散板*（外观 3×3、10 张造型）一格是**一个不同的方案**，用来让用户挑；*同物板*（正交多视角、渲染分镜）是同一产品换角度 / 换镜头，那才是内部一致的。发散板不等于"天然一致"。',
     '- 用发散板出候选后，**把选中的那一格裁出来当锚图**：`mori_image_action` 的 `regions` 按原图 0–1 坐标框住该格（3×3 就是 1/3 宽 × 1/3 高），必要时再 `upscale`，然后才拿去派生。**不要**把整张九宫格塞进参考槽，那会把九格版式一起带进后续。',
-    '- 锚图定下来后，挑最满意的一张抽成风格（`mori_extract_style` → `mori_style_action` 保存），后续 `styleRunIds` / `libraryStyleIds` 复用，比每次重新描述更稳。',
+    '- 需要跨图一致时，靠**同一张锚图 + 复述同一段形态/结构/CMF 描述**，不要指望"抽个风格"省事：`mori_extract_style` / `mori_style_action` 这条链路插件没有接，它会花积分、往用户的风格库里写东西，而风格库没有删除接口。用户要求"把这个存成风格"时，告诉他现在只能在 mori 网页上做。',
     '- 一条消息只推进**一个阶段**：要么出锚图，要么在锚图上派生一批，不要跳阶段；总价超 `maxEstimatedCost` 就停下来说清楚。',
+  ].join('\n')
+}
+
+// How the agent may touch the account's aesthetic library on its own. Stated once
+// and reused by both branches of the style line: an empty pick means "you may
+// choose", not "send nothing" — but every id still has to come back from
+// list_library_styles, and nothing may be written into the library.
+function styleRules() {
+  return [
+    '1. **什么时候挑**：只有这一轮的图明确属于某一种能说出名字的观感（"暗调产品渲染""白色产品渲染""新中式""像素风"这类）才挑；说不出名字就别挑，用平台默认观感。一两张随手的概念图通常不需要。',
+    '2. **怎么挑**：先 `mori_list_library_styles` 读账号的风格库（只读、零积分）。每行只有 `id` / `name` / `description` / `scope`，**没有缩略图**，按名字和那一句说明判断；看不清就先 `mori_get_library_style` 看它的 features。',
+    '3. **怎么传**：只传列表里**真实存在**的 `id`，最多 3 个，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
+    '4. **用户明说了偏好**（"要暗调""要莫兰迪色""像无印良品那种"）时，按他的说法去库里找最接近的；库里没有就直说没有，不要硬凑一个近似的糊过去。',
+    '5. **要交代**：报告里写清用了哪几个风格（名字 + id）以及为什么选它。他说"不要风格"就立刻去掉重新提交。',
+    '6. **不要自己建风格**：`mori_extract_style` / `mori_style_action` 这条链路插件没有接，它会花积分、往用户的风格库里写东西，而风格库没有删除接口。要跨图一致就靠同一张锚图 + 复述同一段形态/结构/CMF 描述。他要求"把这个存成风格"时，告诉他现在只能在 mori 网页上做。',
   ].join('\n')
 }
 
@@ -2262,19 +2277,24 @@ function moriPrompt(state, policy, banned) {
       ].join('\n')
     : ''
 
-  // Aesthetic styles the user picked in the panel. They are platform catalogue
-  // ids, resolved server-side, and only `mori_generate_image` accepts them
+  // Aesthetic styles from the account's own library. They are platform catalogue
+  // ids resolved server-side, and only `mori_generate_image` accepts them
   // (quote_image is strict-schema `settings` only) — so they go on the generate
   // call and nowhere else.
+  //
+  // The panel's pick is a starting point, not a permission gate: with nothing
+  // picked the agent may still choose, as long as it names the look, reads the
+  // library, and only ever passes ids that came back from it. What it may not do
+  // is invent an id or build a style of its own.
   const styleIds = Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : []
   const styleLine = styleIds.length
     ? [
         `**审美风格库已选 ${styleIds.length} 个：** \`${styleIds.join('`、`')}\`。`,
         `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（最多 3 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
-        '风格只决定观感与质感，不替代 prompt 里对形态、结构、CMF 的描述——prompt 该怎么写还怎么写。',
-        '风格库需要 `mori:library` 权限；报「请授权审美风格与智能工具库」时，是账号没开这个 scope，如实告诉用户，不要偷偷去掉风格重试。',
+        '这是面板的选择，不要擅自替换成别的；任务明显是另一种观感、而这几个里没有时，可以照下面的规矩再补一个（总数仍然不超过 3 个），并在报告里说明补了什么。',
+        styleRules(),
       ].join('\n')
-    : '面板没选审美风格：**不要**自己编 `libraryStyleIds`，也不要传占位值——不传就是平台的默认观感。'
+    : ['面板没选审美风格。**这一轮可以自己挑，但按下面的规矩来：**', styleRules()].join('\n')
 
   const flow = [
     '执行方式（顺序不能乱）：',
