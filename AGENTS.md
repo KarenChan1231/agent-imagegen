@@ -10,7 +10,7 @@
 ## 装之前的硬判定
 
 1. `$DSH_HOME`（默认 `~/.dsh`）存在，且 `profiles/` 下有目录 → 是 DSH，继续。
-2. 不存在 → 不是 DSH。**停下**。Codex 看 `hosts/codex/README.md`（发行包里则是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。
+2. 不存在 → 不是 DSH。**停下**。Codex 看 **`hosts/codex/GUIDE.md`**（安装/更新/钩子信任/发版契约都在那里；发行包里则是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。**不要为了装 Codex 去执行根目录的安装步骤**——那一份依赖 `webServer` / `connection` / `systemPrompt`，装进 Codex 只会失败。
 3. 不要把这个仓库装进非 DSH 的宿主，装进去也跑不起来（它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务）。
 
 ## 装

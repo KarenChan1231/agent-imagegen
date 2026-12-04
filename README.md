@@ -2,7 +2,7 @@
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
-> 如果你不是 DSH，先停一下：**根目录这一份只服务 DSH**。Codex 版在 [`hosts/codex/`](hosts/codex/)，同一个仓库、各发各的版本；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
+> 如果你不是 DSH，先停一下：**根目录这一份只服务 DSH**。Codex 版在 [`hosts/codex/`](hosts/codex/)，同一个仓库、各发各的版本，**安装照 [`hosts/codex/GUIDE.md`](hosts/codex/GUIDE.md) 做**（或直接用 release `codex-v<version>` 里的 zip），别照着下面「给 agent：从零装好这个插件」执行；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
 
 ---
 
