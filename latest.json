@@ -1,14 +1,14 @@
 {
-  "version": "0.13.1",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.1/artclaw-imagegen-0.13.1.zip",
+  "version": "0.13.2",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.2/artclaw-imagegen-0.13.2.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.1/artclaw-imagegen-0.13.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.1/releases/artclaw-imagegen-0.13.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.1/releases/artclaw-imagegen-0.13.1.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.2/artclaw-imagegen-0.13.2.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.2/releases/artclaw-imagegen-0.13.2.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.2/releases/artclaw-imagegen-0.13.2.zip"
   ],
-  "sha256": "e1cfa41782902961fe59e033db769db09bce4096476998f383a744a7ce14c0b3",
-  "size": 136137,
-  "publishedAt": "2026-12-04T07:04:24.312Z",
-  "notes": "提示词吸收 Codex 0.7.2 验证过的两处更严的说法：①面板已选满 3 个风格时不要再补——平台只收 3 个，多出来的会被静默截掉，报告的与实际发出的会不一致；要补就把面板的 id 和补的 id 并进同一个数组，而不是替换面板的选择。②明确智能工具不吃 libraryStyleIds——它的模型/比例/分辨率/张数在 prepare 时就绑进工具自己的 settings 了，需要某种观感要先带风格用 mori_generate_image 出一张锚图，再拿它当工具的参考图。行为无变化，只补约束表述。",
+  "sha256": "676abe0d2e665f55bd8f6e5a2d5143e0c8f91b4757c8385615c582769d8ab682",
+  "size": 136358,
+  "publishedAt": "2026-12-04T07:07:02.574Z",
+  "notes": "同仓两版本线的隔离加固。`/releases/latest` 按发布时间排序而不是按版本，Codex 线用 `codex-v<ver>` 发版时会排在前面；这个 tag 一旦被当成 DSH 的版本号，第二段的 feed 路径就会指向另一个宿主的文件（今天只是因为两份 feed 都在仓库根才显得没事）。现在只接受 `^v<major>.<minor>.<patch>$` 形态的 tag，非 DSH tag 在诊断里标注为 ignored 并跳过该段，发现逻辑继续走三源取最新。",
   "minDsh": ""
 }

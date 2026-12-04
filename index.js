@@ -1296,11 +1296,17 @@ async function fetchFeed(fresh) {
     8000,
   )
   const tag = api.ok ? String((api.value && api.value.tag_name) || '').trim() : ''
-  notes.push(`${GITHUB_API_HOST}: ${api.ok ? tag || 'no-tag' : api.why} (${api.ms} ms)`)
+  // `/releases/latest` orders by publish time, not by version, and this repo also
+  // carries the Codex line (`codex-v<ver>`). Taking that tag would point stage 2 at
+  // a feed path that belongs to the other host — it only looks harmless because the
+  // two feeds happen to sit at the repo root today. Accept DSH tags only.
+  const dshTag = /^v\d+\.\d+\.\d+$/.test(tag) ? tag : ''
+  const tagNote = api.ok ? (tag === '' ? 'no-tag' : dshTag ? dshTag : `${tag} (not a DSH tag, ignored)`) : api.why
+  notes.push(`${GITHUB_API_HOST}: ${tagNote} (${api.ms} ms)`)
 
   // Stage 2: that tag's own feed, on the immutable path.
-  if (tag !== '') {
-    const url = `${tagFeedUrl(tag)}?t=${now}`
+  if (dshTag !== '') {
+    const url = `${tagFeedUrl(dshTag)}?t=${now}`
     const got = await timedJson(url, JSON_HEADERS, 10_000)
     const host = feedHost(url)
     if (got.ok && got.value && typeof got.value.version === 'string') {

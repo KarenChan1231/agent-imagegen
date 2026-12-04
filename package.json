@@ -1,6 +1,6 @@
 {
   "name": "@local/artclaw-imagegen",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "private": true,
   "type": "module",
   "description": "双平台生图控制条：artclaw / mori 会话级切换，按各自原生控件给出模型、比例、分辨率、质量、渠道、画布与张数；三档策略（关闭/自动/手动）、实时报价、智能工具（表单→准备→交给 Agent 执行→长任务闸门）、逐张返图画廊与本地存原图，跟随浅色/深色主题",
