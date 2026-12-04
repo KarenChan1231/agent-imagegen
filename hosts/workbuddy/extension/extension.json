@@ -1,8 +1,8 @@
 {
   "id": "artclaw-imagegen",
   "name": "生图参数",
-  "version": "0.1.2",
-  "description": "artclaw-imagegen WorkBuddy 宿主版 v0.1.2 的常驻悬浮视图。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
+  "version": "0.1.3",
+  "description": "artclaw-imagegen WorkBuddy 宿主版 v0.1.3 的常驻悬浮视图。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
 
   "ui": {
     "entry": {

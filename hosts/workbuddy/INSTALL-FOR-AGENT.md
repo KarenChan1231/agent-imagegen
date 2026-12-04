@@ -24,8 +24,9 @@
 | `skills/artclaw-imagegen/` | `~/.workbuddy/skills/artclaw-imagegen/`（**用户级**，不是项目级） |
 | `skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json` | 合并进 `~/.workbuddy/settings.json` |
 
-Windows 默认扩展目录：
-`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\extensions\artclaw-imagegen\`
+Windows 扩展目录有两代布局，**按实际存在的一层找，不要写死版本号**：
+- 版本化安装（当前）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\versions\<版本>\resources\app.asar.unpacked\resources\extensions\artclaw-imagegen\`
+- 旧布局（无 `versions` 层）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\extensions\artclaw-imagegen\`
 
 `extension.json` 的 `service.entry` 让宿主启动时自动拉起参数桥，`distribution.json` 的 `resident: true` 保证常驻，不需要额外启动脚本。
 
@@ -77,6 +78,8 @@ node -e "const s=require('C:/Users/<user>/.workbuddy/settings.json'.replace(/\\/
 ```
 
 再发一条普通消息，看 `<workspace>/artclaw-imagegen/inject-hook.log` 最后一行：`error:null` 即注入链路通；`injected:false / bytes:0` 表示策略是「关闭」，属正常，不是故障。面板能打开、标题是「生图参数」、置顶按钮可用即可。
+
+面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/artclaw-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码。
 
 ## 5. 装完说这一句（只一次）
 

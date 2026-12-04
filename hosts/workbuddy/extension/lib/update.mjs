@@ -31,6 +31,7 @@ import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync,
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
@@ -196,19 +197,110 @@ function restoreInstall(root, backup) {
 }
 
 /**
+ * Work out where the packed files actually live at runtime.
+ *
+ * Source tree: scriptDir = hosts/workbuddy/extension -> pack root is its parent.
+ * Installed tree: scriptDir = .../resources/extensions/artclaw-imagegen, whose
+ * parent is the extensions/ container, NOT the install root. A fixed
+ * resolve(scriptDir, '..') here used to make updates write the whole pack into
+ * the wrong directory.
+ */
+export function resolveInstallLayout(scriptDir) {
+  const base = resolve(scriptDir)
+  const override = process.env.ARTCLAWBUDDY_INSTALL_ROOT
+    ? resolve(process.env.ARTCLAWBUDDY_INSTALL_ROOT)
+    : ''
+  const candidates = override ? [override, join(override, 'extension')] : [base, join(base, 'extension')]
+  let extensionRoot = ''
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, 'extension.json')) &&
+        existsSync(join(candidate, 'distribution.json'))) {
+      extensionRoot = candidate
+      break
+    }
+  }
+  if (!extensionRoot) extensionRoot = override || base
+  const parent = resolve(extensionRoot, '..')
+  let packRoot = base
+  if (existsSync(join(parent, 'package.json'))) packRoot = parent
+  else if (existsSync(join(base, 'package.json'))) packRoot = base
+  else packRoot = extensionRoot
+  let skillRoot = join(packRoot, 'skills', 'artclaw-imagegen')
+  if (!existsSync(skillRoot)) {
+    skillRoot = join(homedir(), '.workbuddy', 'skills', 'artclaw-imagegen')
+  }
+  return { extensionRoot, packRoot, skillRoot }
+}
+
+function readBridgeConfig(root) {
+  try {
+    const file = join(root, 'bridge-service.json')
+    if (!existsSync(file)) return null
+    const value = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+    return value && typeof value.workspace === 'string' && value.workspace
+      ? { workspace: value.workspace, nodeExe: value.nodeExe || '' }
+      : null
+  } catch {
+    return null
+  }
+}
+
+function writeBridgeConfig(root, saved) {
+  if (!saved || !root) return
+  try {
+    const file = join(root, 'bridge-service.json')
+    const current = existsSync(file)
+      ? JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+      : {}
+    writeFileSync(file, JSON.stringify({ ...current, ...saved }, null, 2) + '\n', 'utf8')
+  } catch {
+    /* a local config must never turn a verified update into a failure */
+  }
+}
+
+function copyTree(from, to) {
+  if (!existsSync(from) || !to) return false
+  mkdirSync(to, { recursive: true })
+  cpSync(from, to, { recursive: true, force: true })
+  return true
+}
+
+/** Map a verified pack (hosts/workbuddy/) onto the two real install targets. */
+export function installPack(packRoot, layout, version) {
+  const ext = join(packRoot, 'extension')
+  const skill = join(packRoot, 'skills', 'artclaw-imagegen')
+  if (!existsSync(join(ext, 'extension.json'))) throw new Error('pack missing extension/')
+  const savedExt = readBridgeConfig(layout.extensionRoot)
+  const savedSkill = readBridgeConfig(layout.skillRoot)
+  if (!copyTree(ext, layout.extensionRoot)) throw new Error('pack missing extension/')
+  if (existsSync(skill)) copyTree(skill, layout.skillRoot)
+  writeBridgeConfig(layout.extensionRoot, savedExt)
+  writeBridgeConfig(layout.skillRoot, savedSkill)
+  mkdirSync(layout.extensionRoot, { recursive: true })
+  writeFileSync(
+    join(layout.extensionRoot, 'installed-version.json'),
+    JSON.stringify({ version }, null, 2) + '\n',
+    'utf8',
+  )
+}
+
+/**
  * @param {object} options
- *   installRoot  - directory holding the installed WorkBuddy host files
+ *   installRoot  - directory holding the installed extension files
+ *   extraRoots   - additional directories backed up / restored with it
  *   version      - currently installed version (fallback)
  *   request      - (url, opts) => JSON | downloaded byte count; injectable
  *   install      - (zipFile, staging, feed) => void; injectable
  */
 export function createUpdater({
   installRoot,
+  extraRoots = [],
   version = '0.1.0',
   request = curl,
   install = defaultInstall,
 } = {}) {
   const root = resolve(installRoot)
+  const roots = [root, ...extraRoots.map((r) => resolve(r)).filter((r) => r !== root && existsSync(r))]
   const markerFile = join(root, 'installed-version.json')
   const resultFile = join(root, 'update-result.json')
   const backupRoot = join(root, '.backup')
@@ -219,6 +311,14 @@ export function createUpdater({
       if (typeof v === 'string' && VERSION_PATTERN.test(v)) return v
     } catch {
       /* marker missing: fall through */
+    }
+    for (const name of ['extension.json', 'distribution.json']) {
+      try {
+        const v = JSON.parse(readFileSync(join(root, name), 'utf8').replace(/^\uFEFF/, '')).version
+        if (typeof v === 'string' && VERSION_PATTERN.test(v)) return v
+      } catch {
+        /* keep looking */
+      }
     }
     if (!VERSION_PATTERN.test(version)) throw new Error('invalid installed version')
     return version
@@ -368,15 +468,17 @@ export function createUpdater({
       }
 
       const backup = join(backupRoot, current)
-      if (!existsSync(backup)) backupInstall(root, backup)
+      if (!existsSync(backup)) {
+        roots.forEach((item, index) => backupInstall(item, backup + (index ? `.extra-${index}` : '')))
+      }
       try {
         await install(verified.file, staging, feed, root)
         const now = installedVersion()
         if (now !== feed.version) throw new Error('installed version did not change')
       } catch (error) {
-        // Roll the whole directory back to the pre-update state.
+        // Roll every install target back to the pre-update state.
         try {
-          restoreInstall(root, backup)
+          roots.forEach((item, index) => restoreInstall(item, backup + (index ? `.extra-${index}` : '')))
         } catch (restoreError) {
           return saveResult({
             ok: false, current: installedVersion(), latest: feed.version, applied: false,
@@ -416,10 +518,11 @@ async function defaultInstall(zipFile, staging, feed, target) {
   if (pkg.name !== '@local/artclaw-imagegen-workbuddy' || pkg.version !== feed.version) {
     throw new Error('package identity/version mismatch')
   }
-  // Marker first: installedVersion() is what the UI reads on the next poll.
-  const dest2 = resolve(target || process.env.ARTCLAWBUDDY_INSTALL_ROOT || '')
-  if (!dest2 || !existsSync(dest2)) throw new Error('install root not configured')
-  cpSync(root, dest2, { recursive: true, force: true })
+  const targetRoot = resolve(target || process.env.ARTCLAWBUDDY_INSTALL_ROOT || '')
+  if (!targetRoot || !existsSync(targetRoot)) throw new Error('install root not configured')
+  // extension/ and skills/artclaw-imagegen/ have different destinations; writing
+  // the whole pack into one directory used to leave the running extension stale.
+  installPack(root, resolveInstallLayout(targetRoot), feed.version)
 }
 
 /** UI-facing text. Failures must be visible, never a silent no-op. */

@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { clampStyleIds } from './lib/styles.mjs'
 import { createStyleCatalog } from './lib/styles.mjs'
-import { createUpdater, failureMessage } from './lib/update.mjs'
+import { createUpdater, failureMessage, resolveInstallLayout } from './lib/update.mjs'
 
 const PORT = Number(process.env.ARTCLAW_BRIDGE_PORT || 17823)
 const HOST = '127.0.0.1'
@@ -72,9 +72,17 @@ const WORKSPACE = resolveWorkspace()
 const OUT_DIR = join(WORKSPACE, 'artclaw-imagegen')
 const OUT_FILE = join(OUT_DIR, 'panel-state.json')
 const UPLOAD_DIR = join(OUT_DIR, 'uploads')
-/** The pack root (hosts/workbuddy/) is the unit an update replaces. */
-const INSTALL_ROOT = resolve(process.env.ARTCLAWBUDDY_INSTALL_ROOT || resolve(SCRIPT_DIR, '..'))
-const updater = createUpdater({ installRoot: INSTALL_ROOT })
+/**
+ * At runtime bridge.mjs lives in the installed extension directory, whose
+ * parent is the extensions/ container -- not the pack root. Resolve the real
+ * extension + user-skill targets before creating the updater.
+ */
+const LAYOUT = resolveInstallLayout(SCRIPT_DIR)
+const INSTALL_ROOT = LAYOUT.extensionRoot
+const updater = createUpdater({
+  installRoot: INSTALL_ROOT,
+  extraRoots: existsSync(LAYOUT.skillRoot) ? [LAYOUT.skillRoot] : [],
+})
 let catalog = null
 /** Lazily create the cache directory: an unwritable workspace must not take the bridge down. */
 function styleCatalog() {

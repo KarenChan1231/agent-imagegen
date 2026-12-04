@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   RELEASE_API, RELEASE_LIST_API, TAG_PREFIX, compareVersions,
   parseReleaseTag, validateFeed, versionPinnedSources, feedSources,
-  createUpdater, failureMessage,
+  createUpdater, failureMessage, resolveInstallLayout, installPack,
 } from '../extension/lib/update.mjs'
 
 const bytes = Buffer.from('workbuddy pack fixture')
@@ -211,4 +211,60 @@ test('已是最新版时不重复安装', async () => {
   assert.equal(r.applied, false)
   assert.equal(r.newer, false)
   assert.equal(installs(), 0)
+})
+
+test('版本回退：老安装没有 marker 时从 extension.json 读真实版本', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aci-wb-ver-'))
+  await writeFile(join(root, 'extension.json'), JSON.stringify({ version: '0.1.1' }))
+  const u = createUpdater({
+    installRoot: root,
+    version: '0.1.0',
+    request: async () => { throw new Error('no network in this test') },
+    install: async () => {},
+  })
+  assert.equal(u.installedVersion(), '0.1.1')
+})
+
+test('安装布局解析：源码树与已装扩展分别定位 pack / extension / skill', async () => {
+  const pack = await mkdtemp(join(tmpdir(), 'aci-wb-layout-src-'))
+  await mkdirSync(join(pack, 'extension'), { recursive: true })
+  await writeFile(join(pack, 'extension', 'extension.json'), '{}')
+  await writeFile(join(pack, 'extension', 'distribution.json'), '{}')
+  await writeFile(join(pack, 'package.json'), JSON.stringify({ name: '@local/artclaw-imagegen-workbuddy' }))
+  await mkdirSync(join(pack, 'skills', 'artclaw-imagegen'), { recursive: true })
+  const source = resolveInstallLayout(join(pack, 'extension'))
+  assert.equal(source.extensionRoot, resolve(join(pack, 'extension')))
+  assert.equal(source.packRoot, pack)
+  assert.equal(source.skillRoot, join(pack, 'skills', 'artclaw-imagegen'))
+
+  const installed = await mkdtemp(join(tmpdir(), 'aci-wb-layout-inst-'))
+  await writeFile(join(installed, 'extension.json'), '{}')
+  await writeFile(join(installed, 'distribution.json'), '{}')
+  const target = resolveInstallLayout(installed)
+  assert.equal(target.extensionRoot, installed)
+  assert.notEqual(target.extensionRoot, resolve(installed, '..'))
+  assert.ok(target.skillRoot.endsWith(join('.workbuddy', 'skills', 'artclaw-imagegen')))
+})
+
+test('安装映射：extension 与 skill 分开落盘，保留工作区配置并写 marker', async () => {
+  const pack = await mkdtemp(join(tmpdir(), 'aci-wb-installpack-'))
+  await mkdirSync(join(pack, 'extension'), { recursive: true })
+  await writeFile(join(pack, 'extension', 'extension.json'), JSON.stringify({ version: '0.2.0' }))
+  await writeFile(join(pack, 'extension', 'bridge-service.json'), JSON.stringify({ workspace: 'C:/pack-default' }))
+  await mkdirSync(join(pack, 'skills', 'artclaw-imagegen'), { recursive: true })
+  await writeFile(join(pack, 'skills', 'artclaw-imagegen', 'SKILL.md'), 'new skill')
+
+  const oldExt = await mkdtemp(join(tmpdir(), 'aci-wb-old-ext-'))
+  await writeFile(join(oldExt, 'extension.json'), JSON.stringify({ version: '0.1.1' }))
+  await writeFile(join(oldExt, 'bridge-service.json'), JSON.stringify({ workspace: 'C:/my-workspace', nodeExe: '' }))
+  const oldSkill = await mkdtemp(join(tmpdir(), 'aci-wb-old-skill-'))
+  await writeFile(join(oldSkill, 'SKILL.md'), 'old skill')
+  await writeFile(join(oldSkill, 'bridge-service.json'), JSON.stringify({ workspace: 'C:/my-workspace' }))
+
+  installPack(pack, { extensionRoot: oldExt, skillRoot: oldSkill }, '0.2.0')
+  assert.equal(JSON.parse(await readFile(join(oldExt, 'extension.json'), 'utf8')).version, '0.2.0')
+  assert.equal(JSON.parse(await readFile(join(oldExt, 'installed-version.json'), 'utf8')).version, '0.2.0')
+  assert.equal(JSON.parse(await readFile(join(oldExt, 'bridge-service.json'), 'utf8')).workspace, 'C:/my-workspace')
+  assert.equal(await readFile(join(oldSkill, 'SKILL.md'), 'utf8'), 'new skill')
+  assert.equal(JSON.parse(await readFile(join(oldSkill, 'bridge-service.json'), 'utf8')).workspace, 'C:/my-workspace')
 })

@@ -1,14 +1,14 @@
 {
-  "version": "0.1.2",
-  "tag": "workbuddy-v0.1.2",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.2/artclaw-imagegen-workbuddy-0.1.2.zip",
+  "version": "0.1.3",
+  "tag": "workbuddy-v0.1.3",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.3/artclaw-imagegen-workbuddy-0.1.3.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.2/artclaw-imagegen-workbuddy-0.1.2.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.2/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.2.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.2/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.2.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.3/artclaw-imagegen-workbuddy-0.1.3.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.3/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.3.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.3/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.3.zip"
   ],
-  "sha256": "8f842ec475b52c805a905d0891a9e6345cac52d277e185937f6471027246ddb1",
-  "size": 332545,
-  "publishedAt": "2026-12-04T10:25:43.324Z",
-  "notes": "WorkBuddy v0.1.2：修复参数桥起不来 —— server/index.cjs 与 bridge.mjs 现在同时兼容扩展根目录与 scripts/ 下的 refresh-snapshot.mjs（此前只找根目录，前置检查直接抛错，桥从未启动，面板刷新按钮也会失败）。自测 37/37。"
+  "sha256": "8ddd6b38d0e55a12db8263718945d2f2bdd57c19dd33c5080360d547f189e8ba",
+  "size": 334610,
+  "publishedAt": "2026-12-04T10:31:56.201Z",
+  "notes": "WorkBuddy v0.1.3：修复自更新安装映射 —— 按 extension/ 与 skills/artclaw-imagegen/ 分开落盘，保留两份 bridge-service.json 的 workspace，写版本 marker；老安装缺 marker 时从 extension.json 读真实版本；备份/回滚覆盖用户级 Skill；安装说明补版本化路径。自测 40/40。"
 }

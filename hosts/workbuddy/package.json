@@ -1,6 +1,6 @@
 {
   "name": "@local/artclaw-imagegen-workbuddy",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "artclaw-imagegen 的 WorkBuddy 宿主版：常驻置顶参数浮窗 + UserPromptSubmit 提示词注入 + 本地参数桥；自带审美风格单选与独立更新链路。",
