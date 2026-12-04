@@ -1,0 +1,14 @@
+artclaw-imagegen · WorkBuddy host port
+Copyright (C) 2026 Karen
+
+This directory is an independent WorkBuddy host port. It aligns product
+behaviour (three policies, parameter semantics, the long-task gate,
+single-select aesthetic styles, smart-tool flow) and the release contract
+with the DSH mainline and the Codex port, but shares no source with them:
+index.js / client.js and all cordis service names are deliberately absent.
+
+Licensed under AGPL-3.0-or-later. See the repository root LICENSE.
+If you modify this port and provide it over a network, you must also offer
+the corresponding source.
+
+Third-party platform names (artclaw, mori) belong to their respective owners.

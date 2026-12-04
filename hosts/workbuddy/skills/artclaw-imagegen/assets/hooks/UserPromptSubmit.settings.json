@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:/Users/62594/.workbuddy/binaries/node/versions/22.22.2-6/node.exe\" \"C:/Users/62594/.workbuddy/skills/artclaw-imagegen/scripts/inject-prompt.mjs\"",
+            "timeout": 15,
+            "description": "ArtClaw 生图控制条：每轮自动注入面板策略与参数（等价 DSH systemPrompt.section）"
+          }
+        ]
+      }
+    ]
+  }
+}

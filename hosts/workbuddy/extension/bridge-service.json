@@ -1,0 +1,5 @@
+{
+  "workspace": "D:\\DSH Workspace\\artclaw MCP\\additional host\\workbuddy",
+  "nodeExe": "",
+  "_note": "workspace 是面板参数/上传/快照的工作区；nodeExe 留空则自动使用 WorkBuddy 自带的 node.exe。修改后需重启 WorkBuddy 生效。"
+}

@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { VERSION_PATTERN, versionPinnedSources, TAG_PREFIX } from '../extension/lib/update.mjs'
+
+const H = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const read = (p) => readFileSync(join(H, p), 'utf8')
+
+test('本版自己持有版本号，与 installed-version.json 一致', () => {
+  const pkg = JSON.parse(read('package.json'))
+  const marker = JSON.parse(read('installed-version.json'))
+  assert.equal(pkg.name, '@local/artclaw-imagegen-workbuddy')
+  assert.match(pkg.version, VERSION_PATTERN)
+  assert.equal(marker.version, pkg.version)
+  assert.equal(pkg.workbuddy.tagPrefix, TAG_PREFIX)
+})
+
+test('三条 sources 钉在 @workbuddy-v<version>，没有 @main / @latest', () => {
+  const version = JSON.parse(read('package.json')).version
+  const tag = TAG_PREFIX + version
+  const s = versionPinnedSources(tag, version)
+  assert.equal(s.length, 3)
+  assert.ok(s.every((u) => u.includes(`@${tag}`) || u.includes(`/${tag}/`)))
+  assert.ok(s.every((u) => !/@main|@latest/.test(u)))
+  assert.ok(s[0].includes(`/releases/download/${tag}/`))
+})
+
+test('文档写明参数是全局一份，并有 KNOWN-LIMITATIONS 类比段落', () => {
+  const readme = read('README.md')
+  const guide = read('GUIDE.md')
+  const limits = read('KNOWN-LIMITATIONS.md')
+  assert.match(readme, /全局一份/)
+  assert.match(readme, /不是会话级/)
+  assert.match(limits, /参数只能全局一份/)
+  assert.match(limits, /不是会话级/)
+  assert.match(limits, /关掉浮窗.*不等于.*关闭策略|关掉浮窗/)
+  assert.match(guide, /workbuddy-v/)
+  assert.match(guide, /latest-workbuddy\.json/)
+  assert.match(guide, /releases\/workbuddy/)
+})
+
+test('不复制 DSH 的 index.js / client.js，代码里不使用 cordis 服务名', () => {
+  const files = ['package.json', 'extension/bridge.mjs', 'extension/lib/update.mjs', 'extension/lib/styles.mjs']
+  for (const f of files) {
+    const text = read(f)
+    assert.doesNotMatch(text, /cordis/, f)
+    assert.doesNotMatch(text, /require\(['"]\.\.\/index\.js|from ['"]\.\.\/index\.js/, f)
+  }
+  assert.equal(existsSync(join(H, 'index.js')), false)
+  assert.equal(existsSync(join(H, 'client.js')), false)
+})
+
+test('面板：风格上限提示、置灰、更新失败可见 + 重试按钮', () => {
+  for (const f of ['extension/window.html', 'extension/panel.html']) {
+    const html = read(f)
+    assert.match(html, /已满 1 个/, f)
+    assert.match(html, /disabled title="已满 1 个/, f)
+    assert.match(html, /STYLE_LIMIT = 1/, f)
+    assert.match(html, /id="updateCheck"/, f)
+    assert.match(html, /id="updateRetry"/, f)
+    assert.match(html, /更新失败/, f)
+    assert.match(html, /\/styles\/cover\?styleId=/, f)
+    assert.match(html, /\/update\/check|\/update\/' \+ action/, f)
+  }
+})
+
+test('桥：更新三个端点 + 按需封面端点 + capabilities', () => {
+  const bridge = read('extension/bridge.mjs')
+  assert.match(bridge, /\/update\/check/)
+  assert.match(bridge, /\/update\/apply/)
+  assert.match(bridge, /\/update\/status/)
+  assert.match(bridge, /\/styles\/cover/)
+  assert.match(bridge, /'styles', 'update'/)
+  assert.match(bridge, /clampStyleIds\(strings\)/)
+})
+
+test('运行时缓存不进源码树', () => {
+  assert.equal(existsSync(join(H, 'skills/artclaw-imagegen/assets/cache')), false)
+  assert.equal(existsSync(join(H, 'node_modules')), false)
+  assert.match(read('.gitignore'), /assets\/cache\//)
+})

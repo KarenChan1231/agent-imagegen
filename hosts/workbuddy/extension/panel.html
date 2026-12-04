@@ -1,0 +1,2213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>生图参数</title>
+<style>
+.aci-hero{display:inline-flex;align-items:center;margin-left:6px;flex:0 0 auto}
+.aci-root,.aci-panel,.aci-live{position:relative;
+  --aci-bg:#0a1022;--aci-bg2:#111a30;--aci-bg3:#18213c;--aci-line:#222e4d;--aci-line-soft:#1a2340;
+  --aci-fg:#e8eefb;--aci-dim:#8794b5;--aci-faint:#5b6791;--aci-acc:#4c7dff;--aci-acc-rgb:76,125,255;--aci-acc-border:rgba(76,125,255,.55);--aci-acc-soft:rgba(76,125,255,.16);
+  --aci-ok:#33cc7f;--aci-warn:#f0b45f;
+  --aci-strong:#ffffff;--aci-line-hi:#2c3b61;--aci-hover:#16203a;--aci-sunken:#0b1226;
+  --aci-pill-a:#0d1428;--aci-panel-a:#0c1428;--aci-panel-line:#24304f;
+  --aci-dot-idle:#3d4a6b;--aci-cell-hi:#31416a;--aci-cell-hover:#141d36;
+  --aci-cell-off:#0a1020;--aci-cell-off-line:#1d2743;--aci-off-a:#26314e;--aci-off-b:#1a2340;--aci-off-line:#33405f;
+  --aci-thumb-bg:#0e1526;--aci-thumb-line:#26314e;--aci-live-line:#2a3554;--aci-live-bg:rgba(10,16,34,.92);
+  --aci-err:#ff8f8f;--aci-alert:#ff9b9b;--aci-warn-fg:#ffb27a;--aci-stripe:rgba(255,255,255,.045);
+  --aci-sheen:rgba(255,255,255,.03);--aci-shadow:0 22px 48px rgba(3,7,18,.6);
+  --aci-active-bg:rgba(var(--aci-acc-rgb),.20);--aci-active-ring:rgba(var(--aci-acc-rgb),.22)}
+.aci-root{display:inline-flex;align-items:center;font-size:12px;line-height:1}
+.aci-root.is-light,.aci-panel.is-light,.aci-live.is-light{
+  --aci-bg:#ffffff;--aci-bg2:#f5f7fc;--aci-bg3:#e8edf7;--aci-line:#d3dbeb;--aci-line-soft:#e4e9f4;
+  --aci-fg:#161d2e;--aci-dim:#5a6785;--aci-faint:#8b95ab;--aci-acc:#2f6bff;--aci-acc-rgb:47,107,255;--aci-acc-border:rgba(47,107,255,.35);--aci-acc-soft:rgba(47,107,255,.10);
+  --aci-ok:#0f9d58;--aci-warn:#b06a08;
+  --aci-strong:#0d1220;--aci-line-hi:#b3c0d9;--aci-hover:#e9eefa;--aci-sunken:#f1f4fb;
+  --aci-pill-a:#ffffff;--aci-panel-a:#ffffff;--aci-panel-line:#d8e0ef;
+  --aci-dot-idle:#c2cadb;--aci-cell-hi:#9fb0cd;--aci-cell-hover:#eef2fb;
+  --aci-cell-off:#f2f5fb;--aci-cell-off-line:#dbe2f0;--aci-off-a:#e4e9f4;--aci-off-b:#dbe2f0;--aci-off-line:#c2cadb;
+  --aci-thumb-bg:#eef2fa;--aci-thumb-line:#d3dbeb;--aci-live-line:#d3dbeb;--aci-live-bg:rgba(255,255,255,.94);
+  --aci-err:#c0392b;--aci-alert:#c0392b;--aci-warn-fg:#9a5c05;--aci-stripe:rgba(20,30,60,.05);
+  --aci-sheen:rgba(20,30,60,.02);--aci-shadow:0 18px 40px rgba(20,30,60,.16);
+  --aci-active-bg:rgba(var(--aci-acc-rgb),.12);--aci-active-ring:rgba(var(--aci-acc-rgb),.16)}
+.aci-pill{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 9px 0 10px;border-radius:999px;
+  border:1px solid var(--aci-line);background:linear-gradient(180deg,var(--aci-pill-a),var(--aci-bg));
+  color:var(--aci-dim);font:inherit;cursor:pointer;transition:border-color .16s,color .16s,background .16s;
+  font-variant-numeric:tabular-nums}
+.aci-pill:hover{border-color:var(--aci-line-hi);color:var(--aci-fg)}
+.aci-pill.is-on{color:var(--aci-fg);border-color:var(--aci-acc-border);
+  background:linear-gradient(180deg,var(--aci-acc-soft),rgba(var(--aci-acc-rgb),.06))}
+.aci-dot{width:6px;height:6px;border-radius:50%;background:var(--aci-dot-idle);flex:none;transition:background .16s,box-shadow .16s}
+.aci-pill.is-on .aci-dot{background:var(--aci-ok);box-shadow:0 0 0 3px rgba(51,204,127,.16)}
+.aci-pill.is-run .aci-dot{background:var(--aci-acc);box-shadow:0 0 0 3px rgba(var(--aci-acc-rgb),.2);animation:aci-pulse 1.4s ease-in-out infinite}
+@keyframes aci-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.aci-sum{color:var(--aci-dim);font-size:11.5px;letter-spacing:.01em}
+.aci-badge{color:var(--aci-acc);font-size:11px;font-weight:600;padding:1px 5px;border-radius:5px;
+  background:var(--aci-acc-soft);font-variant-numeric:tabular-nums}
+.aci-pill:focus-visible{outline:2px solid var(--aci-acc);outline-offset:2px}
+
+.aci-panel{position:fixed;z-index:70;box-sizing:border-box;padding:13px 13px 11px;border-radius:14px;
+  border:1px solid var(--aci-panel-line);color:var(--aci-fg);font-size:12px;
+  background:linear-gradient(180deg,var(--aci-panel-a) 0%,var(--aci-bg) 100%);
+  box-shadow:var(--aci-shadow),0 0 0 1px var(--aci-sheen) inset;
+  max-height:min(70vh,560px);overflow:auto;display:flex;flex-direction:column;gap:11px;
+  font-variant-numeric:tabular-nums;
+  transition:width .22s cubic-bezier(.4,0,.2,1),max-height .22s cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion: reduce){.aci-panel{transition:none}}
+.aci-panel.is-wide{padding:14px 15px 13px}
+.aci-panel.is-drop{box-shadow:0 0 0 2px var(--aci-acc) inset,0 24px 60px rgba(0,0,0,.45)}
+.aci-panel.is-drop::after{content:attr(data-drop);position:absolute;inset:0;border-radius:14px;display:flex;
+  align-items:center;justify-content:center;font-size:12.5px;pointer-events:none;
+  color:var(--aci-acc);background:rgba(var(--aci-acc-rgb),.08)}
+.aci-panel-inline{position:absolute;left:0;bottom:calc(100% + 8px)}
+.aci-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aci-title{font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.aci-x{width:20px;height:20px;border:0;border-radius:6px;background:transparent;color:var(--aci-dim);
+  cursor:pointer;line-height:1;font-size:13px;display:flex;align-items:center;justify-content:center}
+.aci-x:hover{color:var(--aci-fg);background:var(--aci-hover)}
+
+.aci-policy{display:flex;flex-direction:column;gap:6px}
+.aci-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:10px;
+  background:var(--aci-sunken);border:1px solid var(--aci-line)}
+.aci-seg-btn{position:relative;height:26px;border:0;border-radius:7px;background:transparent;color:var(--aci-dim);
+  font:inherit;font-size:11.5px;cursor:pointer;transition:background .14s,color .14s,box-shadow .14s}
+.aci-seg-btn:hover{color:var(--aci-fg);background:var(--aci-hover)}
+.aci-seg-btn.is-active{color:var(--aci-strong);font-weight:600;
+  background:linear-gradient(180deg,rgba(var(--aci-acc-rgb),.34),rgba(var(--aci-acc-rgb),.16));
+  box-shadow:0 0 0 1px var(--aci-acc-border) inset,0 2px 8px rgba(var(--aci-acc-rgb),.18)}
+.aci-seg-btn.is-off.is-active{background:linear-gradient(180deg,var(--aci-off-a),var(--aci-off-b));box-shadow:0 0 0 1px var(--aci-off-line) inset}
+.aci-policy-hint{font-size:10.5px;line-height:1.4;color:var(--aci-dim);padding:0 2px}
+.aci-panel.is-locked .aci-lockable{opacity:.42;filter:saturate(.5);pointer-events:none}
+
+.aci-field{display:flex;flex-direction:column;gap:7px}
+.aci-label{color:var(--aci-faint);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+
+.aci-mdl{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 9px;
+  border-radius:9px;border:1px solid var(--aci-line);background:var(--aci-bg2);color:var(--aci-fg);
+  font:inherit;cursor:pointer;width:100%}
+.aci-mdl:hover{border-color:var(--aci-line-hi)}
+.aci-mdl-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-mdl-cv{color:var(--aci-dim);flex:none;display:flex}
+.aci-mdl.is-open .aci-mdl-cv svg{transform:rotate(180deg)}
+.aci-mlist{display:flex;flex-direction:column;gap:1px;max-height:186px;overflow:auto;padding:4px;
+  border-radius:9px;border:1px solid var(--aci-line);background:var(--aci-sunken)}
+.aci-mitem{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 6px 20px;border-radius:6px;
+  background:transparent;border:0;color:var(--aci-fg);font:inherit;text-align:left;cursor:pointer;width:100%}
+.aci-mitem:hover{background:var(--aci-hover)}
+.aci-mitem.is-active{background:rgba(var(--aci-acc-rgb),.22);color:var(--aci-strong);font-weight:600}
+.aci-mitem.is-active::before{content:'';position:absolute;left:7px;top:50%;width:3px;height:14px;margin-top:-7px;
+  border-radius:2px;background:var(--aci-acc)}
+.aci-mitem-tick{flex:none;color:var(--aci-acc);display:flex;align-items:center}
+.aci-mitem-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-mitem:disabled{color:var(--aci-faint);cursor:not-allowed}
+.aci-mitem:disabled:hover{background:transparent}
+.aci-mitem-tag{font-size:10px;color:var(--aci-faint);flex:none}
+
+.aci-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.aci-grid.two{grid-template-columns:repeat(2,1fr)}
+.aci-cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  height:46px;border-radius:9px;border:1px solid var(--aci-line);background:var(--aci-bg2);
+  color:var(--aci-dim);font:inherit;cursor:pointer;transition:border-color .13s,background .13s,color .13s;padding:0}
+.aci-cell:hover:not(:disabled){border-color:var(--aci-cell-hi);color:var(--aci-fg);background:var(--aci-cell-hover)}
+.aci-cell.is-active{border-color:var(--aci-acc);background:var(--aci-active-bg);color:var(--aci-strong);font-weight:600;
+  box-shadow:0 0 0 1.5px var(--aci-acc) inset,0 0 14px var(--aci-active-ring)}
+.aci-cell:disabled{opacity:.34;cursor:not-allowed;pointer-events:none;border-style:dashed;border-color:var(--aci-cell-off-line);
+  background:var(--aci-cell-off);color:var(--aci-faint);
+  background-image:repeating-linear-gradient(45deg,var(--aci-stripe) 0 2px,transparent 2px 3px)}
+.aci-cell.tall{height:34px;flex-direction:row;gap:6px}
+.aci-cap{font-size:9.5px;letter-spacing:.02em;line-height:1}
+.aci-shape{display:block;height:18px;max-height:18px;max-width:30px;border-radius:2px;
+  border:1.5px solid currentColor;opacity:.9}
+.aci-cell.is-active .aci-shape{border-color:var(--aci-strong)}
+.aci-auto{display:flex;align-items:center;justify-content:center;width:20px;height:16px;border-radius:3px;
+  border:1.5px dashed currentColor;font-size:8px;letter-spacing:0}
+.aci-px{display:block;width:20px;height:15px;border-radius:3px;border:1px solid currentColor;
+  background-image:linear-gradient(to right,currentColor 1px,transparent 1px),linear-gradient(to bottom,currentColor 1px,transparent 1px);
+  opacity:.85}
+.aci-px.d1{background-size:50% 50%;opacity:.45}
+.aci-px.d2{background-size:33.33% 33.33%;opacity:.65}
+.aci-px.d3{background-size:25% 25%;opacity:.85}
+
+.aci-num{width:100%;height:30px;box-sizing:border-box;border-radius:9px;border:1px solid var(--aci-line);
+  background:var(--aci-bg2);color:var(--aci-fg);font:inherit;padding:0 9px}
+.aci-num:focus{outline:none;border-color:var(--aci-acc)}
+.aci-err{color:var(--aci-err);font-size:11px}
+
+.aci-cost{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;
+  border-radius:10px;border:1px solid var(--aci-acc-border);
+  background:linear-gradient(180deg,rgba(var(--aci-acc-rgb),.17),rgba(var(--aci-acc-rgb),.07))}
+.aci-cost-main{display:flex;align-items:baseline;gap:7px;color:var(--aci-strong);min-width:0}
+.aci-cost-label{font-size:11px;color:var(--aci-dim);flex:none}
+.aci-cost-num{font-size:17px;font-weight:700;letter-spacing:.2px;line-height:1.1}
+.aci-cost-sub{font-size:10px;color:var(--aci-faint);flex:none}
+.aci-cost.is-over{border-color:rgba(255,130,130,.55);
+  background:linear-gradient(180deg,rgba(255,96,96,.19),rgba(255,96,96,.09))}
+.aci-cost.is-over .aci-cost-num{color:var(--aci-alert)}
+.aci-cost-adopt{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--aci-line);
+  background:var(--aci-bg2);color:var(--aci-dim);font:inherit;font-size:10px;cursor:pointer}
+.aci-cost-adopt:hover{color:var(--aci-strong);border-color:var(--aci-acc)}
+.aci-update{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;
+  border-radius:11px;border:1px solid color-mix(in srgb,var(--aci-acc) 45%,var(--aci-line));
+  background:linear-gradient(180deg,var(--aci-acc-soft),rgba(var(--aci-acc-rgb),.05))}
+.aci-update-text{font-size:10.5px;color:var(--aci-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-update-btn{flex:none;height:24px;padding:0 11px;border-radius:7px;border:1px solid transparent;
+  background:var(--aci-acc);color:#fff;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.aci-update-btn:hover{filter:brightness(1.08)}
+.aci-update-btn:disabled{opacity:.55;cursor:default}
+.aci-bal{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;
+  border-radius:11px;border:1px solid var(--aci-line);background:var(--aci-sheen)}
+.aci-bal-main{display:flex;align-items:baseline;gap:7px;color:var(--aci-strong);min-width:0}
+.aci-bal-num{font-size:15px;font-weight:700;letter-spacing:.2px;line-height:1.1}
+.aci-bal-num.is-unset{font-size:11px;font-weight:500;color:var(--aci-dim)}
+.aci-bal-actions{display:flex;align-items:center;gap:6px;flex:none}
+.aci-bal-input{width:82px;height:24px;padding:0 7px;border-radius:7px;font-size:12px}
+.aci-mini{flex:none;height:24px;padding:0 9px;border-radius:7px;border:1px solid var(--aci-line);
+  background:transparent;color:var(--aci-dim);font:inherit;font-size:11px;cursor:pointer}
+.aci-mini:hover{color:var(--aci-strong);border-color:var(--aci-acc)}
+.aci-hint{font-size:10px;color:var(--aci-faint);line-height:1.35;margin-top:-3px}
+.aci-warn{font-size:10.5px;line-height:1.45;color:var(--aci-warn-fg);background:rgba(255,150,70,.10);
+  border:1px solid rgba(255,150,70,.42);border-radius:9px;padding:7px 9px}
+
+.aci-gal{display:flex;flex-direction:column;gap:8px;padding-top:9px;border-top:1px solid var(--aci-line-soft)}
+.aci-gal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aci-job{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;
+  background:var(--aci-bg2);border:1px solid var(--aci-line-soft)}
+.aci-job-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aci-job-prompt{color:var(--aci-dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.aci-job-state{font-size:10px;color:var(--aci-acc);flex:none}
+.aci-job-state.is-done{color:var(--aci-ok)}
+.aci-job-state.is-failed{color:var(--aci-err)}
+.aci-thumbs{display:flex;gap:5px;flex-wrap:wrap}
+.aci-thumb{width:52px;height:52px;border-radius:7px;object-fit:cover;border:1px solid var(--aci-thumb-line);background:var(--aci-thumb-bg);display:block}
+.aci-thumb.slot{border-style:dashed;opacity:.5;display:flex;align-items:center;justify-content:center;
+  color:var(--aci-faint);font-size:10px}
+.aci-empty{color:var(--aci-faint);font-size:11px;line-height:1.6}
+.aci-link{border:0;background:transparent;color:var(--aci-acc);cursor:pointer;font:inherit;font-size:10.5px;padding:0}
+.aci-link:hover{text-decoration:underline}
+
+.aci-live{position:fixed;z-index:65;display:flex;align-items:flex-end;gap:6px;padding:7px 8px;border-radius:12px;
+  background:var(--aci-live-bg);border:1px solid var(--aci-live-line);box-shadow:0 14px 30px rgba(3,7,18,.28);
+  backdrop-filter:blur(10px)}
+.aci-live-thumb{width:58px;height:58px;border-radius:8px;object-fit:cover;border:1px solid var(--aci-live-line);display:block}
+.aci-live-meta{display:flex;flex-direction:column;gap:3px;padding-right:2px}
+.aci-live-count{font-size:11px;color:var(--aci-fg);font-variant-numeric:tabular-nums}
+.aci-live-label{font-size:9.5px;color:var(--aci-dim);letter-spacing:.04em}
+
+/* ---- platform switcher ------------------------------------------------- */
+.aci-plat-seg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:3px;border-radius:10px;
+  background:var(--aci-sunken);border:1px solid var(--aci-line)}
+.aci-plat-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:27px;
+  border:0;border-radius:7px;background:transparent;color:var(--aci-dim);font:inherit;font-size:11.5px;cursor:pointer;
+  transition:background .14s,color .14s,box-shadow .14s}
+.aci-plat-btn:hover{color:var(--aci-fg);background:var(--aci-hover)}
+.aci-plat-btn.is-active{color:var(--aci-strong);font-weight:600;
+  background:linear-gradient(180deg,rgba(var(--aci-acc-rgb),.36),rgba(var(--aci-acc-rgb),.14));
+  box-shadow:0 0 0 1px var(--aci-acc-border) inset,0 2px 8px rgba(var(--aci-acc-rgb),.18)}
+.aci-plat-btn[data-plat="artclaw"].is-active{background:linear-gradient(180deg,rgba(76,125,255,.34),rgba(76,125,255,.16));
+  box-shadow:0 0 0 1px rgba(76,125,255,.55) inset,0 2px 8px rgba(76,125,255,.18)}
+.aci-plat-btn.is-offline{opacity:.58}
+.aci-plat-mark{width:5px;height:5px;border-radius:50%;background:var(--aci-warn);flex:none}
+.aci-plat-hint{font-size:10px;line-height:1.4;color:var(--aci-faint);padding:0 2px}
+/* Canvas is a destination, so it reads as a one-line address rather than a
+   parameter tile: a select that fills the row plus a reload affordance. */
+.aci-canvas-row{display:flex;align-items:center;gap:6px}
+/* A canvas name is typed, not picked, so it gets the same shell as the budget
+   field but spans the full width above the list of existing canvases. */
+.aci-canvas-name{height:28px;border-radius:9px;border:1px solid var(--aci-line);
+  background:var(--aci-bg2);color:var(--aci-fg);font:inherit;font-size:12px;padding:0 9px;
+  width:100%;box-sizing:border-box}
+.aci-canvas-name::placeholder{color:var(--aci-faint)}
+.aci-dirrow{display:flex;gap:6px;align-items:center}
+.aci-dirrow .aci-canvas-name{flex:1 1 auto;min-width:0}
+.aci-dirpick{flex:0 0 auto;width:28px;height:28px;padding:0;display:grid;place-items:center;
+  border-radius:9px;cursor:pointer;
+  font:inherit;font-size:12px;border:1px solid var(--aci-line);background:var(--aci-bg2);
+  color:var(--aci-dim);transition:color .14s ease,border-color .14s ease,background .14s ease}
+.aci-dirpick-icon{display:block}
+.aci-dirpick:hover:not(:disabled){color:var(--aci-fg);border-color:var(--aci-acc);background:var(--aci-hover)}
+.aci-dirpick:focus-visible{outline:none;border-color:var(--aci-acc);box-shadow:0 0 0 2px rgba(var(--aci-acc-rgb),.20)}
+.aci-dirpick.is-busy,.aci-dirpick:disabled{opacity:.6;cursor:default}
+/* Pinned mode: the field shows the chosen canvas's name and cannot be edited,
+   so it must read as a label rather than an input someone forgot to fill. */
+.aci-canvas-name.is-locked{color:var(--aci-dim);background:var(--aci-sunken);
+  border-color:var(--aci-line-soft);cursor:not-allowed}
+.aci-canvas-name.is-locked::placeholder{color:var(--aci-faint)}
+.aci-canvas-name:focus{outline:none;border-color:var(--aci-acc);
+  box-shadow:0 0 0 2px rgba(var(--aci-acc-rgb),.20)}
+.aci-sel{flex:1;min-width:0;appearance:none;-webkit-appearance:none;background:var(--aci-bg2);color:var(--aci-fg);border:1px solid var(--aci-line);border-radius:8px;padding:7px 24px 7px 9px;font-size:11.5px;line-height:1.2;font-family:inherit;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--aci-dim) 50%),linear-gradient(135deg,var(--aci-dim) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;transition:border-color .15s}
+.aci-sel:hover{border-color:var(--aci-line-hi)}
+.aci-sel:focus{outline:none;border-color:var(--aci-acc);box-shadow:0 0 0 3px var(--aci-active-bg)}
+.aci-sel option{background:var(--aci-bg2);color:var(--aci-fg)}
+.aci-refresh{flex:none;width:26px;height:28px;display:grid;place-items:center;background:var(--aci-bg2);border:1px solid var(--aci-line);border-radius:8px;color:var(--aci-dim);cursor:pointer;transition:color .15s,border-color .15s,transform .3s}
+.aci-refresh:hover{color:var(--aci-acc);border-color:var(--aci-acc-border)}
+.aci-refresh.is-busy{color:var(--aci-acc);animation:aci-spin .9s linear infinite}
+@keyframes aci-spin{to{transform:rotate(360deg)}}
+.aci-canvas-hint{font-size:10px;line-height:1.4;color:var(--aci-faint);padding:2px 2px 0}
+.aci-canvas-hint.is-bad{color:#f0916a}
+.aci-landed{color:var(--aci-acc);font-weight:600}
+
+/* mori draws in violet on true black, artclaw in blue on navy: both the accent
+   and the ground change, so nobody has to read a label to know which is live.
+   The black ground is unconditional — mori's own panel is dark in every theme,
+   and a navy-tinted card was the one thing that kept the two looking alike. */
+.aci-root.is-mori,.aci-panel.is-mori,.aci-live.is-mori{--aci-acc:#8b5cf6;--aci-acc-rgb:139,92,246;--aci-acc-border:rgba(139,92,246,.55);--aci-acc-soft:rgba(139,92,246,.18);
+  --aci-active-bg:rgba(var(--aci-acc-rgb),.20);--aci-active-ring:rgba(var(--aci-acc-rgb),.22);
+  --aci-bg:#000000;--aci-bg2:#0b0b0d;--aci-bg3:#151517;--aci-line:#232326;--aci-line-soft:#17171a;
+  --aci-line-hi:#333338;--aci-fg:#f2f2f5;--aci-dim:#9b9ba6;--aci-faint:#6c6c78;--aci-strong:#ffffff;
+  --aci-hover:#101013;--aci-sunken:#060607;--aci-pill-a:#0a0a0c;--aci-panel-a:#060607;
+  --aci-panel-line:#26262b;--aci-dot-idle:#3c3c46;--aci-cell-hi:#4c4d57;--aci-cell-hover:#111114;
+  --aci-cell-off:#050506;--aci-cell-off-line:#1b1b20;--aci-off-a:#1d1e22;--aci-off-b:#141519;
+  --aci-off-line:#2b2b31;--aci-sheen:rgba(255,255,255,.04);
+  --aci-thumb-bg:#0b0b0d;--aci-thumb-line:#26262b;--aci-live-line:#26262b;--aci-live-bg:rgba(6,6,7,.94);
+  --aci-ok:#34d399;--aci-warn:#e0a94a;--aci-err:#ff8f8f;--aci-alert:#ff9b9b;--aci-warn-fg:#e8b877;
+  --aci-stripe:rgba(255,255,255,.04);--aci-shadow:0 24px 52px rgba(0,0,0,.85)}
+
+/* ---- sliders (mori's resolution / quality) ----------------------------- */
+.aci-slider{display:flex;flex-direction:column;gap:2px}
+.aci-slider-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aci-slider-val{font-size:11px;font-weight:600;color:var(--aci-strong)}
+.aci-rail{position:relative;display:flex;align-items:center;height:20px;margin:4px 0 2px;
+  --aci-star-a:transparent;--aci-star-b:transparent}
+.aci-rail-bg,.aci-rail-fill{position:absolute;left:0;top:50%;height:6px;margin-top:-3px;border-radius:999px;pointer-events:none}
+.aci-rail-bg{right:0;background:var(--aci-line)}
+.aci-rail-fill{width:var(--aci-pct,50%);overflow:hidden;
+  background:radial-gradient(circle at 2px 50%,var(--aci-star-a) 1px,transparent 1.4px) 0 0/23px 100% repeat-x,
+    radial-gradient(circle at 13px 50%,var(--aci-star-b) .9px,transparent 1.3px) 0 0/31px 100% repeat-x,
+    linear-gradient(90deg,var(--aci-acc),var(--aci-acc));
+  animation:aci-star-drift 7s linear infinite}
+/* Two star layers drifting at different speeds: the 23px tile travels 46px and
+   the 31px tile 62px per loop, so both land exactly on their own grid and the
+   restart is invisible. Different speeds read as depth, not as a scrolling
+   pattern. Only the filled part carries dust — mori's dry side is clean. */
+@keyframes aci-star-drift{
+  from{background-position:0 0,0 0,0 0}
+  to{background-position:46px 0,62px 0,0 0}}
+@media (prefers-reduced-motion: reduce){.aci-rail-fill{animation:none}}
+
+/* ---- smart tools: one entry row + a sheet that covers the parameter view ---- */
+.aci-tools-entry{display:flex}
+.aci-tools-open{display:flex;align-items:center;gap:6px;width:100%;padding:6px 9px;border-radius:9px;
+  border:1px solid var(--aci-line-soft);background:var(--aci-pill-a);color:var(--aci-dim);
+  font:inherit;font-size:11px;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.aci-tools-open:hover{border-color:var(--aci-line-hi);color:var(--aci-fg)}
+.aci-tools-open.is-active{border-color:var(--aci-acc-border);color:var(--aci-acc);
+  background:linear-gradient(180deg,var(--aci-acc-soft),rgba(var(--aci-acc-rgb),.06))}
+.aci-tools-mark{font-size:11px;line-height:1;color:var(--aci-acc)}
+.aci-tools-openlabel{flex:1;text-align:left}
+.aci-tools-count{flex:none;min-width:16px;padding:0 5px;border-radius:999px;background:rgba(var(--aci-acc-rgb),.18);
+  color:var(--aci-acc);font-size:10px;line-height:15px;text-align:center}
+.aci-tools-sheet{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:9px;
+  padding:13px;border-radius:14px;background:var(--aci-panel-a);overflow-y:auto;overscroll-behavior:contain}
+.aci-tools-head{display:flex;align-items:center;gap:7px}
+.aci-tools-back{flex:none;width:22px;height:22px;border-radius:7px;border:1px solid var(--aci-line-soft);
+  background:var(--aci-pill-a);color:var(--aci-dim);font-size:13px;line-height:1;cursor:pointer}
+.aci-tools-back:hover{color:var(--aci-fg);border-color:var(--aci-line-hi)}
+.aci-tools-title{flex:1;font-size:11.5px;font-weight:600;color:var(--aci-strong);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.aci-tk-list{display:flex;flex-direction:column;gap:7px}
+.aci-tk-input,.aci-tk-area{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;
+  border:1px solid var(--aci-line-soft);background:var(--aci-sunken);color:var(--aci-fg);
+  font:inherit;font-size:11px;outline:none}
+.aci-tk-area{resize:vertical;line-height:1.45}
+.aci-tk-input:focus,.aci-tk-area:focus{border-color:var(--aci-acc);
+  box-shadow:0 0 0 2px rgba(var(--aci-acc-rgb),.20)}
+.aci-tk-group{display:flex;flex-direction:column;gap:4px}
+.aci-tk-cats{display:flex;flex-direction:column;gap:4px}
+.aci-tk-cat{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--aci-line);background:var(--aci-bg2);color:var(--aci-fg);font:inherit}
+.aci-tk-cat:hover{border-color:var(--aci-acc-border);background:rgba(var(--aci-acc-rgb),.06)}
+.aci-tk-cattitle{font-size:11.5px;font-weight:600;color:var(--aci-strong)}
+.aci-tk-catcount{font-size:10px;color:var(--aci-faint);border:1px solid var(--aci-line);
+  border-radius:999px;padding:1px 7px}
+.aci-tk-back{width:100%;text-align:left;padding:5px 2px;border:0;background:transparent;
+  color:var(--aci-dim);font:inherit;font-size:10.5px;cursor:pointer}
+.aci-tk-back:hover{color:var(--aci-acc)}
+.aci-tk-rowwrap{display:flex;align-items:stretch;gap:4px}
+.aci-tk-rowwrap .aci-tk-row{flex:1;min-width:0}
+.aci-tk-star{flex:0 0 26px;border:1px solid var(--aci-line);border-radius:9px;background:var(--aci-bg2);
+  color:var(--aci-faint);font-size:12px;line-height:1;cursor:pointer;padding:0}
+.aci-tk-star:hover{color:var(--aci-acc);border-color:var(--aci-acc-border)}
+.aci-tk-star.is-on{color:#ffc44d;border-color:rgba(255,196,77,.45);background:rgba(255,196,77,.10)}
+.aci-tk-groupname{font-size:10px;letter-spacing:.04em;color:var(--aci-faint);padding:2px 2px 0}
+.aci-tk-row{display:flex;flex-direction:column;gap:2px;text-align:left;padding:7px 9px;border-radius:9px;
+  border:1px solid var(--aci-line-soft);background:var(--aci-pill-a);color:var(--aci-fg);
+  font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.aci-tk-row:hover{border-color:var(--aci-acc-border);background:rgba(var(--aci-acc-rgb),.06)}
+.aci-tk-rowtitle{font-size:11.5px;font-weight:600;color:var(--aci-strong)}
+.aci-tk-rowdesc{font-size:10px;line-height:1.4;color:var(--aci-dim);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.aci-tk-empty{padding:14px 4px;font-size:10.5px;line-height:1.5;color:var(--aci-faint);text-align:center}
+.aci-tk-form{display:flex;flex-direction:column;gap:9px}
+.aci-tk-desc{font-size:10.5px;line-height:1.5;color:var(--aci-dim);padding:0 2px}
+/* Some tool descriptions are a whole prompt paragraph; three lines is enough to
+   recognise the tool, and the rest stays behind one tap. */
+.aci-tk-desc .aci-tk-desctext{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;white-space:pre-wrap}
+.aci-tk-desc.is-open .aci-tk-desctext{-webkit-line-clamp:unset;max-height:220px;overflow:auto}
+.aci-tk-descmore{margin-top:3px;padding:0;border:0;background:none;cursor:pointer;
+  font-size:10.5px;color:var(--aci-acc)}
+.aci-tk-descmore:hover{text-decoration:underline}
+.aci-tk-json{display:flex;flex-direction:column;gap:7px}
+.aci-tk-jsonrow{display:flex;align-items:center;gap:8px}
+.aci-tk-jsonkey{width:92px;flex:0 0 92px;font-size:10.5px;color:var(--aci-dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-tk-jsonval{flex:1;min-width:0}
+.aci-tk-jsonpicks{display:flex;flex-wrap:wrap;gap:4px}
+.aci-tk-jsonrange{display:flex;align-items:center;gap:8px}
+.aci-tk-jsonrange .aci-range{flex:1}
+.aci-tk-jsonpct{font-size:10.5px;color:var(--aci-fg);flex:0 0 34px;text-align:right}
+.aci-tk-jsongroup{display:flex;flex-direction:column;gap:5px}
+.aci-tk-jsongrouptitle{font-size:10.5px;color:var(--aci-fg);opacity:.85;margin-top:2px}
+.aci-tk-field{gap:5px}
+.aci-tk-label{font-size:10.5px;color:var(--aci-dim)}
+.aci-tk-req{color:var(--aci-acc)}
+.aci-tk-hint{font-size:9.5px;line-height:1.45;color:var(--aci-faint)}
+.aci-tk-hint.is-bad{color:#f0916a}
+.aci-tk-picks{display:flex;flex-wrap:wrap;gap:4px;position:relative}
+.aci-tk-picks.is-scroll{max-height:132px;overflow:auto;gap:4px;
+  padding-right:2px;scrollbar-width:thin}
+.aci-tk-more{display:flex;flex-direction:column;gap:4px}
+.aci-tk-pickmore{text-align:left;padding:3px 7px;border-radius:7px;border:1px dashed var(--aci-line-hi);
+  background:transparent;color:var(--aci-dim);font:inherit;font-size:9.5px;cursor:pointer;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-tk-pickmore:hover{color:var(--aci-fg);border-color:var(--aci-acc)}
+.aci-tk-pick{padding:3px 7px;border-radius:7px;border:1px solid var(--aci-line-soft);
+  background:var(--aci-sunken);color:var(--aci-dim);font:inherit;font-size:10px;cursor:pointer;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-tk-pick:hover{border-color:var(--aci-line-hi);color:var(--aci-fg)}
+.aci-tk-pick.is-on{border-color:var(--aci-acc);color:var(--aci-acc);
+  background:rgba(var(--aci-acc-rgb),.14)}
+.aci-tk-pick:disabled{opacity:.4;cursor:default}
+.aci-tk-upload{padding:3px 8px;border-radius:7px;border:1px dashed var(--aci-acc);
+  background:rgba(var(--aci-acc-rgb),.10);color:var(--aci-acc);font:inherit;font-size:10px;
+  cursor:pointer;display:inline-flex;align-items:center;gap:4px;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-tk-upload:hover{background:rgba(var(--aci-acc-rgb),.18)}
+.aci-tk-upload.is-off{opacity:.4;cursor:default;border-style:solid;color:var(--aci-faint);
+  border-color:var(--aci-line-soft);background:var(--aci-sunken)}
+.aci-tk-preset{padding:3px 7px;border-radius:7px;border:1px dashed var(--aci-line-hi);
+  background:transparent;color:var(--aci-faint);font:inherit;font-size:10px;cursor:pointer}
+.aci-tk-preset:hover{color:var(--aci-acc);border-color:var(--aci-acc-border)}
+.aci-tk-color{width:34px;height:26px;padding:0;border-radius:7px;border:1px solid var(--aci-line-soft);
+  background:transparent;cursor:pointer}
+.aci-tk-picks{position:relative}
+/* Intrinsic ratio, not a square: a fixed 176px box with cover cropped wide
+   screenshots and tall renders. width/height auto lets the browser use the
+   image's own dimensions, and the max bounds only cap it. */
+.aci-tk-hover{position:absolute;right:0;top:calc(100% + 4px);width:auto;height:auto;
+  max-width:min(260px,100%);max-height:220px;object-fit:contain;border-radius:10px;
+  border:1px solid var(--aci-line-hi);background:#000;pointer-events:none;z-index:60;
+  box-shadow:0 12px 30px rgba(0,0,0,.75)}
+.aci-tk-prepare,.aci-tk-run{width:100%;padding:7px 10px;border-radius:9px;font:inherit;font-size:11px;
+  cursor:pointer;border:1px solid var(--aci-acc-border);color:var(--aci-acc);
+  background:rgba(var(--aci-acc-rgb),.10)}
+.aci-tk-prepare:hover,.aci-tk-run:hover{background:rgba(var(--aci-acc-rgb),.18)}
+.aci-tk-prepare:disabled,.aci-tk-run:disabled{opacity:.45;cursor:default}
+.aci-tk-run{background:var(--aci-acc);color:#fff;border-color:transparent;font-weight:600}
+.aci-tk-run:hover{filter:brightness(1.08)}
+.aci-tk-prep{border-top:1px solid var(--aci-line-soft);padding-top:8px;display:flex;
+  flex-direction:column;gap:7px}
+.aci-tk-preprow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.aci-tk-preplabel{font-size:10px;color:var(--aci-dim)}
+.aci-tk-prepval{font-size:13px;font-weight:700;color:var(--aci-strong)}
+.aci-tk-ownparams{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:-2px}
+.aci-tk-ownval{font-size:10px;color:var(--aci-dim);text-align:right;word-break:break-word}
+.aci-tk-prompt summary{font-size:10px;color:var(--aci-faint);cursor:pointer}
+.aci-tk-promptbody{margin-top:5px;max-height:132px;overflow:auto;padding:7px 8px;border-radius:8px;
+  background:var(--aci-sunken);border:1px solid var(--aci-line-soft);
+  font-size:9.5px;line-height:1.55;color:var(--aci-dim);white-space:pre-wrap;word-break:break-word}
+.aci-tk-runbox{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:9px;overflow:visible;
+  border:1px solid var(--aci-line-soft);background:var(--aci-sunken)}
+.aci-tk-runhead{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:10.5px;color:var(--aci-fg)}
+.aci-tk-stop{padding:2px 7px;border-radius:6px;border:1px solid var(--aci-line-hi);
+  background:transparent;color:var(--aci-dim);font:inherit;font-size:10px;cursor:pointer}
+.aci-tk-stop:hover{color:#f0916a;border-color:#f0916a}
+.aci-tk-results{display:flex;flex-wrap:wrap;gap:4px}
+.aci-tk-result{padding:2px 6px;border-radius:6px;background:rgba(var(--aci-acc-rgb),.14);
+  color:var(--aci-acc);font-size:9.5px}
+.aci-tk-thumbs{display:flex;flex-wrap:wrap;gap:6px}
+.aci-tk-thumbwrap{position:relative;display:inline-block}
+.aci-tk-save{position:absolute;right:3px;bottom:3px;z-index:2;height:18px;padding:0 6px;
+  font-size:10.5px;line-height:18px;border-radius:5px;cursor:pointer;font-family:inherit;
+  border:1px solid rgba(0,0,0,.35);background:rgba(0,0,0,.62);color:#fff;
+  opacity:0;transition:opacity .14s ease}
+.aci-tk-thumbwrap:hover .aci-tk-save{opacity:1}
+.aci-tk-save:hover{background:var(--aci-acc);border-color:var(--aci-acc)}
+
+
+.aci-tk-thumb{width:72px;height:72px;object-fit:cover;border-radius:8px;
+  border:1px solid var(--aci-line-soft);background:var(--aci-cell-off);display:block;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+  transform-origin:bottom left;position:relative;z-index:1}
+/* Hover magnify: pure CSS on an <img> the browser already decoded, so it costs
+   no request and no re-render. Scale 4 on a 72px thumb reads at ~288px. */
+.aci-tk-thumb:hover{transform:scale(3.2);z-index:40;border-color:var(--aci-acc);
+  box-shadow:0 12px 40px rgba(0,0,0,.65)}
+.aci-tk-thumbs:hover .aci-tk-thumb:not(:hover){opacity:.55}
+.aci-root.is-mori .aci-rail,.aci-panel.is-mori .aci-rail{--aci-star-a:rgba(255,255,255,.62);--aci-star-b:rgba(255,255,255,.85)}
+.aci-range{-webkit-appearance:none;appearance:none;width:100%;height:6px;margin:0;border-radius:999px;
+  position:relative;z-index:1;background:transparent;outline:none;cursor:pointer}
+.aci-range::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;
+  border:2px solid var(--aci-acc);box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
+.aci-range::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--aci-acc);cursor:pointer}
+.aci-ticks{display:flex;justify-content:space-between;font-size:9.5px;color:var(--aci-faint);letter-spacing:.02em}
+.aci-ticks .is-on{color:var(--aci-strong);font-weight:600}
+
+/* ---- summary row (mori's 1K · 1:1 · 高 · 1张 bar) ---------------------- */
+.aci-sumrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;
+  border-radius:10px;border:1px solid var(--aci-line);background:var(--aci-sunken);
+  font-size:11px;color:var(--aci-dim);font-variant-numeric:tabular-nums}
+.aci-sumrow-val{color:var(--aci-strong);font-weight:600;letter-spacing:.02em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aci-sumrow-tail{flex:none;font-size:10px;color:var(--aci-faint)}
+
+/* ===== WorkBuddy host adaptation (upstream CSS above is used verbatim) ===== */
+html, body { margin:0; min-height:100%; }
+body { background:#0a1022; color:#e8eefb; font:12px/1.4 "Segoe UI","Microsoft YaHei",sans-serif; }
+body.is-mori { background:#000000; }
+#dock { position:relative; }
+
+/* Upstream keeps the panel mounted in a portal; here it is toggled by .open. */
+.aci-panel { display:none; right:26px; bottom:76px; width:344px; }
+.aci-panel.open { display:flex; }
+.aci-head-actions { display:flex; align-items:center; gap:4px; }
+.aci-sync { font-size:10px; color:var(--aci-dim); white-space:nowrap; }
+.aci-pin { flex:none; height:20px; padding:0 6px; border:0; border-radius:6px; background:transparent;
+  color:var(--aci-dim); cursor:pointer; font:inherit; font-size:10.5px; }
+.aci-pin:hover { color:var(--aci-fg); background:var(--aci-hover); }
+.aci-pin.on, .aci-pin.is-active { color:var(--aci-acc); background:var(--aci-acc-soft); }
+
+/* Conditional blocks become class-toggled in this plain-DOM port. */
+.aci-tools-sheet { display:none; }
+.aci-tools-sheet.open { display:flex; }
+.aci-mlist { display:none; }
+.aci-mlist.open { display:flex; }
+.aci-import { display:none; width:100%; min-height:64px; box-sizing:border-box; padding:6px 8px;
+  border-radius:8px; border:1px solid var(--aci-line-soft); background:var(--aci-sunken);
+  color:var(--aci-fg); font:11px/1.45 Consolas,monospace; resize:vertical; }
+.aci-import.show { display:block; }
+.aci-slider-host { display:block; }
+#styleList { display:flex; flex-direction:column; gap:1px; max-height:150px; overflow:auto; }
+.aci-input { height:28px; border-radius:9px; border:1px solid var(--aci-line);
+  background:var(--aci-bg2); color:var(--aci-fg); font:inherit; font-size:12px;
+  padding:0 9px; width:100%; box-sizing:border-box; }
+.aci-hint.is-hidden { display:none; }
+.aci-warn:empty { display:none; }
+
+/* Selected state: upstream uses .is-active. Keep .on as a defensive alias. */
+.aci-plat-btn.on, .aci-seg-btn.on, .aci-cell.on, .aci-mitem.on, .aci-tools-open.on {
+  /* .is-active rules in upstream.css already cover these; aliases are below. */
+}
+.aci-plat-btn.on { color:var(--aci-strong); font-weight:600;
+  background:linear-gradient(180deg,rgba(var(--aci-acc-rgb),.36),rgba(var(--aci-acc-rgb),.14));
+  box-shadow:0 0 0 1px var(--aci-acc-border) inset,0 2px 8px rgba(var(--aci-acc-rgb),.18); }
+.aci-plat-btn[data-plat="artclaw"].on { background:linear-gradient(180deg,rgba(76,125,255,.34),rgba(76,125,255,.16)); }
+.aci-seg-btn.on { color:var(--aci-strong); font-weight:600;
+  background:linear-gradient(180deg,rgba(var(--aci-acc-rgb),.34),rgba(var(--aci-acc-rgb),.16));
+  box-shadow:0 0 0 1px var(--aci-acc-border) inset,0 2px 8px rgba(var(--aci-acc-rgb),.18); }
+.aci-seg-btn.is-off.on { background:linear-gradient(180deg,var(--aci-off-a),var(--aci-off-b));
+  box-shadow:0 0 0 1px var(--aci-off-line) inset; }
+.aci-cell.on { border-color:var(--aci-acc); background:var(--aci-active-bg); color:var(--aci-strong);
+  font-weight:600; box-shadow:0 0 0 1.5px var(--aci-acc) inset,0 0 14px var(--aci-active-ring); }
+.aci-cell.on .aci-shape { border-color:var(--aci-strong); }
+.aci-mitem.on { background:rgba(var(--aci-acc-rgb),.22); color:var(--aci-strong); font-weight:600; }
+.aci-tools-open.on { border-color:var(--aci-acc-border); color:var(--aci-acc);
+  background:linear-gradient(180deg,var(--aci-acc-soft),rgba(var(--aci-acc-rgb),.06)); }
+
+/* mori theme must reach the descendants even though the class sits on <body>. */
+body.is-mori .aci-panel, body.is-mori .aci-root {
+  --aci-acc:#8b5cf6; --aci-acc-rgb:139,92,246; --aci-acc-border:rgba(139,92,246,.55); --aci-acc-soft:rgba(139,92,246,.18);
+  --aci-bg:#000000; --aci-bg2:#0b0b0d; --aci-line:#232326; --aci-line-soft:#17171a;
+  --aci-fg:#f2f2f5; --aci-dim:#9b9ba6; --aci-faint:#6c6c78; --aci-strong:#ffffff;
+  --aci-hover:#101013; --aci-sunken:#060607; --aci-panel-a:#060607; --aci-panel-line:#26262b;
+  --aci-cell-hi:#4c4d57; --aci-cell-hover:#111114; --aci-line-hi:#333338; }
+
+/* ===== Local snapshot widgets (no MCP at runtime) ===== */
+.aci-wbfoot { border-top:1px solid var(--aci-line-soft); padding-top:9px; }
+.aci-cache { margin:6px 0 0 !important; color:var(--aci-faint); font-size:9.5px; line-height:1.5; }
+.aci-quote { display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+  padding:8px 9px; border-radius:9px; border:1px solid var(--aci-line-soft); background:var(--aci-bg2); }
+.aci-quote-main { font-size:13px; font-weight:700; color:var(--aci-strong); }
+.aci-quote-sub { font-size:9.5px; color:var(--aci-faint); line-height:1.45; }
+.aci-dirpresets { display:none; flex-wrap:wrap; gap:4px; }
+.aci-dirpresets.open { display:flex; }
+.aci-dirchip { padding:3px 8px; border-radius:7px; border:1px solid var(--aci-line-soft);
+  background:var(--aci-sunken); color:var(--aci-dim); font:inherit; font-size:10px; cursor:pointer; }
+.aci-dirchip:hover, .aci-dirchip.is-active { border-color:var(--aci-acc); color:var(--aci-acc);
+  background:rgba(var(--aci-acc-rgb),.14); }
+.aci-live-inline { display:flex; flex-direction:column; gap:5px; padding:8px 9px; margin-top:8px;
+  border-radius:9px; border:1px solid var(--aci-acc-border); background:rgba(var(--aci-acc-rgb),.08); }
+.aci-live-inline .aci-rail { position:relative; height:6px; border-radius:999px; background:var(--aci-line); }
+.aci-live-inline .aci-rail-fill { position:absolute; inset:0 auto 0 0; border-radius:999px;
+  background:var(--aci-acc); }
+#galleryJobs { display:flex; flex-direction:column; gap:8px; }
+.aci-thumb { cursor:zoom-in; }
+
+/* ===== Smart-tool sheet: two-level directory + detail form ===== */
+.aci-tk-scroll { overflow:auto; max-height:none; flex:1 1 auto; min-height:0; }
+.aci-tk-form-wrap { display:none; flex-direction:column; gap:9px; flex:1 1 auto; min-height:0; overflow:auto; }
+.aci-tk-form-wrap.open { display:flex; }
+.aci-tk-form { gap:9px; }
+/* Stronger hierarchy: field labels are headings, descriptions/hints are notes. */
+.aci-tk-tooltitle { font-size:13.5px; font-weight:700; color:var(--aci-strong); padding:0 2px;
+  letter-spacing:.02em; }
+.aci-tk-form .aci-tk-field { display:flex; flex-direction:column; gap:5px; padding:9px 0 2px;
+  border-top:1px solid var(--aci-line-soft); }
+.aci-tk-form .aci-tk-label { display:block; font-size:11.5px; font-weight:700; letter-spacing:.02em;
+  color:var(--aci-strong); padding-left:7px; border-left:2px solid var(--aci-acc); line-height:1.3; }
+.aci-tk-form .aci-tk-req { color:var(--aci-acc); font-weight:700; }
+.aci-tk-form .aci-tk-hint { font-size:9.5px; line-height:1.5; color:var(--aci-faint);
+  padding:4px 7px; border-radius:6px; background:rgba(127,140,180,.07); }
+.aci-tk-form .aci-tk-desc { font-size:10.5px; line-height:1.55; color:var(--aci-dim); }
+.aci-tk-form .aci-tk-uploadnote { border-left:2px solid var(--aci-acc-border); }
+.aci-tk-field .aci-tk-input, .aci-tk-field .aci-tk-area, .aci-tk-field .aci-sel { width:100%; box-sizing:border-box; }
+.aci-tk-area { min-height:58px; }
+.aci-tk-formactions { display:flex; gap:6px; flex-wrap:wrap; }
+.aci-tk-formactions .aci-mini { flex:1 1 auto; }
+.aci-tk-rowwrap { display:flex; align-items:stretch; gap:4px; }
+.aci-tk-rowwrap .aci-tk-row { flex:1; min-width:0; }
+.aci-tk-back { background:transparent; color:var(--aci-acc); }
+
+/* Image slot: chosen chips + local upload + fixed, non-overlapping hover preview. */
+.aci-tk-imgslot { display:flex; flex-direction:column; gap:5px; }
+.aci-tk-imgslot .aci-tk-picks { display:flex; flex-wrap:wrap; gap:4px; }
+.aci-tk-imgslot .aci-tk-more { display:flex; flex-wrap:wrap; gap:4px; }
+.aci-tk-imgslot .aci-tk-pick { max-width:100%; }
+.aci-tk-upload { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:7px;
+  border:1px dashed var(--aci-acc); background:rgba(var(--aci-acc-rgb),.10); color:var(--aci-acc);
+  font:inherit; font-size:10px; cursor:pointer; white-space:nowrap; }
+.aci-tk-upload:hover { background:rgba(var(--aci-acc-rgb),.18); }
+.aci-tk-upload.is-off { opacity:.4; cursor:default; border-style:solid; color:var(--aci-faint);
+  border-color:var(--aci-line-soft); background:var(--aci-sunken); }
+.aci-tk-slotpeek { display:flex; align-items:center; gap:8px; min-height:84px; height:84px;
+  box-sizing:border-box; padding:5px 6px; border-radius:8px; border:1px dashed var(--aci-line-hi);
+  background:var(--aci-sunken); pointer-events:none; }
+.aci-tk-slotpeek.open { border-style:solid; border-color:var(--aci-acc-border);
+  background:rgba(var(--aci-acc-rgb),.07); }
+.aci-tk-slotpeek-img { flex:0 0 auto; width:78px; height:70px; object-fit:contain; border-radius:6px;
+  background:var(--aci-bg2); border:1px solid var(--aci-line-soft); }
+.aci-tk-slotpeek.is-empty .aci-tk-slotpeek-img { visibility:hidden; }
+.aci-tk-slotpeek-name { font-size:10.5px; font-weight:600; color:var(--aci-strong);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.aci-tk-slotpeek-cap { margin-top:3px; font-size:9px; line-height:1.45; color:var(--aci-faint); }
+
+/* Independent WorkBuddy window: the panel fills the whole surface. */
+body.wb-view #dock { position:static; display:block; }
+body.wb-view .aci-pill, body.wb-view #pin { display:none !important; }
+body.wb-view .aci-panel { position:static; display:flex; width:100%; max-height:none; height:auto;
+  overflow:visible; border:0; border-radius:0; box-shadow:none; padding:13px; }
+body.wb-view .aci-tools-sheet { position:fixed; inset:12px; }
+body.wb-view .aci-tk-scroll { max-height:none; }
+@media (max-width:420px) { .aci-panel { right:12px; bottom:64px; width:calc(100vw - 24px); } }
+
+/* ===== Aesthetic styles: inline covers + non-overlapping peek below the list ===== */
+#styleList .aci-mitem { gap:6px; padding-left:6px; }
+#styleList .aci-mitem.is-active::before { left:2px; width:2px; }
+#styleList .aci-mitem-name { flex:1 1 auto; }
+.aci-stycov { flex:0 0 auto; width:20px; height:20px; border-radius:4px; object-fit:cover;
+  border:1px solid var(--aci-line-soft); background:var(--aci-sunken); }
+.aci-stycov-none { display:inline-block; opacity:.45; }
+/* The dropdown itself no longer scrolls: only the item list scrolls, so the
+   preview stays visible below it and cannot cover a single row of text. */
+#styleListWrap.aci-stydrop { max-height:none; overflow:visible; gap:5px; padding:6px; }
+#styleListWrap.aci-stydrop > #styleList { max-height:148px; overflow:auto; flex:0 1 auto; }
+.aci-stylepeek { display:flex; align-items:center; gap:8px; min-height:96px; height:96px;
+  box-sizing:border-box; padding:6px; border-radius:8px; border:1px solid var(--aci-line-soft);
+  background:var(--aci-sunken); pointer-events:none; }
+.aci-stylepeek.open { border-color:var(--aci-acc-border); background:rgba(var(--aci-acc-rgb),.07); }
+.aci-stylepeek-img { flex:0 0 auto; width:96px; height:82px; object-fit:contain; border-radius:6px;
+  background:var(--aci-bg2); border:1px solid var(--aci-line-soft); }
+.aci-stylepeek.is-empty .aci-stylepeek-img { visibility:hidden; }
+.aci-stylepeek-body { flex:1 1 auto; min-width:0; }
+.aci-stylepeek-name { font-size:11px; font-weight:700; color:var(--aci-strong);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.aci-stylepeek-desc { margin-top:3px; font-size:9.5px; line-height:1.45; color:var(--aci-dim);
+  max-height:42px; overflow:hidden; }
+.aci-stylepeek-tip { margin-top:4px; font-size:9px; color:var(--aci-faint); }
+.aci-stylecount { font-size:9.5px; line-height:1.4; color:var(--aci-faint); padding:0 2px 1px; }
+
+/* ===== Gallery lightbox (click a thumbnail to enlarge) ===== */
+.aci-lightbox { position:fixed; inset:0; z-index:9999; display:none; align-items:center; justify-content:center;
+  background:rgba(0,0,0,.9); }
+.aci-lightbox.open { display:flex; }
+.aci-lightbox-img { max-width:86vw; max-height:78vh; object-fit:contain; border-radius:8px;
+  box-shadow:0 18px 50px rgba(0,0,0,.6); }
+.aci-lightbox-close, .aci-lightbox-nav { position:absolute; border:1px solid rgba(255,255,255,.24);
+  background:rgba(255,255,255,.09); color:#fff; cursor:pointer; border-radius:999px; font:inherit; }
+.aci-lightbox-close { top:14px; right:16px; width:32px; height:32px; font-size:20px; line-height:1; }
+.aci-lightbox-nav { top:50%; transform:translateY(-50%); width:34px; height:34px; font-size:22px; }
+.aci-lightbox-nav.prev { left:16px; }
+.aci-lightbox-nav.next { right:16px; }
+.aci-lightbox-nav:disabled { opacity:.25; cursor:default; }
+.aci-lightbox-cap { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); max-width:80vw;
+  text-align:center; font-size:11px; line-height:1.45; color:#dedee8; padding:6px 12px;
+  border-radius:8px; background:rgba(0,0,0,.6); }
+
+/* ===== Handoff text: clipboard is often blocked in wb-extension:// windows ===== */
+.aci-handoff { display:none; flex-direction:column; gap:5px; margin-top:8px; padding-top:8px;
+  border-top:1px solid var(--aci-line-soft); }
+.aci-handoff.open { display:flex; }
+.aci-handoff-head { display:flex; align-items:center; gap:6px; }
+.aci-handoff-head .aci-label { flex:1 1 auto; letter-spacing:.08em; }
+.aci-handoff-head .aci-mini { flex:0 0 auto; padding:3px 9px; font-size:9.5px; }
+.aci-handoff-out { width:100%; box-sizing:border-box; min-height:150px; max-height:300px; resize:vertical;
+  padding:8px 9px; border-radius:8px; border:1px solid var(--aci-acc-border);
+  background:var(--aci-sunken); color:var(--aci-strong);
+  font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font-size:10px; line-height:1.5; white-space:pre; overflow:auto; }
+
+/* ===== 明显的结果弹窗（复制交接指令等）===== */
+.aci-toast { position:fixed; inset:0; z-index:10000; display:none; align-items:center; justify-content:center; }
+.aci-toast.open { display:flex; }
+.aci-toast-mask { position:absolute; inset:0; background:rgba(4,8,20,.66); }
+.aci-toast-card { position:relative; width:min(320px,86vw); box-sizing:border-box;
+  padding:20px 18px 15px; border-radius:15px; text-align:center;
+  border:1px solid var(--aci-acc-border); background:var(--aci-panel-a);
+  box-shadow:0 22px 60px rgba(0,0,0,.62), 0 0 0 4px rgba(var(--aci-acc-rgb),.08);
+  animation:aci-toast-in .18s ease-out; }
+@keyframes aci-toast-in { from { opacity:0; transform:translateY(10px) scale(.97); } to { opacity:1; transform:none; } }
+.aci-toast-icon { width:44px; height:44px; margin:0 auto 11px; border-radius:999px;
+  display:flex; align-items:center; justify-content:center; font-size:23px; font-weight:700;
+  color:#0d1a12; background:#63d69a; box-shadow:0 0 0 5px rgba(99,214,154,.16); }
+.aci-toast.is-error .aci-toast-icon { color:#241607; background:#f0b45a; box-shadow:0 0 0 5px rgba(240,180,90,.16); }
+.aci-toast-title { font-size:15px; font-weight:700; letter-spacing:.02em; color:var(--aci-strong); }
+.aci-toast-body { margin:8px 2px 0; font-size:11.5px; line-height:1.6; color:var(--aci-dim); }
+.aci-toast-actions { margin-top:16px; }
+.aci-toast-ok { min-width:112px; height:30px; padding:0 16px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--aci-acc-border); background:rgba(var(--aci-acc-rgb),.22);
+  color:var(--aci-strong); font:inherit; font-size:11.5px; font-weight:600; }
+.aci-toast-ok:hover { background:rgba(var(--aci-acc-rgb),.36); }
+.aci-toast-timer { position:absolute; left:0; bottom:0; height:3px; width:100%;
+  border-radius:0 0 15px 15px; background:var(--aci-acc); transform-origin:left center;
+  animation:aci-toast-timer 4.2s linear forwards; }
+.aci-toast.is-error .aci-toast-timer { background:#f0b45a; }
+@keyframes aci-toast-timer { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+
+/* 快照时间超过 2 天：让「该刷新了」在面板里也看得见 */
+.aci-cache.is-stale { color:#f0b45a; }
+
+/* ===== 一键刷新本地快照：按钮置顶（平台说明行右侧）+ 进度 ===== */
+.aci-top-row { display:flex; align-items:center; gap:8px; margin-top:6px; }
+.aci-top-row .aci-plat-hint { flex:1 1 auto; min-width:0; }
+.aci-top-row .aci-refresh-btn { flex:0 0 auto; }
+.aci-refresh-btn { border-color:rgba(var(--aci-acc-rgb),.55); background:rgba(var(--aci-acc-rgb),.14);
+  color:var(--aci-strong); font-weight:600; }
+.aci-refresh-btn:hover:not(:disabled) { background:rgba(var(--aci-acc-rgb),.32); }
+.aci-refresh-btn:disabled { opacity:.5; cursor:default; }
+.aci-refresh-progress { margin-top:8px; }
+.aci-refresh-progress[hidden] { display:none; }
+.aci-refresh-bar { height:3px; border-radius:999px; overflow:hidden; background:var(--aci-sunken); }
+.aci-refresh-bar span { display:block; width:38%; height:100%; border-radius:999px;
+  background:var(--aci-acc); animation:aci-refresh-slide 1.1s ease-in-out infinite; }
+@keyframes aci-refresh-slide { from { transform:translateX(-100%); } to { transform:translateX(265%); } }
+.aci-refresh-line { margin-top:6px; font-size:10.5px; line-height:1.5; color:var(--aci-dim);
+  font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  word-break:break-all; }
+
+</style>
+</head>
+<body>
+<div class="aci-root" id="dock">
+  <div class="aci-panel" id="panel" role="dialog" aria-label="artclaw 生图参数">
+    <div class="aci-head">
+      <span class="aci-title" id="title">artclaw 生图参数</span>
+      <span class="aci-head-actions">
+        <span class="aci-sync" id="sync" title="参数同步到工作区的状态">检测中</span>
+        
+        <button class="aci-pin" id="pin" title="固定面板">固定</button>
+        <button class="aci-x" id="close" title="收起">×</button>
+      </span>
+    </div>
+
+    <div class="aci-tools-sheet" id="toolSheet">
+      <div class="aci-tools-head">
+        <button class="aci-tools-back" id="toolClose" title="返回参数">‹</button>
+        <span class="aci-tools-title" id="toolSheetTitle">智能工具</span>
+        <span class="aci-tk-catcount" id="toolCount">0</span>
+      </div>
+      <div id="toolListWrap">
+        <input class="aci-tk-input" id="toolSearch" type="search" placeholder="搜索工具标题 / 说明" />
+        <div class="aci-tk-list aci-tk-scroll" id="toolList"></div>
+      </div>
+      <div class="aci-tk-form-wrap" id="toolFormWrap">
+        <div class="aci-tk-form" id="toolForm"></div>
+      </div>
+      <div class="aci-hint" id="toolHint">点工具名进入工具卡；表单填好后可生成交接指令，真正执行由对话里的 Agent 完成。</div>
+      <!-- 复制成功时保持隐藏；仅当两种复制方式都失败才展开，点文本框自动全选 -->
+      <div class="aci-handoff" id="handoffWrap">
+        <div class="aci-handoff-head">
+          <span class="aci-label">交接指令全文（复制失败时备用）</span>
+          <button class="aci-mini" id="handoffClose" type="button">收起</button>
+        </div>
+        <textarea class="aci-handoff-out" id="handoffOut" readonly spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="aci-field">
+      <div class="aci-plat-seg" id="platform" role="tablist" aria-label="平台">
+        <button type="button" role="tab" class="aci-plat-btn" data-v="artclaw" data-plat="artclaw">artclaw</button>
+        <button type="button" role="tab" class="aci-plat-btn" data-v="mori" data-plat="mori">mori</button>
+      </div>
+      <div class="aci-top-row">
+        <div class="aci-plat-hint" id="platHint"></div>
+        <button class="aci-mini aci-refresh-btn" id="snapshotRefresh" type="button" title="只读重连 MCP 重建本地快照，完成后自动重载面板；不生图、不报价、不扣积分">刷新快照</button>
+      </div>
+      <div class="aci-refresh-progress" id="refreshProgress" hidden>
+        <div class="aci-refresh-bar"><span></span></div>
+        <div class="aci-refresh-line" id="refreshLine">准备中…</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="aci-mini" id="updateCheck" type="button" title="走 GitHub releases/latest 并按 workbuddy-v 前缀校验">检查更新</button>
+        <button class="aci-mini" id="updateApply" type="button" hidden>下载并更新</button>
+        <button class="aci-mini" id="updateRetry" type="button" hidden>重试</button>
+        <span id="updateLine" style="font-size:11px;color:var(--aci-dim);flex:1 1 100%;line-height:1.4">当前版本 —</span>
+      </div>
+    </div>
+
+    <div class="aci-field" id="moriCanvas">
+      <span class="aci-label">画布</span>
+      <input class="aci-input aci-canvas-name" id="canvasName" placeholder="留空则用会话名新建" maxlength="120" spellcheck="false" />
+      <div class="aci-canvas-row">
+        <select class="aci-sel" id="canvasId"></select>
+      </div>
+      <div class="aci-canvas-hint" id="canvasHint"></div>
+    </div>
+
+    <div class="aci-tools-entry" id="toolsEntry">
+      <button class="aci-tools-open" id="toolsOpen" type="button">
+        <span class="aci-tools-mark">⚡</span>
+        <span class="aci-tools-openlabel">智能工具</span>
+        <span class="aci-tools-count" id="toolEntryCount">0</span>
+      </button>
+    </div>
+
+    <div class="aci-policy aci-keep">
+      <span class="aci-label">生图模式</span>
+      <div class="aci-seg" id="policy" role="tablist">
+        <button type="button" role="tab" class="aci-seg-btn is-off" data-v="off">关闭</button>
+        <button type="button" role="tab" class="aci-seg-btn" data-v="auto">自动</button>
+        <button type="button" role="tab" class="aci-seg-btn" data-v="manual">手动</button>
+      </div>
+      <div class="aci-policy-hint" id="policyHint"></div>
+    </div>
+
+    <div class="aci-field aci-lockable">
+      <span class="aci-label">模型</span>
+      <button class="aci-mdl" id="modelBtn" type="button">
+        <span class="aci-mdl-txt" id="modelTxt"></span>
+        <span class="aci-mdl-cv"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 4L5 7L8 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </button>
+      <div class="aci-mlist" id="modelList"></div>
+      <div class="aci-hint" id="modelHint"></div>
+    </div>
+
+    <div class="aci-field aci-lockable">
+      <span class="aci-label">宽高比</span>
+      <div class="aci-grid" id="ratio"></div>
+    </div>
+
+    <div class="aci-field aci-lockable">
+      <span class="aci-label">分辨率</span>
+      <div class="aci-grid" id="resolution"></div>
+    </div>
+
+    <div class="aci-field aci-lockable" id="qualityField">
+      <span class="aci-label">质量</span>
+      <div id="quality"></div>
+    </div>
+
+    <div class="aci-field aci-lockable" id="stylesField">
+      <span class="aci-label">审美风格</span>
+      <button class="aci-mdl" id="styleBtn" type="button">
+        <span class="aci-mdl-txt" id="styleTxt"></span>
+        <span class="aci-mdl-cv"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 4L5 7L8 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </button>
+      <div class="aci-mlist aci-stydrop" id="styleListWrap">
+        <input class="aci-tk-input" id="styleSearch" placeholder="搜索风格名或说明" />
+        <div id="styleList"></div>
+        <!-- 预览区在列表下方占固定高度，绝不使用 fixed/absolute 覆盖列表文字 -->
+        <div class="aci-stylepeek" id="stylePeek" aria-hidden="true">
+          <img class="aci-stylepeek-img" id="stylePeekImg" alt="" />
+          <div class="aci-stylepeek-body">
+            <div class="aci-stylepeek-name" id="stylePeekName">悬停预览</div>
+            <div class="aci-stylepeek-desc" id="stylePeekDesc">把鼠标移到上面的风格名，这里显示真实封面，不会挡住列表。</div>
+            <div class="aci-stylepeek-tip" id="stylePeekTip">本地快照 · 不实时连 MCP</div>
+          </div>
+        </div>
+        <div class="aci-stylecount" id="styleCount">已选 0 / 1 · 单选</div>
+      </div>
+    </div>
+
+    <div class="aci-field aci-lockable" id="channelField">
+      <span class="aci-label">渠道</span>
+      <div class="aci-grid two" id="mode">
+        <button type="button" class="aci-cell tall" data-v="speed"><span class="aci-cap">低价慢速</span></button>
+        <button type="button" class="aci-cell tall" data-v="quality"><span class="aci-cap">官方快速</span></button>
+      </div>
+    </div>
+
+    <div class="aci-field aci-lockable">
+      <span class="aci-label">张数</span>
+      <div class="aci-grid" id="count">
+        <button type="button" class="aci-cell tall" data-v="1"><span class="aci-cap">1</span></button>
+        <button type="button" class="aci-cell tall" data-v="2"><span class="aci-cap">2</span></button>
+        <button type="button" class="aci-cell tall" data-v="3"><span class="aci-cap">3</span></button>
+        <button type="button" class="aci-cell tall" data-v="4"><span class="aci-cap">4</span></button>
+      </div>
+    </div>
+
+    <div class="aci-sumrow">
+      <span class="aci-label" style="letter-spacing:.08em">当前参数</span>
+      <span class="aci-sumrow-val" id="summary"></span>
+    </div>
+
+    <div class="aci-hint" id="lockedHint">自动模式下参数由我决定，这里只是偏好</div>
+    <div class="aci-hint" id="quoteHint">按次报价 · mori 的价格随模型与分辨率变，出图前我会先报价再扣积分</div>
+
+    <div class="aci-field" id="quoteCard">
+      <span class="aci-label">费用预估（本地价目表）</span>
+      <div class="aci-quote" id="quoteBody"></div>
+    </div>
+
+    <div class="aci-field">
+      <span class="aci-label">预算上限（积分）</span>
+      <input class="aci-num" id="budget" type="number" min="1" step="10" />
+    </div>
+
+    <div class="aci-field">
+      <span class="aci-label">下载目录</span>
+      <div class="aci-dirrow">
+        <input class="aci-canvas-name" id="saveDir" type="text" spellcheck="false" placeholder="留空由工作区决定" title="可手动编辑；回车或失焦后同步给 Agent" />
+        <button class="aci-dirpick" id="saveDirPick" title="选择预设目录">
+          <svg class="aci-dirpick-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.7h5A1.5 1.5 0 0 1 14 6.2v5.3A1.5 1.5 0 0 1 12.5 13h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>
+        </button>
+      </div>
+      <div class="aci-dirpresets" id="dirPresets"></div>
+      <div class="aci-hint" id="dirHint">相对路径以工作区为根。直接改输入框，回车或点别处生效；右侧文件夹按钮展开常用目录，点一下即可切换。改动会通过本地参数桥同步给 Agent，下一次生图落盘时生效。</div>
+    </div>
+
+    <div id="liveBar"></div>
+
+    <div class="aci-gal">
+      <div class="aci-gal-head">
+        <span class="aci-label" style="letter-spacing:.08em">最近生成</span>
+        <button class="aci-link" id="galleryReload" title="重新读取扩展 cache 里的本地快照文件（不会连 MCP）">重新载入本地快照</button>
+      </div>
+      <div id="galleryJobs"></div>
+    </div>
+
+    <div class="aci-field aci-wbfoot">
+      <div class="aci-actions">
+        <button class="aci-mini" id="reset">恢复默认</button>
+        <span class="aci-warn" id="warn"></span>
+      </div>
+      <div class="aci-hint aci-cache" id="cacheStatus"></div>
+    </div>
+  </div>
+
+  <div class="aci-pill" id="pill" role="button" tabindex="0" aria-expanded="false" title="展开参数">
+    <span class="aci-dot"></span>
+    <span id="pillLabel">artclaw 生图</span>
+    <span class="aci-sum" id="pillPolicy">关闭</span>
+    <span class="aci-sum" id="pillText"></span>
+  </div>
+</div>
+
+<!-- 画廊点开大图 -->
+<div class="aci-lightbox" id="lightbox" aria-hidden="true">
+  <button class="aci-lightbox-close" id="lightboxClose" type="button" title="关闭">×</button>
+  <button class="aci-lightbox-nav prev" id="lightboxPrev" type="button" title="上一张">‹</button>
+  <img class="aci-lightbox-img" id="lightboxImg" alt="" />
+  <button class="aci-lightbox-nav next" id="lightboxNext" type="button" title="下一张">›</button>
+  <div class="aci-lightbox-cap" id="lightboxCap"></div>
+</div>
+
+<!-- 明显的结果弹窗：比一行 hint 醒目得多，成功/失败共用 -->
+<div class="aci-toast" id="aciToast" aria-hidden="true">
+  <div class="aci-toast-mask" id="aciToastMask"></div>
+  <div class="aci-toast-card" role="alertdialog" aria-labelledby="aciToastTitle" aria-describedby="aciToastBody">
+    <div class="aci-toast-icon" id="aciToastIcon">✓</div>
+    <div class="aci-toast-title" id="aciToastTitle"></div>
+    <div class="aci-toast-body" id="aciToastBody"></div>
+    <div class="aci-toast-actions">
+      <button class="aci-toast-ok" id="aciToastOk" type="button">知道了</button>
+    </div>
+    <div class="aci-toast-timer" id="aciToastTimer"></div>
+  </div>
+</div>
+
+<script src="./cache/mori-data.js"></script>
+<script src="./cache/panel-data.js"></script>
+<script>
+const ART = [
+  ['gemini-3.1-flash-image','香蕉2+',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','21:9'],['auto','1k','2k','4k'],['speed','quality']],
+  ['gemini-nano-banana-2.1','香蕉2.1',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','21:9'],['auto','1k','2k','4k'],['speed','quality']],
+  ['gemini-3-pro-image','香蕉pro+',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','21:9'],['auto','1k','2k','4k'],['speed','quality']],
+  ['gemini-3.1-flash-lite-image','香蕉2L',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','21:9'],['auto','1k'],['quality']],
+  ['gpt-image-2.6-sunburst','GPT2.6设计',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21','3:1','1:3'],['auto','1k','2k','4k'],['speed','quality']],
+  ['gpt-image-2.5-sunburst','GPT2.5设计',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21','3:1','1:3'],['auto','1k','2k','4k'],['speed','quality']],
+  ['gpt-image-2','GPT2设计',['auto','1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21','3:1','1:3'],['auto','1k','2k','4k'],['quality']],
+  ['jimeng-4.6','即梦4.6',['1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21'],['2k','4k'],['speed','quality']],
+  ['jimeng-4.5','即梦4.5',['1:1','3:2','2:3','4:3','3:4','5:4','4:5','16:9','9:16','2:1','1:2','21:9','9:21'],['2k','4k'],['quality']],
+  ['grok-imagine-2.0-ext','Grok2文生',['auto','1:1','3:2','2:3','4:3','3:4','16:9','9:16','2:1','1:2'],['auto','1k','2k'],['speed']],
+  ['grok-imagine-image-2.0','Grok2图生',['auto','1:1','3:2','2:3','4:3','3:4','16:9','9:16','2:1','1:2'],['auto','1k','2k'],['speed']],
+  ['z-image-turbo','Z人像文生',['1:1','3:2','2:3','4:3','3:4','16:9','9:16','21:9','9:21'],['1k','2k'],['speed']],
+];
+const B = ['1:1','3:2','4:3','5:4','16:9','21:9','2:3','3:4','4:5','9:16'];
+const G = ['1:1','2:1','3:2','4:3','5:4','16:9','21:9','1:2','2:3','3:4','4:5','9:16','9:21'];
+const M = ['1:1','4:3','3:4','3:2','2:3','16:9','9:16'];
+const Q3 = ['low','medium','high'];
+const Q5 = ['low','medium','high','xhigh','max'];
+const MORI = [
+  ['gemini-3.1-flash-image','Nano Banana 2',B,['1k','2k','4k'],[]],
+  ['gemini-nano-banana-2.1','Nano Banana 2.1',B,['1k','2k','4k'],[]],
+  ['gemini-3.0-pro-image','Nano Banana Pro',B,['1k','2k','4k'],[]],
+  ['gpt-image-2.6-flare','GPT Image 2.6 · 快速',G,['1k','2k','4k'],Q5],
+  ['gpt-image-2.6-sunburst','GPT Image 2.6 · 精修',G,['1k','2k','4k'],Q5],
+  ['gpt-image-2','GPT Image 2.0',G,['1k','2k','4k'],Q3],
+  ['gpt-image-2.5','GPT Image 2.5',G,['1k','2k','4k'],Q3],
+  ['gpt-image-2.5-flare','GPT Image 2.5 · 快速',G,['1k','2k','4k'],Q5],
+  ['gpt-image-2.5-sunburst','GPT Image 2.5 · 精修',G,['1k','2k','4k'],Q5],
+  ['midjourney/midjourney-v8.2','Midjourney V8.2',M,['1k'],[]],
+];
+const DEFAULT = {platform:'artclaw',policy:'off',model:'gemini-3.1-flash-image',ratio:'auto',resolution:'auto',mode:'speed',quality:'high',count:1,maxEstimatedCost:200,canvasId:'',canvasName:'',libraryStyleIds:[],saveDir:'artclaw-imagegen/pending'};
+/* 面板按用户要求强制单选；平台本身仍允许最多 3 个（见 state.mjs / prompt.mjs 的逐字原文）。 */
+const STYLE_LIMIT = 1;
+const QLABEL = {low:'低',medium:'中',high:'高',xhigh:'超高',max:'极致'};
+const POLICY_HINT = {
+  off:'完全不介入：需要出图时我会先问你要不要用 artclaw',
+  auto:'由我判断何时出图，参数也由我定，不超预算就直接生',
+  manual:'严格按下面的参数，像要图的内容直接生',
+};
+const POLICY_NAME = {off:'关闭',auto:'自动',manual:'手动'};
+const $ = (id) => document.getElementById(id);
+const WB_VIEW = false;
+const READ_ONLY = false;
+if (WB_VIEW) document.body.classList.add('wb-view');
+
+
+
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const memStore = new Map();
+const store = (() => {
+  try { localStorage.setItem('__aci_probe__', '1'); localStorage.removeItem('__aci_probe__'); return localStorage; }
+  catch { return { getItem:(k) => (memStore.has(k) ? memStore.get(k) : null), setItem:(k,v) => memStore.set(k,String(v)), removeItem:(k) => memStore.delete(k) }; }
+})();
+let s = Object.assign({}, DEFAULT, JSON.parse(store.getItem('artclaw-imagegen-panel') || '{}'));
+/* 旧版面板可能存了 3 个风格：打开新版立刻收敛成 1 个，避免「还是多个」。 */
+s.libraryStyleIds = (Array.isArray(s.libraryStyleIds) ? s.libraryStyleIds : [])
+  .filter((x) => typeof x === 'string' && x).slice(0, STYLE_LIMIT);
+let remembered = JSON.parse(store.getItem('artclaw-imagegen-remembered') || '{}');
+let canvases = [], styles = [], tools = [], toolDetails = {}, galleryJobs = [], liveJobs = [];
+let quotes = null, dirPresets = [], snapshotAt = null, styleCovers = {};
+let pinned = false, openT = null, closeT = null, modelOpen = false, styleOpen = false;
+let toolCat = '', toolId = '', toolQuery = '', toolDescOpen = false;
+let toolFav = [], toolValues = {};
+/* Local image slots: uploaded files live in memory; the bridge persists their bytes. */
+const toolUploads = new Map();
+let toolImageIndex = {}, toolUploadNote = '';
+try { toolFav = JSON.parse(store.getItem('artclaw-imagegen-toolfav') || '[]') || []; } catch { toolFav = []; }
+const pill = $('pill'), panel = $('panel');
+const catalog = () => s.platform === 'mori' ? MORI : ART;
+const currentModel = () => catalog().find((m) => m[0] === s.model) || catalog()[0];
+const isMori = () => s.platform === 'mori';
+
+/* ===== 本地快照：面板每次打开只读 assets/cache/panel-data.js，不连 MCP ===== */
+function applyCache() {
+  const pd = window.__ARTCLAW_PANEL_DATA__ || null;
+  const c = pd || window.__ARTCLAW_CACHE__ || null;
+  if (!c) {
+    $('cacheStatus').textContent = '未找到本地数据快照；请点「刷新快照」从 MCP 只读拉取。';
+    return;
+  }
+  const cr = c.canvasesResponse || {};
+  canvases = (cr.canvases || []).filter((x) => !x.deletedAt).map((x) => ({ id:x.id, name:x.name || String(x.id).slice(0, 8), updated:x.updatedAt, isDefault:cr.defaultCanvasId === x.id }));
+  styles = (c.stylesResponse || {}).styles || [];
+  tools = (c.smartToolsResponse || {}).tools || [];
+  toolDetails = (pd && pd.toolDetails) || {};
+  galleryJobs = (pd && pd.gallery && pd.gallery.jobs) || [];
+  liveJobs = (pd && pd.live && pd.live.jobs) || [];
+  quotes = (pd && pd.quotes) || null;
+  dirPresets = (pd && pd.dirs && pd.dirs.presets) || [];
+  styleCovers = (pd && pd.styleCovers) || {};
+  /* 用「数据抓取时间」而不是「聚合重建时间」：后者每次重建都会刷新，会掩盖真正的过期数据。 */
+  snapshotAt = (pd && pd.fetchedAt) || c.fetchedAt || (pd && pd.generatedAt) || null;
+  const when = snapshotAt ? new Date(snapshotAt).toLocaleString('zh-CN', { hour12:false }) : '未知时间';
+  const ageMs = snapshotAt ? Date.now() - new Date(snapshotAt).getTime() : NaN;
+  const ageH = Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / 3600000)) : null;
+  const age = ageH === null ? '' : (ageH < 1 ? '刚刚' : ageH < 24 ? ageH + ' 小时前' : Math.floor(ageH / 24) + ' 天前');
+  const stale = ageH !== null && ageH >= 48;
+  $('cacheStatus').classList.toggle('is-stale', stale);
+  $('cacheStatus').textContent = (stale ? '快照较旧，建议刷新 · ' : '')
+    + '数据抓取于 ' + when + (age ? '（' + age + '）' : '') + ' · ' + canvases.length + ' 画布 / ' + styles.length + ' 风格（'
+    + Object.keys(styleCovers).length + ' 张封面）/ '
+    + tools.length + ' 工具（' + Object.keys(toolDetails).length + ' 张工具卡）/ ' + galleryJobs.length + ' 条画廊 / '
+    + ((quotes && quotes.artclaw && quotes.artclaw.length) || 0) + ' 行价目表。面板不实时连 MCP；点上方「刷新快照」即可只读重拉并自动重载。';
+}
+function ago(iso) {
+  if (!iso) return '';
+  const d = Date.now() - new Date(iso).getTime();
+  if (d < 60000) return '刚刚改过';
+  if (d < 3600000) return Math.floor(d / 60000) + ' 分钟前改过';
+  if (d < 86400000) return Math.floor(d / 3600000) + ' 小时前改过';
+  if (d < 604800000) return Math.floor(d / 86400000) + ' 天前改过';
+  return String(iso).slice(5, 10);
+}
+function setOpen(v) { panel.classList.toggle('open', v); pill.setAttribute('aria-expanded', String(v)); }
+function openSoon(delay) { clearTimeout(closeT); clearTimeout(openT); openT = setTimeout(() => setOpen(true), delay || 140); }
+function closeSoon(delay) {
+  clearTimeout(openT); clearTimeout(closeT);
+  closeT = setTimeout(() => { if (pinned || panel.contains(document.activeElement)) return; setOpen(false); }, delay || 220);
+}
+function togglePin() {
+  pinned = !pinned;
+  $('pin').classList.toggle('on', pinned);
+  $('pin').textContent = pinned ? '已固定' : '固定';
+  if (pinned) { clearTimeout(closeT); setOpen(true); } else closeSoon(120);
+}
+pill.addEventListener('mouseenter', () => openSoon(140));
+pill.addEventListener('mouseleave', () => closeSoon(220));
+pill.addEventListener('focus', () => openSoon(0));
+pill.addEventListener('click', togglePin);
+pill.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePin(); }
+  if (e.key === 'Escape') { pinned = false; setOpen(false); }
+});
+panel.addEventListener('mouseenter', () => clearTimeout(closeT));
+panel.addEventListener('mouseleave', () => closeSoon(320));
+function closeView() {
+  if (WB_VIEW) {
+    try { window.wb.windows.close(); } catch (_) { try { window.close(); } catch (_) {} }
+    return;
+  }
+  pinned = false; $('pin').classList.remove('on'); $('pin').textContent = '固定'; setOpen(false);
+}
+$('close').addEventListener('click', closeView);
+$('pin').addEventListener('click', togglePin);
+document.addEventListener('keydown', (e) => {
+  if ($('aciToast').classList.contains('open') && e.key === 'Escape') { closeToast(); return; }
+  const lbOpen = $('lightbox').classList.contains('open');
+  if (lbOpen && e.key === 'ArrowLeft') { stepLightbox(-1); return; }
+  if (lbOpen && e.key === 'ArrowRight') { stepLightbox(1); return; }
+  if (e.key === 'Escape') {
+    if (lbOpen) { closeLightbox(); return; }
+    hideStylePeek();
+    $('toolSheet').classList.remove('open'); closeView();
+  }
+});
+
+/* ---- upstream-shaped controls ------------------------------------------- */
+function markActive(el, on) {
+  el.classList.toggle('is-active', on);
+  el.classList.toggle('on', on);
+  try { el.setAttribute('aria-selected', String(on)); } catch (_) {}
+}
+function shapeHTML(r) {
+  if (r === 'auto') return '<span class="aci-auto">A</span><span class="aci-cap">自动</span>';
+  return '<span class="aci-shape" style="aspect-ratio:' + r.replace(':', ' / ') + '"></span><span class="aci-cap">' + r + '</span>';
+}
+function pxClass(v) { return v === '1k' ? 'd1' : v === '2k' ? 'd2' : 'd3'; }
+function cells(id, values, active, kind, labels) {
+  const el = $(id); el.innerHTML = '';
+  values.forEach((v) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = String(v);
+    b.className = 'aci-cell' + (kind === 'tall' ? ' tall' : '');
+    markActive(b, String(v) === String(active));
+    if (kind === 'ratio') b.innerHTML = shapeHTML(v);
+    else if (kind === 'res') b.innerHTML = v === 'auto'
+      ? '<span class="aci-auto">A</span><span class="aci-cap">自动</span>'
+      : '<span class="aci-px ' + pxClass(v) + '"></span><span class="aci-cap">' + String(v).toUpperCase() + '</span>';
+    else b.innerHTML = '<span class="aci-cap">' + esc((labels && labels[v]) || String(v)) + '</span>';
+    el.appendChild(b);
+  });
+}
+function sliderHTML(values, active, labels, key) {
+  const idx = Math.max(0, values.indexOf(active));
+  const pct = values.length > 1 ? (idx / (values.length - 1)) * 100 : 0;
+  const cap = (labels && labels[active]) || String(active).toUpperCase();
+  return '<div class="aci-slider">' +
+    '<div class="aci-slider-top"><span class="aci-slider-val">' + esc(cap) + '</span></div>' +
+    '<div class="aci-rail"><div class="aci-rail-bg"></div><div class="aci-rail-fill" style="--aci-pct:' + pct + '%"></div>' +
+    '<input class="aci-range" type="range" min="0" max="' + (values.length - 1) + '" step="1" value="' + idx + '" data-key="' + key + '" aria-label="' + key + '"/></div>' +
+    '<div class="aci-ticks">' + values.map((v, i) => '<span class="' + (i === idx ? 'is-on' : '') + '">' + esc((labels && labels[v]) || String(v).toUpperCase()) + '</span>').join('') + '</div>' +
+    '</div>';
+}
+function clamp() {
+  const m = currentModel(); s.model = m[0];
+  if (!m[2].includes(s.ratio)) s.ratio = m[2].includes('auto') ? 'auto' : m[2][0];
+  if (!m[3].includes(s.resolution)) s.resolution = m[3].includes('auto') ? 'auto' : m[3][0];
+  if (isMori()) {
+    if (!m[4].length) s.quality = 'high';
+    else if (!m[4].includes(s.quality)) s.quality = m[4].includes('high') ? 'high' : m[4][0];
+  } else if (!m[4].includes(s.mode)) s.mode = m[4][0];
+}
+function renderCanvases() {
+  const el = $('canvasId'); el.innerHTML = '';
+  const first = document.createElement('option'); first.value = ''; first.textContent = '新建画布'; el.appendChild(first);
+  canvases.forEach((c) => {
+    const o = document.createElement('option'); o.value = c.id;
+    o.textContent = (c.name || c.id.slice(0, 8)) + ' · ' + ago(c.updated) + (c.isDefault ? ' · 默认' : '');
+    el.appendChild(o);
+  });
+  el.value = s.canvasId || '';
+  const pinnedNow = Boolean(s.canvasId);
+  $('canvasName').disabled = pinnedNow;
+  $('canvasName').classList.toggle('is-locked', pinnedNow);
+  const hit = canvases.find((c) => c.id === s.canvasId);
+  $('canvasName').value = pinnedNow ? (hit ? hit.name : '') : (s.canvasName || '');
+  $('canvasName').placeholder = pinnedNow ? '已钉住，切回「新建画布」才能改名' : '画布名，留空就用会话名';
+  $('canvasHint').textContent = pinnedNow ? '图会追加到这张画布；提交时自动读它最新的版本' : '钉住只改 id，不覆盖你为「新建」输入的名字。';
+}
+function renderModels() {
+  const m = currentModel();
+  $('modelTxt').textContent = m[1] + ' · ' + m[0];
+  $('modelBtn').classList.toggle('is-open', modelOpen);
+  const list = $('modelList');
+  list.classList.toggle('open', modelOpen);
+  list.innerHTML = catalog().map((row) => {
+    const on = row[0] === s.model;
+    return '<button type="button" class="aci-mitem' + (on ? ' is-active' : '') + '" data-model="' + esc(row[0]) + '" title="' + esc(row[0]) + '">' +
+      '<span class="aci-mitem-name">' + esc(row[1]) + '</span>' +
+      (on ? '<span class="aci-mitem-tick">✓</span>' : '') + '</button>';
+  }).join('');
+  list.querySelectorAll('[data-model]').forEach((b) => b.addEventListener('click', () => {
+    s.model = b.dataset.model; modelOpen = false; render();
+  }));
+  $('modelHint').textContent = isMori()
+    ? ('参考上限 ' + (m[0].includes('midjourney') ? 4 : 16) + ' 张 · ' + (m[4].length ? '质量档 ' + m[4].join('/') : '不吃质量参数'))
+    : '渠道只影响 artclaw，mori 没有这个维度';
+}
+/* 风格封面全部来自本地快照 cache/thumbs；没有封面就如实显示占位，不拿别的图冒充。 */
+function styleCover(id) { const hit = styleCovers[id]; return hit && hit.file ? hit.file : ''; }
+function clearImg(el) {
+  if (!el) return;
+  if (typeof el.removeAttribute === 'function') el.removeAttribute('src');
+  else el.src = '';
+}
+function stylePeekHint() {
+  const n = (s.libraryStyleIds || []).length ? 1 : 0;
+  return n
+    ? '已选 1 / 1 · 已满 1 个；点已选的可取消，其余已置灰'
+    : '已选 0 / 1 · 单选；点一行即可选用';
+}
+function hideStylePeek() {
+  const peek = $('stylePeek');
+  peek.classList.remove('open');
+  peek.classList.add('is-empty');
+  try { peek.setAttribute('aria-hidden', 'true'); } catch (_) {}
+  clearImg($('stylePeekImg'));
+  $('stylePeekImg').alt = '';
+  $('stylePeekName').textContent = '悬停预览';
+  $('stylePeekDesc').textContent = '把鼠标移到上面的风格名，这里显示真实封面，不会挡住列表文字。';
+  $('stylePeekTip').textContent = stylePeekHint();
+}
+function showStylePeek(style) {
+  const peek = $('stylePeek'), img = $('stylePeekImg'), file = styleCover(style.id);
+  peek.classList.add('open');
+  /* 本地快照没有封面时才走桥按需两跳拉取（磁盘缓存，绝不预热 77 条）。 */
+  const src = file || (BRIDGE_URL + '/styles/cover?styleId=' + encodeURIComponent(style.id));
+  peek.classList.toggle('is-empty', !file);
+  if (src) img.src = src; else clearImg(img);
+  img.onerror = () => { if (!file) { clearImg(img); peek.classList.add('is-empty'); } };
+  img.alt = style.name || '';
+  $('stylePeekName').textContent = style.name || String(style.id).slice(0, 8);
+  $('stylePeekDesc').textContent = style.description || '本地快照里没有这个风格的说明文字。';
+  const picked = (s.libraryStyleIds || []).includes(style.id);
+  const full = (s.libraryStyleIds || []).length >= STYLE_LIMIT;
+  $('stylePeekTip').textContent = (file ? '真实封面 · 本地快照 · ' : '封面按需加载 · ')
+    + (picked ? '已选中，点它可取消' : (full ? '已满 1 个，请先取消已选' : '单选：点一行即可选用'));
+  try { peek.setAttribute('aria-hidden', 'false'); } catch (_) {}
+}
+function renderStyles() {
+  const ids = (Array.isArray(s.libraryStyleIds) ? s.libraryStyleIds : []).slice(0, STYLE_LIMIT);
+  s.libraryStyleIds = ids;
+  const names = ids.map((id) => { const hit = styles.find((x) => x.id === id); return hit ? (hit.name || id.slice(0, 8)) : id.slice(0, 8); });
+  $('styleTxt').textContent = ids.length ? names.join(' · ') : (styles.length ? '不指定（平台默认观感）' : '读取风格库…');
+  $('styleBtn').classList.toggle('is-open', styleOpen);
+  $('styleListWrap').classList.toggle('open', styleOpen);
+  $('styleCount').textContent = stylePeekHint();
+  if (!styleOpen) hideStylePeek();
+  const q = $('styleSearch').value.trim().toLowerCase();
+  const list = styles.filter((x) => !q || String(x.name || '').toLowerCase().includes(q) || String(x.description || '').toLowerCase().includes(q));
+  $('styleList').innerHTML = list.slice(0, 60).map((x) => {
+    const on = ids.includes(x.id); const hasOne = ids.length >= STYLE_LIMIT;
+    const locked = hasOne && !on;
+    const cover = styleCover(x.id);
+    /* 上限 1：选中后其余置灰不可点并显示「已满 1 个」；点已选的取消。 */
+    return '<button type="button" class="aci-mitem' + (on ? ' is-active' : '') + '" data-id="' + esc(x.id) + '"'
+      + (locked ? ' disabled title="已满 1 个，请先取消已选风格"' : ' title="' + esc(x.description || x.name || '') + '"') + '>'
+      + (cover ? '<img class="aci-stycov" src="' + esc(cover) + '" alt="" loading="lazy" />'
+               : '<span class="aci-stycov aci-stycov-none"></span>')
+      + '<span class="aci-mitem-name">' + esc(x.name || x.id.slice(0, 8)) + '</span>'
+      + '<span class="aci-mitem-tag">' + (on ? '✓ 已选' : (locked ? '已满 1 个' : '')) + '</span></button>';
+  }).join('') + (ids.length ? '<button type="button" class="aci-mitem" id="styleClear"><span class="aci-mitem-name">清空已选风格</span></button>' : '')
+    + (styles.length === 0 ? '<div class="aci-tk-empty">风格库里还没有可用的风格</div>' : '');
+  $('styleList').querySelectorAll('.aci-mitem[data-id]').forEach((b) => {
+    const hit = styles.find((x) => x.id === b.dataset.id);
+    b.addEventListener('click', () => {
+      const id = b.dataset.id;
+      if (typeof id !== 'string' || !id) return;
+      const now = Array.isArray(s.libraryStyleIds) ? s.libraryStyleIds : [];
+      // 用户要求面板强制单选：点新的替换旧的，点已选的取消。
+      s.libraryStyleIds = now.includes(id) ? [] : [id];
+      hideStylePeek(); save(); render();
+    });
+    if (hit) {
+      b.addEventListener('mouseenter', () => showStylePeek(hit));
+      b.addEventListener('mouseleave', hideStylePeek);
+    }
+  });
+  const clear = $('styleClear'); if (clear) clear.addEventListener('click', () => { s.libraryStyleIds = []; hideStylePeek(); save(); render(); });
+}
+
+/* ===== 交接指令复制：独立窗口常拿不到 clipboard 权限，必须能手动复制全文 ===== */
+async function copyText(text) {
+  /* execCommand 必须留在点击的同步栈里才有权限，所以放在任何 await 之前。 */
+  try {
+    if (typeof document.execCommand === 'function') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      if (typeof ta.select === 'function') ta.select();
+      if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, text.length);
+      const ok = !!document.execCommand('copy');
+      try { if (document.body.removeChild) document.body.removeChild(ta); } catch (_) {}
+      if (ok) return true;
+    }
+  } catch (_) {}
+  /* 再试异步 clipboard API；两者都不可用时由 showHandoff 给出全文。 */
+  let nav = null;
+  try { nav = (typeof window !== 'undefined' && window.navigator) || (typeof navigator !== 'undefined' ? navigator : null); } catch (_) {}
+  try {
+    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+      await nav.clipboard.writeText(text);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+/* 明显的结果弹窗：一行 hint 太容易被忽略，成功/失败都弹一张居中卡片。 */
+let toastTimer = null;
+function closeToast() {
+  const t = $('aciToast');
+  t.classList.remove('open');
+  try { t.setAttribute('aria-hidden', 'true'); } catch (_) {}
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+}
+function showToast(kind, title, body) {
+  const t = $('aciToast');
+  t.classList.toggle('is-error', kind !== 'ok');
+  $('aciToastIcon').textContent = kind === 'ok' ? '✓' : '!';
+  $('aciToastTitle').textContent = title;
+  $('aciToastBody').textContent = body;
+  t.classList.add('open');
+  try { t.setAttribute('aria-hidden', 'false'); } catch (_) {}
+  /* 重开时重置 4.2s 进度条动画 */
+  const bar = $('aciToastTimer');
+  if (bar) { bar.style.animation = 'none'; try { void bar.offsetWidth; } catch (_) {} bar.style.animation = ''; }
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(closeToast, 4200);
+}
+function showHandoff(text, copied) {
+  /* 复制已经能直接成功：成功时只给一行提示，不再展开全文区、不再要求手动全选。
+     全文始终写进隐藏文本框，只在两种复制方式都失败时作为兜底展开。 */
+  const out = $('handoffOut');
+  out.value = text;
+  $('handoffWrap').classList.toggle('open', !copied);
+  $('toolHint').textContent = copied
+    ? '交接指令已复制，直接粘贴到对话发给 Agent 即可执行。'
+    : '这个窗口不允许写剪贴板：下方已给出完整交接指令，点一下文本框自动全选，再按 Ctrl+C 复制。';
+  if (copied) {
+    showToast('ok', '已复制交接指令', '直接粘贴到对话发给 Agent 即可执行。工具卡里也留了一份全文备用，不用再点全选。');
+  } else {
+    showToast('error', '复制失败，需要手动复制', '这个窗口不允许写剪贴板。下方已展开完整交接指令，点一下文本框自动全选，再按 Ctrl+C。');
+  }
+}
+
+/* ===== 智能工具：分类目录 → 工具列表 → 工具卡表单（全部来自本地快照） ===== */
+function toolGroups() {
+  const map = new Map();
+  tools.forEach((t) => {
+    const key = t.category || '其他';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(t);
+  });
+  return Array.from(map, ([key, rows]) => ({ key, rows }));
+}
+function visibleCheck(cond, vals) {
+  if (!cond) return true;
+  const list = cond.any || cond.all || [];
+  const test = (r) => {
+    const v = vals[r.fieldId];
+    if (r.operator === 'equals') return String(v) === String(r.value);
+    if (r.operator === 'notEquals') return String(v) !== String(r.value);
+    if (r.operator === 'truthy') return Boolean(v);
+    return true;
+  };
+  return cond.all ? list.every(test) : list.some(test);
+}
+function toolDefault(input) {
+  const d = input.defaultValue;
+  if (d !== undefined) return Array.isArray(d) ? d.slice() : d;
+  if (input.type === 'multiselect' || input.type === 'image') return [];
+  if (input.type === 'range' || input.type === 'number') return Number(input.min || 0);
+  return '';
+}
+function currentToolValues(t) {
+  if (!toolValues[t.id]) {
+    toolValues[t.id] = {};
+    (t.inputs || []).forEach((i) => { toolValues[t.id][i.id] = toolDefault(i); });
+  }
+  return toolValues[t.id];
+}
+function jsonRowsHTML(key, val, fieldId) {
+  const rows = [];
+  for (const [k, v] of Object.entries(val || {})) {
+    if (['version','analysis','source'].includes(k)) continue;
+    if (typeof v === 'boolean') rows.push('<div class="aci-tk-jsonrow"><span class="aci-tk-jsonkey" title="' + esc(k) + '">' + esc(k) + '</span><div class="aci-tk-jsonval"><button type="button" class="aci-tk-pick' + (v ? ' is-on' : '') + '" data-json-toggle="' + esc(k) + '" data-field="' + esc(fieldId) + '">' + (v ? '开' : '关') + '</button></div></div>');
+    else if (typeof v === 'number') rows.push('<div class="aci-tk-jsonrow"><span class="aci-tk-jsonkey" title="' + esc(k) + '">' + esc(k) + '</span><div class="aci-tk-jsonval"><input class="aci-tk-input" type="number" data-json-num="' + esc(k) + '" data-field="' + esc(fieldId) + '" value="' + v + '" /></div></div>');
+    else if (typeof v === 'string' || v === null) rows.push('<div class="aci-tk-jsonrow"><span class="aci-tk-jsonkey" title="' + esc(k) + '">' + esc(k) + '</span><div class="aci-tk-jsonval"><input class="aci-tk-input" type="text" data-json-str="' + esc(k) + '" data-field="' + esc(fieldId) + '" value="' + esc(v == null ? '' : v) + '" /></div></div>');
+  }
+  return rows.length ? '<div class="aci-tk-json">' + rows.join('') + '</div>' : '';
+}
+/* ===== Image slots: local snapshot assets + locally uploaded files ===== */
+function imageCandidates() {
+  const pd = window.__ARTCLAW_PANEL_DATA__ || {};
+  const out = [];
+  ((pd.gallery && pd.gallery.jobs) || []).forEach((job) => {
+    (job.items || []).forEach((it) => {
+      if (!it || !it.file || out.some((x) => x.id === it.file)) return;
+      out.push({ id: it.file, name: String(it.name || it.file), src: it.file, file: it.file, kind: 'snapshot', persisted: true });
+    });
+  });
+  toolUploads.forEach((u) => out.push({
+    id: u.id, name: u.name, src: u.src, file: u.file, kind: 'upload', persisted: u.persisted,
+  }));
+  return out;
+}
+function showToolPeek(field, id) {
+  const hit = (toolImageIndex[field] || []).find((x) => x.id === id);
+  if (!hit || !hit.src) return;
+  const box = $('toolPeek_' + field), img = $('toolPeekImg_' + field), name = $('toolPeekName_' + field);
+  if (!box || !img || !name) return;
+  img.src = hit.src; img.alt = hit.name;
+  name.textContent = hit.kind === 'upload'
+    ? hit.name + (hit.persisted ? '（本地上传 · 已落盘）' : '（本地上传 · 未落盘）')
+    : hit.name + '（本地快照缩略图）';
+  box.classList.remove('is-empty');
+  box.classList.add('open');
+}
+function hideToolPeek(field) {
+  const box = $('toolPeek_' + field), img = $('toolPeekImg_' + field), name = $('toolPeekName_' + field);
+  if (!box || !img || !name) return;
+  clearImg(img); img.alt = '';
+  name.textContent = '悬停任一图片名查看缩略图';
+  box.classList.add('is-empty'); box.classList.remove('open');
+}
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (typeof FileReader !== 'function') return reject(new Error('FileReader unavailable'));
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsDataURL(file);
+  });
+}
+async function bridgeUpload(name, dataUrl) {
+  if (READ_ONLY) return null;
+  try {
+    const res = await fetch(BRIDGE_URL + '/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-ArtClaw-Token': BRIDGE_TOKEN },
+      body: JSON.stringify({ name, dataUrl }),
+    });
+    if (!res.ok) return null;
+    const value = typeof res.json === 'function' ? await res.json() : null;
+    return value && value.ok && value.file ? value : null;
+  } catch (_) { return null; }
+}
+async function uploadImages(event, input) {
+  const field = input.dataset.uploadfield;
+  const d = toolDetails[toolId] || tools.find((x) => x.id === toolId) || {};
+  const def = (d.inputs || []).find((i) => i.id === field) || {};
+  const max = Math.max(1, Number(def.maxImages) || 1);
+  const vals = currentToolValues(d);
+  const files = Array.from((event && event.target && event.target.files) || []);
+  if (event && event.target) event.target.value = '';
+  if (!files.length) return;
+  const picked = (Array.isArray(vals[field]) ? vals[field] : []).slice(0, max);
+  const room = max === 1 ? 1 : Math.max(0, max - picked.length);
+  if (!room) {
+    toolUploadNote = '图片槽已满（' + max + ' 张）：先移除一张再上传。';
+    renderToolForm();
+    return;
+  }
+  const added = [];
+  let skipped = 0, unpersisted = 0;
+  for (const file of files.slice(0, room)) {
+    if (Number(file.size || 0) > 8 * 1024 * 1024) { skipped += 1; continue; }
+    let dataUrl = '';
+    try { dataUrl = await readFileAsDataUrl(file); } catch (_) { skipped += 1; continue; }
+    if (!/^data:image\/(png|jpeg|webp);base64,/.test(dataUrl)) { skipped += 1; continue; }
+    const id = 'upload:' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    const up = { id, name: String(file.name || 'upload.png'), src: dataUrl, file: '', persisted: false };
+    const saved = await bridgeUpload(up.name, dataUrl);
+    if (saved && saved.file) { up.file = saved.file; up.persisted = true; }
+    else unpersisted += 1;
+    toolUploads.set(id, up);
+    added.push(id);
+  }
+  if (added.length) {
+    // Upstream DSH: a single-image slot REPLACES its value; multi slots append up to maxImages.
+    vals[field] = max > 1 ? picked.concat(added).slice(0, max) : [added[0]];
+  }
+  const bits = ['已上传 ' + added.length + ' 张' + (max === 1 ? '（单图槽：自动替换上一张）' : '（本槽上限 ' + max + '）')];
+  if (unpersisted) bits.push(READ_ONLY ? '只读预览：图片只在面板内存里，不会落盘' : '参数桥未启动：图片未落盘，交接指令会提示在对话里重新附图');
+  if (skipped) bits.push(skipped + ' 张被跳过（仅 PNG/JPEG/WebP，单张 ≤8MB）');
+  toolUploadNote = bits.join('；') + '。';
+  renderToolForm();
+}
+function toolHandoffText(d, vals) {
+  const t = tools.find((x) => x.id === toolId) || {};
+  const title = d.title || t.title || toolId;
+  const lines = ['使用智能工具「' + title + '」（' + toolId + '）生图。', '参数：', '```json', JSON.stringify(vals, null, 2), '```'];
+  const slots = (d.inputs || []).filter((i) => i.type === 'image');
+  if (slots.length) {
+    lines.push('', '图片槽（按工具定义的 maxImages 上限）：');
+    slots.forEach((i) => {
+      const ids = Array.isArray(vals[i.id]) ? vals[i.id] : [];
+      const cands = toolImageIndex[i.id] || imageCandidates();
+      lines.push('- ' + (i.label || i.id) + ' [' + i.id + '] 上限 ' + (Number(i.maxImages) || 1) + ' 张：');
+      if (!ids.length) { lines.push('    （空）'); return; }
+      ids.forEach((id) => {
+        const c = cands.find((x) => x.id === id);
+        if (!c) { lines.push('    ⚠ 未知图片 ' + id); return; }
+        if (c.kind === 'upload' && c.persisted) lines.push('    本地上传：' + c.file + '（Agent 请读取后转 dataUrl 传给 mori_import_image）');
+        else if (c.kind === 'upload') lines.push('    ⚠ 未落盘：' + c.name + '（参数桥不可用，请让用户在对话里重新附图）');
+        else lines.push('    本地快照缩略图：' + c.file + '（仅作参考）');
+      });
+    });
+  }
+  return lines.join('\n');
+}
+function toolFieldHTML(input, vals) {
+  if (!input || typeof input.id !== 'string' || !visibleCheck(input.visibleWhen, vals)) return '';
+  const v = vals[input.id];
+  const label = '<span class="aci-tk-label">' + esc(input.label || input.id) + (input.required ? '<span class="aci-tk-req"> *</span>' : '') + '</span>';
+  const hint = input.description ? '<div class="aci-tk-hint">' + esc(input.description) + '</div>' : '';
+  const fid = 'data-field="' + esc(input.id) + '"';
+  let control = '';
+  const type = input.type || 'text';
+  if (type === 'image') {
+    const slotId = esc(input.id);
+    const max = Math.max(1, Number(input.maxImages) || 1);
+    const candidates = imageCandidates();
+    toolImageIndex[input.id] = candidates;
+    const byId = (id) => candidates.find((c) => c.id === id);
+    const chosen = (Array.isArray(v) ? v : []).filter((id) => byId(id)).slice(0, max);
+    // A one-image slot always stays editable: picking/uploading another image
+    // REPLACES the current one. Only genuine multi-image slots lock when full.
+    const full = max > 1 && chosen.length >= max;
+    const chosenHTML = chosen.map((id) => {
+      const c = byId(id);
+      return '<button type="button" class="aci-tk-pick is-on" data-imgremove="' + esc(id) + '"'
+        + ' data-slotfield="' + slotId + '" data-peek="' + esc(id) + '" data-peekfield="' + slotId + '"'
+        + ' title="点一下移除 · ' + esc(c.name) + '">' + esc(c.name.slice(0, 14)) + ' ×</button>';
+    }).join('');
+    const uploadHTML = '<label class="aci-tk-upload' + (full ? ' is-off' : '') + '"'
+      + ' title="从本机选一张 PNG/JPEG/WebP（单张 ≤8MB）">＋ 上传本地图'
+      + '<input type="file" accept="image/png,image/jpeg,image/webp" data-uploadfield="' + slotId + '"'
+      + (max > 1 ? ' multiple' : '') + (full ? ' disabled' : '') + ' style="display:none" /></label>';
+    const restHTML = candidates.filter((c) => !chosen.includes(c.id)).slice(0, 12).map((c) =>
+      '<button type="button" class="aci-tk-pick" data-imgpick="' + esc(c.id) + '"'
+      + ' data-slotfield="' + slotId + '" data-peek="' + esc(c.id) + '" data-peekfield="' + slotId + '"'
+      + (full ? ' disabled' : '') + ' title="' + esc(c.name) + '">' + esc(c.name.slice(0, 12)) + '</button>').join('');
+    control = '<div class="aci-tk-imgslot" ' + fid + '>'
+      + '<div class="aci-tk-picks">' + chosenHTML + uploadHTML + '</div>'
+      + (restHTML ? '<div class="aci-tk-more">' + restHTML + '</div>' : '')
+      + '<div class="aci-tk-slotpeek is-empty" id="toolPeek_' + slotId + '">'
+      + '<img class="aci-tk-slotpeek-img" id="toolPeekImg_' + slotId + '" alt="" />'
+      + '<div class="aci-tk-slotpeek-body"><div class="aci-tk-slotpeek-name" id="toolPeekName_' + slotId + '">悬停任一图片名查看缩略图</div>'
+      + '<div class="aci-tk-slotpeek-cap">预览固定在图片槽下方，不会盖住表单文字</div></div></div>'
+      + '<div class="aci-tk-hint">本槽上限 ' + max + ' 张（工具定义）· 已选 ' + chosen.length + '/' + max
+      + (max === 1 ? ' · 再选一张会替换当前图' : ' · 满额后不可再加')
+      + ' · 点已选图片可移除 · 上传按钮可选本机图片</div>'
+      + '</div>';
+  } else if (type === 'select') {
+    control = '<select class="aci-sel" ' + fid + '>' + (input.options || []).map((o) =>
+      '<option value="' + esc(o) + '"' + (String(v) === String(o) ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+  } else if (type === 'multiselect') {
+    const chosen = Array.isArray(v) ? v : [];
+    control = '<div class="aci-tk-picks">' + (input.options || []).map((o) =>
+      '<button type="button" class="aci-tk-pick' + (chosen.includes(o) ? ' is-on' : '') + '" data-pick="' + esc(o) + '" ' + fid + '>' + esc(o) + '</button>').join('') + '</div>'
+      + ((input.presets || []).length ? '<div class="aci-tk-picks">' + input.presets.map((p, i) =>
+          '<button type="button" class="aci-tk-preset" data-preset="' + i + '" ' + fid + '>' + esc(p.label) + '</button>').join('') + '</div>' : '');
+  } else if (type === 'range') {
+    const num = Number(v == null ? (input.min || 0) : v);
+    control = '<div class="aci-tk-jsonrange"><input class="aci-range" type="range" min="' + (input.min || 0) + '" max="' + (input.max || 100) + '" step="' + (input.step || 1) + '" value="' + num + '" data-range="1" ' + fid + ' /><span class="aci-tk-jsonpct">' + num + '%</span></div>';
+  } else if (type === 'number') {
+    control = '<input class="aci-tk-input" type="number" min="' + (input.min != null ? input.min : '') + '" max="' + (input.max != null ? input.max : '') + '" value="' + esc(v) + '" data-num="1" ' + fid + ' />';
+  } else if (type === 'boolean') {
+    control = '<button type="button" class="aci-tk-pick' + (v ? ' is-on' : '') + '" data-bool="1" ' + fid + '>' + (v ? '开' : '关') + '</button>';
+  } else if (type === 'textarea') {
+    const raw = String(v == null ? '' : v);
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (_) {}
+    const isJson = parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length >= 2;
+    control = '<textarea class="aci-tk-area" data-text="1" ' + fid + ' placeholder="' + esc(input.placeholder || '') + '">' + esc(raw) + '</textarea>'
+      + (isJson ? jsonRowsHTML(input.id, parsed, input.id) : '');
+  } else {
+    control = '<input class="aci-tk-input" type="text" value="' + esc(v == null ? '' : v) + '" data-text="1" ' + fid + ' placeholder="' + esc(input.placeholder || '') + '" />';
+  }
+  return '<div class="aci-tk-field">' + label + control + hint + '</div>';
+}
+function renderToolForm() {
+  const t = tools.find((x) => x.id === toolId);
+  const d = toolDetails[toolId] || t || {};
+  const inputs = d.inputs || [];
+  const vals = currentToolValues(d);
+  toolImageIndex = {};
+  const desc = String(d.description || t && t.description || '');
+  const wrap = $('toolFormWrap'), host = $('toolForm');
+  $('toolListWrap').style.display = 'none';
+  wrap.style.display = '';          // 清掉可能残留的内联 display:none
+  wrap.classList.add('open');
+  $('toolSheetTitle').textContent = d.title || t && t.title || '工具卡';
+  $('toolHint').textContent = '表单来自本地快照；填好后生成交接指令，真正执行由对话里的 Agent 完成。';
+  host.innerHTML =
+    '<div class="aci-tk-tooltitle">' + esc(d.title || t && t.title || toolId) + '</div>' +
+    (desc ? '<div class="aci-tk-desc' + (toolDescOpen ? ' is-open' : '') + '"><div class="aci-tk-desctext">' + esc(desc) + '</div>'
+      + (desc.length > 180 ? '<button type="button" class="aci-tk-descmore" id="toolDescMore">' + (toolDescOpen ? '收起' : '展开全文') + '</button>' : '') + '</div>' : '') +
+    (d.settings ? '<div class="aci-tk-hint">工具自带参数：' + esc([d.settings.model, d.settings.aspect, d.settings.resolution, d.settings.quality, (d.settings.count || 1) + '张'].filter(Boolean).join(' · ')) + (d.settingsEditable ? '（可覆盖）' : '（面板参数不生效）') + '</div>' : '') +
+    (inputs.some((i) => i.type === 'image')
+      ? '<div class="aci-tk-hint aci-tk-uploadnote">' + esc(toolUploadNote || '图片槽支持本机上传（PNG/JPEG/WebP，单张 ≤8MB）；上传后由参数桥落到 artclaw-imagegen/uploads/，交接指令会带上路径。悬停图片名可看缩略图。') + '</div>'
+      : '') +
+    (inputs.length ? inputs.map((i) => toolFieldHTML(i, vals)).join('') : '<div class="aci-tk-empty">本地快照里没有这张工具卡的表单字段</div>') +
+    '<div class="aci-tk-formactions">' +
+      '<button type="button" class="aci-mini aci-primary" id="toolHandoff">生成交接指令</button>' +
+      '<button type="button" class="aci-mini" id="toolFormBack">‹ 返回工具列表</button>' +
+    '</div>';
+  const more = $('toolDescMore'); if (more) more.addEventListener('click', () => { toolDescOpen = !toolDescOpen; renderToolForm(); });
+  const back = $('toolFormBack'); if (back) back.addEventListener('click', () => { toolId = ''; renderTools(); });
+  const handoff = $('toolHandoff'); if (handoff) handoff.addEventListener('click', async () => {
+    const text = toolHandoffText(d, vals);
+    showHandoff(text, await copyText(text));
+  });
+  host.querySelectorAll('[data-field]').forEach((el) => {
+    const id = el.dataset.field;
+    el.addEventListener('input', () => {
+      if (el.dataset.text !== undefined) vals[id] = el.value;
+      else if (el.dataset.num !== undefined || el.dataset.range !== undefined) vals[id] = Number(el.value);
+      else if (el.dataset.jsonStr !== undefined || el.dataset.jsonNum !== undefined) {
+        try {
+          const cur = JSON.parse(String(vals[id] || '{}'));
+          cur[el.dataset.jsonStr || el.dataset.jsonNum] = el.dataset.jsonNum !== undefined ? Number(el.value) : el.value;
+          vals[id] = JSON.stringify(cur);
+        } catch (_) {}
+      }
+      if (el.dataset.range !== undefined) {
+        const pct = el.parentElement && el.parentElement.querySelector('.aci-tk-jsonpct');
+        if (pct) pct.textContent = el.value + '%';
+      }
+    });
+    el.addEventListener('change', () => {
+      if (el.tagName === 'SELECT') vals[id] = el.value;
+      else if (el.dataset.text !== undefined) vals[id] = el.value;
+      else if (el.dataset.num !== undefined || el.dataset.range !== undefined) vals[id] = Number(el.value);
+      renderToolForm();
+    });
+    el.addEventListener('click', () => {
+      if (el.dataset.pick !== undefined || el.dataset.img !== undefined) {
+        const key = el.dataset.pick !== undefined ? el.dataset.pick : el.dataset.img;
+        const arr = Array.isArray(vals[id]) ? vals[id] : [];
+        vals[id] = arr.includes(key) ? arr.filter((x) => x !== key) : arr.concat(key);
+        renderToolForm();
+      } else if (el.dataset.preset !== undefined) {
+        const preset = (inputs.find((i) => i.id === id) || {}).presets || [];
+        const p = preset[Number(el.dataset.preset)];
+        if (p) { vals[id] = (p.values || []).slice(); renderToolForm(); }
+      } else if (el.dataset.bool !== undefined) { vals[id] = !vals[id]; renderToolForm(); }
+      else if (el.dataset.jsonToggle !== undefined) {
+        try {
+          const cur = JSON.parse(String(vals[id] || '{}'));
+          cur[el.dataset.jsonToggle] = !cur[el.dataset.jsonToggle];
+          vals[id] = JSON.stringify(cur);
+        } catch (_) {}
+        renderToolForm();
+      }
+    });
+  });
+  /* Image-slot interactions: single-slot semantics come from input.maxImages. */
+  host.querySelectorAll('[data-imgpick]').forEach((b) => b.addEventListener('click', () => {
+    const field = b.dataset.slotfield, id = b.dataset.imgpick;
+    const def = inputs.find((i) => i.id === field) || {};
+    const max = Math.max(1, Number(def.maxImages) || 1);
+    const arr = Array.isArray(vals[field]) ? vals[field].slice(0, max) : [];
+    vals[field] = max > 1 ? arr.concat(id).slice(0, max) : [id];
+    hideToolPeek(field);
+    renderToolForm();
+  }));
+  host.querySelectorAll('[data-imgremove]').forEach((b) => b.addEventListener('click', () => {
+    const field = b.dataset.slotfield, id = b.dataset.imgremove;
+    vals[field] = (Array.isArray(vals[field]) ? vals[field] : []).filter((x) => x !== id);
+    hideToolPeek(field);
+    renderToolForm();
+  }));
+  host.querySelectorAll('[data-peek]').forEach((b) => {
+    b.addEventListener('mouseenter', () => showToolPeek(b.dataset.peekfield, b.dataset.peek));
+    b.addEventListener('mouseleave', () => hideToolPeek(b.dataset.peekfield));
+  });
+  host.querySelectorAll('[data-uploadfield]').forEach((inp) => {
+    inp.addEventListener('change', (e) => { void uploadImages(e, inp); });
+  });
+}
+function renderTools() {
+  $('toolCount').textContent = String(tools.length);
+  $('toolEntryCount').textContent = String(tools.length);
+  const q = toolQuery.trim().toLowerCase();
+  const groups = toolGroups();
+  const favorites = tools.filter((t) => toolFav.includes(t.id));
+  const list = $('toolList');
+  if (toolId) { renderToolForm(); return; }
+  $('toolListWrap').style.display = '';
+  $('toolFormWrap').style.display = 'none';
+  $('toolFormWrap').classList.remove('open');
+  $('toolSheetTitle').textContent = '智能工具';
+  $('toolHint').textContent = '点工具名进入工具卡；表单填好后可生成交接指令，真正执行由对话里的 Agent 完成。';
+  const rowButton = (row) =>
+    '<div class="aci-tk-rowwrap"><button type="button" class="aci-tk-row" data-open="' + esc(row.id) + '">' +
+      '<span class="aci-tk-rowtitle">' + esc(row.title || row.name || row.id) + '</span>' +
+      '<span class="aci-tk-rowdesc">' + esc(row.description || row.category || '') + '</span></button>' +
+    '<button type="button" class="aci-tk-star' + (toolFav.includes(row.id) ? ' is-on' : '') + '" data-fav="' + esc(row.id) + '" title="收藏">' + (toolFav.includes(row.id) ? '★' : '☆') + '</button></div>';
+  const catCard = (key, label, count) => '<button type="button" class="aci-tk-cat" data-cat="' + esc(key) + '"><span class="aci-tk-cattitle">' + esc(label) + '</span><span class="aci-tk-catcount">' + count + '</span></button>';
+  let html = '';
+  if (q) {
+    const hits = tools.filter((t) => String(t.title || t.name || '').toLowerCase().includes(q) || String(t.description || '').toLowerCase().includes(q));
+    html = hits.length ? hits.map(rowButton).join('') : '<div class="aci-tk-empty">没有匹配的工具</div>';
+  } else if (toolCat === '') {
+    html = '<div class="aci-tk-cats">' + catCard('__fav__', '★ 收藏', favorites.length) + groups.map((g) => catCard(g.key, g.key, g.rows.length)).join('') + '</div>';
+  } else {
+    const rows = toolCat === '__fav__' ? favorites : (groups.find((g) => g.key === toolCat) || { rows: [] }).rows;
+    html = '<button type="button" class="aci-tk-back" id="toolCatBack">‹ 全部工具</button>'
+      + (rows.length ? rows.map(rowButton).join('') : '<div class="aci-tk-empty">这个分组里还没有工具</div>');
+  }
+  list.innerHTML = html;
+  list.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { toolCat = b.dataset.cat; renderTools(); }));
+  list.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { toolId = b.dataset.open; toolDescOpen = false; renderTools(); }));
+  list.querySelectorAll('[data-fav]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.fav;
+    toolFav = toolFav.includes(id) ? toolFav.filter((x) => x !== id) : toolFav.concat(id);
+    store.setItem('artclaw-imagegen-toolfav', JSON.stringify(toolFav));
+    renderTools();
+  }));
+  const back = $('toolCatBack'); if (back) back.addEventListener('click', () => { toolCat = ''; renderTools(); });
+}
+
+/* ===== 画廊 / live 进度 / 报价卡：全部读本地快照 ===== */
+let lightboxList = [], lightboxIdx = 0;
+function paintLightbox() {
+  const it = lightboxList[lightboxIdx] || {};
+  $('lightboxImg').src = it.file || '';
+  $('lightboxImg').alt = it.name || '本地快照图片';
+  $('lightboxCap').textContent = (it.name || '本地快照图片') + ' · ' + (lightboxIdx + 1) + '/' + lightboxList.length
+    + ' · 点空白处或按 Esc 关闭';
+  const many = lightboxList.length > 1;
+  $('lightboxPrev').disabled = !many;
+  $('lightboxNext').disabled = !many;
+}
+function openLightbox(jobIdx, itemIdx) {
+  const job = galleryJobs[jobIdx] || {};
+  lightboxList = (job.items || []).filter((x) => x && x.file);
+  if (!lightboxList.length) return;
+  const hit = lightboxList.findIndex((x) => Number(x.index) === itemIdx);
+  lightboxIdx = hit < 0 ? 0 : hit;
+  $('lightbox').classList.add('open');
+  try { $('lightbox').setAttribute('aria-hidden', 'false'); } catch (_) {}
+  paintLightbox();
+}
+function closeLightbox() {
+  $('lightbox').classList.remove('open');
+  try { $('lightbox').setAttribute('aria-hidden', 'true'); } catch (_) {}
+}
+function stepLightbox(delta) {
+  if (lightboxList.length < 2) return;
+  lightboxIdx = (lightboxIdx + delta + lightboxList.length) % lightboxList.length;
+  paintLightbox();
+}
+function renderGallery() {
+  const host = $('galleryJobs');
+  if (!galleryJobs.length) { host.innerHTML = '<span class="aci-empty">还没有出图记录。开启后对我说一句要画什么就行。</span>'; return; }
+  host.innerHTML = galleryJobs.map((job, jobIdx) => {
+    const items = job.items || [];
+    const total = Math.min(4, Math.max(job.count || items.length || 1, items.length));
+    const slots = [];
+    for (let i = 0; i < total; i += 1) {
+      const it = items.find((x) => Number(x.index) === i);
+      slots.push(it && it.file
+        ? '<img class="aci-thumb" src="' + esc(it.file) + '" alt="#' + (i + 1) + '" title="点开放大 · ' + esc(it.name || '') + '" loading="lazy"'
+          + ' data-full="' + esc(it.file) + '" data-job="' + jobIdx + '" data-idx="' + i + '"'
+          + ' onerror="this.className=\'aci-thumb slot\';this.removeAttribute(\'src\');this.textContent=\'' + (i + 1) + '\'" />'
+        : '<div class="aci-thumb slot">' + (i + 1) + '</div>');
+    }
+    const label = job.status === 'running' ? '生成中' : job.status === 'failed' ? '失败' : '已完成';
+    const cls = job.status === 'failed' ? ' is-failed' : job.status === 'done' ? ' is-done' : '';
+    return '<div class="aci-job"><div class="aci-job-top"><span class="aci-job-prompt" title="' + esc(job.prompt || '') + '">' + esc(job.prompt || job.jobId) + '</span>'
+      + '<span class="aci-job-state' + cls + '">' + label + ' ' + items.length + '/' + (job.count || total) + '</span></div>'
+      + '<div class="aci-thumbs">' + slots.join('') + '</div></div>';
+  }).join('');
+  host.querySelectorAll('[data-full]').forEach((el) => el.addEventListener('click', () => {
+    openLightbox(Number(el.dataset.job), Number(el.dataset.idx));
+  }));
+}
+function renderLive() {
+  const host = $('liveBar');
+  if (!liveJobs.length) { host.innerHTML = ''; return; }
+  host.innerHTML = liveJobs.map((j) => {
+    const done = Number(j.done || 0), total = Number(j.count || 1);
+    const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+    return '<div class="aci-live-inline"><div class="aci-live-meta"><span class="aci-live-count">' + done + '/' + total + ' 张</span>'
+      + '<span class="aci-live-label">' + esc(j.prompt || j.jobId || '生成中') + ' · 本地快照进度，非实时</span></div>'
+      + '<div class="aci-rail"><div class="aci-rail-fill" style="width:' + pct + '%"></div></div></div>';
+  }).join('');
+}
+function renderQuote() {
+  const card = $('quoteCard'), body = $('quoteBody');
+  if (isMori() || !quotes || !quotes.artclaw || !quotes.artclaw.length) { card.style.display = 'none'; return; }
+  const row = quotes.artclaw.find((r) => r.id === s.model);
+  const prices = row && row.prices && row.prices[s.mode];
+  const unit = prices ? (prices[s.resolution] != null ? prices[s.resolution] : prices.auto) : null;
+  card.style.display = '';
+  body.innerHTML = unit != null
+    ? '<div><div class="aci-quote-main">≈ ' + (unit * s.count) + ' 积分</div><div class="aci-quote-sub">'
+      + esc(row.label) + ' · ' + esc(s.resolution.toUpperCase()) + ' · ' + esc(s.mode === 'quality' ? '官方快速' : '低价慢速') + ' · ' + unit + ' / 张 × ' + s.count + '</div></div>'
+      + '<div class="aci-quote-sub">本地价目表预估<br>不是实时报价</div>'
+    : '<div class="aci-quote-sub">当前组合在本地价目表里没有对应单价，出图前 Agent 会先报价。</div>';
+}
+function setDirHint(text) { const el = $('dirHint'); if (el) el.textContent = text; }
+function renderDirs() {
+  const host = $('dirPresets');
+  if (!dirPresets.length) { host.innerHTML = ''; return; }
+  host.innerHTML = dirPresets.map((d) => '<button type="button" class="aci-dirchip' + (s.saveDir === d.path ? ' is-active' : '') + '" data-dir="' + esc(d.path) + '" title="' + esc(d.path) + '">' + esc(d.label || d.path) + '</button>').join('');
+  host.querySelectorAll('[data-dir]').forEach((b) => b.addEventListener('click', () => {
+    s.saveDir = b.dataset.dir; $('saveDir').value = s.saveDir;
+    renderDirs(); refreshSummary();   // 列表保持展开，选中项高亮，给用户可见反馈
+    setDirHint('已切换为 ' + s.saveDir + '；参数桥会同步给 Agent，下一次生图落到这里。');
+  }));
+}
+
+/* ===== 参数同步桥：把面板改动写入工作区 panel-state.json ===== */
+const BRIDGE_URL = 'http://127.0.0.1:17823';
+const BRIDGE_TOKEN = 'artclaw-imagegen-bridge-v1';
+let syncTimer = null, pendingPatch = null, bridgeOnline = false;
+function setSync(text, color) {
+  const el = document.getElementById('sync');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color;
+}
+function panelPatch(src) {
+  return {
+    platform: src.platform, policy: src.policy, model: src.model,
+    ratio: src.ratio, resolution: src.resolution, mode: src.mode,
+    quality: src.quality, count: src.count, maxEstimatedCost: src.maxEstimatedCost,
+    canvasId: src.canvasId, canvasName: src.canvasName,
+    libraryStyleIds: (Array.isArray(src.libraryStyleIds) ? src.libraryStyleIds : []).slice(0, STYLE_LIMIT),
+    saveDir: src.saveDir || '',
+  };
+}
+async function bridgeFetch(path, options) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+  try {
+    const opts = Object.assign({}, options || {});
+    if (ctrl) opts.signal = ctrl.signal;
+    const res = await fetch(BRIDGE_URL + path, opts);
+    return !!res.ok;
+  } catch (_) { return false; }
+  finally { if (timer) clearTimeout(timer); }
+}
+async function flushSync() {
+  if (!pendingPatch) return;
+  const ok = await bridgeFetch('/state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-ArtClaw-Token': BRIDGE_TOKEN },
+    body: JSON.stringify({ patch: pendingPatch })
+  });
+  bridgeOnline = ok;
+  if (ok) { pendingPatch = null; setSync('已同步', '#33cc7f'); }
+  else setSync('未连接 · 待同步', '#ff9b9b');
+}
+function queueSync(src) {
+  pendingPatch = panelPatch(src);
+  setSync('同步中…', '#f0b45f');
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(flushSync, 200);
+}
+async function pingBridge() {
+  const ok = await bridgeFetch('/ping');
+  bridgeOnline = ok;
+  if (ok && pendingPatch) await flushSync();
+  else if (!ok) setSync('未连接 · 待同步', '#ff9b9b');
+  else setSync('已同步', '#33cc7f');
+}
+setInterval(pingBridge, 4000);
+function save() { store.setItem('artclaw-imagegen-panel', JSON.stringify(s)); store.setItem('artclaw-imagegen-remembered', JSON.stringify(remembered)); queueSync(s); }
+function refreshSummary() {
+  clamp();
+  const m = currentModel();
+  const q = isMori() ? (m[4].length ? QLABEL[s.quality] : '高') : (s.mode === 'quality' ? '官方快速' : '低价慢速');
+  pill.classList.toggle('is-on', s.policy !== 'off');
+  $('pillLabel').textContent = isMori() ? 'mori 生图' : 'artclaw 生图';
+  $('pillPolicy').textContent = POLICY_NAME[s.policy];
+  $('pillText').textContent = isMori()
+    ? (String(s.resolution).toUpperCase() + ' · ' + s.ratio + ' · ' + q + ' · ' + s.count + '张')
+    : (m[1] + ' · ' + s.ratio + ' · ' + String(s.resolution).toUpperCase() + ' · ×' + s.count);
+  $('summary').textContent = isMori()
+    ? (String(s.resolution).toUpperCase() + ' · ' + s.ratio + ' · ' + q + ' · ' + s.count + '张')
+    : (m[1] + ' · ' + s.ratio + ' · ' + String(s.resolution).toUpperCase() + ' · ' + q + ' · ×' + s.count);
+  renderQuote();
+  save();
+}
+function render() {
+  clamp();
+  const mori = isMori();
+  document.body.classList.toggle('is-mori', mori);
+  $('dock').classList.toggle('is-mori', mori);
+  panel.classList.toggle('is-mori', mori);
+  $('title').textContent = mori ? 'mori 生图参数' : 'artclaw 生图参数';
+  panel.setAttribute('aria-label', mori ? 'mori 生图参数' : 'artclaw 生图参数');
+  $('platHint').textContent = mori ? '画布协作 + 智能工具，按点数计费' : '低价慢速 + 官方快速双通道，按积分计费';
+  $('policyHint').textContent = POLICY_HINT[s.policy] || '';
+  ['platform','policy'].forEach((id) => $(id).querySelectorAll('button').forEach((b) => markActive(b, b.dataset.v === s[id])));
+  panel.classList.toggle('is-locked', s.policy === 'auto');
+  $('lockedHint').style.display = s.policy === 'auto' ? '' : 'none';
+
+  renderModels();
+  const m = currentModel();
+  cells('ratio', m[2], s.ratio, 'ratio');
+  const resEl = $('resolution');
+  resEl.className = mori ? 'aci-slider-host' : 'aci-grid';
+  if (mori) resEl.innerHTML = sliderHTML(m[3], s.resolution, null, 'resolution');
+  else cells('resolution', m[3], s.resolution, 'res');
+  const qEl = $('quality');
+  const hasQuality = mori && m[4].length > 0;
+  qEl.className = hasQuality ? 'aci-slider-host' : '';
+  if (hasQuality) qEl.innerHTML = sliderHTML(m[4], s.quality, QLABEL, 'quality');
+  else qEl.innerHTML = '';
+  $('qualityField').style.display = hasQuality ? '' : 'none';
+  $('channelField').style.display = mori ? 'none' : '';
+  ['mode','count'].forEach((id) => $(id).querySelectorAll('button').forEach((b) => markActive(b, String(b.dataset.v) === String(s[id]))));
+  $('moriCanvas').style.display = mori ? '' : 'none';
+  $('stylesField').style.display = mori ? '' : 'none';
+  $('toolsEntry').style.display = mori ? '' : 'none';
+  $('quoteHint').style.display = mori ? '' : 'none';
+  $('budget').value = String(s.maxEstimatedCost);
+  $('saveDir').value = s.saveDir || '';
+  renderCanvases(); renderStyles(); renderTools();
+  renderGallery(); renderLive(); renderDirs();
+  refreshSummary();
+}
+
+$('platform').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.dataset.v === s.platform) return;
+  remembered[s.platform] = {model:s.model,ratio:s.ratio,resolution:s.resolution,mode:s.mode,quality:s.quality};
+  const old = s.platform; s.platform = b.dataset.v;
+  const back = remembered[s.platform];
+  if (back) Object.assign(s, back);
+  else { s.model = catalog()[0][0]; s.ratio = 'auto'; s.resolution = catalog()[0][3][0]; s.mode = 'speed'; s.quality = 'high'; }
+  if (old === 'mori') s.canvasId = '';
+  modelOpen = false; styleOpen = false;
+  render();
+});
+$('policy').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { s.policy = b.dataset.v; render(); } });
+$('modelBtn').addEventListener('click', () => { modelOpen = !modelOpen; renderModels(); });
+$('styleBtn').addEventListener('click', () => { styleOpen = !styleOpen; renderStyles(); });
+['ratio','resolution','quality','mode','count'].forEach((id) => {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !b.dataset.v) return;
+    s[id] = id === 'count' ? Number(b.dataset.v) : b.dataset.v;
+    render();
+  });
+  $(id).addEventListener('input', (e) => {
+    const r = e.target.closest('[data-key]'); if (!r) return;
+    const vals = id === 'resolution' ? currentModel()[3] : currentModel()[4];
+    const idx = Number(r.value);
+    s[id] = vals[idx];
+    const host = r.closest('.aci-slider'); if (!host) return;
+    const pct = vals.length > 1 ? (idx / (vals.length - 1)) * 100 : 0;
+    host.querySelector('.aci-rail-fill').style.setProperty('--aci-pct', pct + '%');
+    host.querySelector('.aci-slider-val').textContent = (id === 'quality' ? QLABEL[s[id]] : String(s[id]).toUpperCase());
+    host.querySelectorAll('.aci-ticks span').forEach((t, i) => t.classList.toggle('is-on', i === idx));
+    refreshSummary();
+  });
+});
+$('canvasName').addEventListener('input', (e) => { s.canvasName = e.target.value; s.canvasId = ''; $('canvasId').value = ''; $('canvasName').disabled = false; refreshSummary(); });
+$('canvasId').addEventListener('change', (e) => { s.canvasId = e.target.value; render(); });
+$('budget').addEventListener('input', (e) => { s.maxEstimatedCost = Math.max(1, Number(e.target.value) || 200); refreshSummary(); });
+$('styleSearch').addEventListener('input', renderStyles);
+$('toolSearch').addEventListener('input', (e) => { toolQuery = e.target.value; renderTools(); });
+
+/* 数据刷新：面板不实时连 MCP。「刷新快照」经本地参数桥拉起只读刷新脚本，
+   完成后自动 reload；「重新载入本地快照」只重读扩展 cache，不连 MCP。
+   画布「＋」、重新导入、手工粘贴覆盖等无效按钮已移除。 */
+$('handoffOut').addEventListener('click', () => {
+  /* 失败兜底时点一下就全选，不额外放「全选」按钮。 */
+  try { const out = $('handoffOut'); if (typeof out.select === 'function') out.select(); } catch (_) {}
+});
+$('handoffClose').addEventListener('click', () => $('handoffWrap').classList.remove('open'));
+$('aciToastOk').addEventListener('click', closeToast);
+$('aciToastMask').addEventListener('click', closeToast);
+$('toolsOpen').addEventListener('click', () => {
+  toolId = ''; toolCat = ''; toolQuery = ''; $('toolSearch').value = '';
+  $('toolSheet').classList.add('open'); $('toolsOpen').classList.add('is-active');
+  renderTools();
+});
+$('toolClose').addEventListener('click', () => {
+  if (toolId) { toolId = ''; renderTools(); return; }
+  if (toolCat !== '') { toolCat = ''; renderTools(); return; }
+  $('toolSheet').classList.remove('open'); $('toolsOpen').classList.remove('is-active');
+});
+$('saveDir').addEventListener('input', (e) => {
+  s.saveDir = e.target.value;
+  setDirHint('输入中：' + e.target.value + '；按回车或点别处才生效并同步给 Agent。');
+});
+$('saveDir').addEventListener('blur', (e) => {
+  s.saveDir = String(e.target.value || '').trim();
+  $('saveDir').value = s.saveDir;
+  renderDirs(); refreshSummary();
+  setDirHint('已保存 ' + (s.saveDir || '（留空：由工作区决定）') + ' 并同步给 Agent；下一次生图落到这里。');
+});
+$('saveDir').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('saveDirPick').addEventListener('click', () => {
+  const open = $('dirPresets').classList.toggle('open');
+  $('saveDirPick').setAttribute('aria-expanded', String(open));
+  setDirHint(open
+    ? '常用目录已展开：点一下即可切换；路径相对工作区，也可以直接在输入框里手输绝对路径。'
+    : '常用目录已收起；路径仍可在输入框里直接改，回车或点别处生效。');
+});
+$('galleryReload').addEventListener('click', () => { try { window.location.reload(); } catch (_) { applyCache(); renderGallery(); renderLive(); } });
+$('reset').addEventListener('click', () => {
+  s = Object.assign({}, DEFAULT); remembered = {}; toolValues = {};
+  modelOpen = false; styleOpen = false; toolId = ''; toolCat = ''; toolQuery = '';
+  applyCache();
+  $('styleSearch').value = ''; $('toolSearch').value = '';
+  setDirHint('相对路径以工作区为根。直接改输入框，回车或点别处生效；右侧文件夹按钮展开常用目录，点一下即可切换。改动会通过本地参数桥同步给 Agent，下一次生图落盘时生效。');
+  render();
+});
+$('lightboxClose').addEventListener('click', closeLightbox);
+$('lightboxPrev').addEventListener('click', () => stepLightbox(-1));
+$('lightboxNext').addEventListener('click', () => stepLightbox(1));
+$('lightbox').addEventListener('click', (e) => { if (e.target === $('lightbox')) closeLightbox(); });
+
+/* ===== 一键刷新本地快照 =====
+   面板 → POST /refresh（本地参数桥）→ 桥 spawn 固定的只读脚本 → 面板轮询
+   /refresh/status → 成功后自动 reload。脚本只调白名单里的只读 MCP 工具，
+   不生图、不报价、不扣积分；某一类失败会保留该类旧数据。 */
+const REFRESH_POLL_MS = 900;
+const REFRESH_MAX_MS = 6 * 60 * 1000;
+const REFRESH_MARK_KEY = 'artclaw-imagegen-refreshed';
+let refreshTimer = null, refreshBusy = false, refreshStartedMs = 0;
+
+function refreshProgress(show, line) {
+  const box = $('refreshProgress');
+  if (box) box.hidden = !show;
+  if (line != null && $('refreshLine')) $('refreshLine').textContent = line;
+}
+function refreshButton(busy) {
+  const b = $('snapshotRefresh');
+  if (!b) return;
+  b.disabled = busy;
+  b.textContent = busy ? '刷新中…' : '刷新快照';
+}
+function refreshPhase(job) {
+  const lines = (job && job.log) || [];
+  const last = lines.length ? lines[lines.length - 1] : '';
+  const rules = [
+    [/mori_list_canvases/, '正在读取画布列表'],
+    [/mori_list_library_styles/, '正在读取审美风格'],
+    [/mori_list_smart_tools/, '正在读取智能工具目录'],
+    [/tool cards/, '正在更新智能工具卡表单'],
+    [/mori_list_assets|mori_read_image|gallery/, '正在抓取画廊真实缩略图'],
+    [/style covers|mori_get_library_style|mori_read_library_image/, '正在补齐审美风格封面'],
+    [/model catalogs|models_list|mori_models/, '正在读取模型目录'],
+    [/builder|build-panel-data/, '正在聚合本地快照'],
+    [/^SYNC /, '正在同步到 4 个安装目录'],
+    [/snapshot refreshed/, '刷新完成，准备重载面板'],
+  ];
+  for (const [re, text] of rules) if (re.test(last)) return text;
+  return '正在只读调用 MCP（第 ' + Math.max(1, (job && job.logLines) || lines.length) + ' 步）';
+}
+function refreshSummaryText(j) {
+  const s = (j && j.summary) || {};
+  const bits = [];
+  if (s.canvases != null) bits.push('画布 ' + s.canvases);
+  if (s.styles != null) bits.push('风格 ' + s.styles);
+  if (s.tools != null) bits.push('工具 ' + s.tools);
+  if (s.toolCards != null) bits.push('工具卡 ' + s.toolCards);
+  if (s.galleryThumbs != null) bits.push('画廊缩略图 ' + s.galleryThumbs);
+  if (s.styleCovers != null) bits.push('封面 ' + s.styleCovers);
+  return bits.length ? bits.join(' · ') : '快照已重建（未解析到摘要，可查看桥日志）';
+}
+async function bridgeJson(path, opts, timeoutMs) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 4000) : null;
+  try {
+    const o = Object.assign({}, opts || {});
+    if (ctrl) o.signal = ctrl.signal;
+    const res = await fetch(BRIDGE_URL + path, o);
+    if (!res.ok) return { __http: res.status };
+    return await res.json();
+  } catch (_) { return null; }
+  finally { if (timer) clearTimeout(timer); }
+}
+function stopRefreshPolling() {
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+  refreshBusy = false;
+  refreshButton(false);
+  refreshProgress(false);
+}
+function refreshFailed(title, body) {
+  stopRefreshPolling();
+  showToast('error', title, body);
+}
+async function pollRefresh() {
+  if (!refreshBusy) return;
+  if (Date.now() - refreshStartedMs > REFRESH_MAX_MS) {
+    refreshFailed('刷新超时', '6 分钟内没有拿到结果；本地旧快照保持不变，可稍后重试。');
+    return;
+  }
+  const r = await bridgeJson('/refresh/status', {}, 4000);
+  if (!r) return;                       // 桥短暂不可达，下一轮再试
+  const j = r.job;
+  if (!j) {
+    refreshFailed('刷新被中断', '本地桥在刷新期间重启或退出了；旧快照保持不变，请重新点「刷新快照」。');
+    return;
+  }
+  const secs = Math.max(0, Math.round((Date.now() - new Date(j.startedAt).getTime()) / 1000));
+  if (j.running) {
+    refreshProgress(true, refreshPhase(j) + '… · 已用时 ' + secs + 's');
+    return;
+  }
+  stopRefreshPolling();
+  if (j.error || j.exitCode !== 0) {
+    showToast('error', '快照刷新失败', String(j.error || '刷新脚本未返回成功')
+      + '。旧的本地快照已保留，面板数据没有变。');
+    return;
+  }
+  const text = refreshSummaryText(j) + (j.warnings ? ' · ' + j.warnings + ' 条警告（对应分类保留旧数据）' : '');
+  try { store.setItem(REFRESH_MARK_KEY, JSON.stringify({ at: Date.now(), text })); } catch (_) {}
+  showToast('ok', '快照已刷新', text + '。面板正在重新载入新数据…');
+  setTimeout(() => { try { window.location.reload(); } catch (_) { applyCache(); render(); } }, 1200);
+}
+async function startSnapshotRefresh() {
+  if (refreshBusy) return;
+  if (READ_ONLY) {
+    showToast('error', '只读预览', '这是自包含只读预览页，不能刷新本地快照。请在真实的生图参数窗口里操作。');
+    return;
+  }
+  refreshBusy = true;
+  refreshStartedMs = Date.now();
+  refreshButton(true);
+  refreshProgress(true, '正在连接本地参数桥…');
+  const started = await bridgeJson('/refresh', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-ArtClaw-Token': BRIDGE_TOKEN },
+    body: JSON.stringify({ skip: [] }),
+  }, 6000);
+  if (!started) {
+    refreshFailed('本地参数桥未启动', 'WorkBuddy 启动时会自动拉起参数桥；若刚重启过仍离线，请再等几秒，或双击工作区根目录的 start-bridge.cmd 兜底。桥离线时面板参数也不会同步给 Agent。');
+    return;
+  }
+  if (started.__http === 404) {
+    refreshFailed('本地桥版本过旧', '当前桥没有 /refresh 端点；重启 WorkBuddy（或双击 start-bridge.cmd）拉起新桥后即可用面板刷新。');
+    return;
+  }
+  if (started.__http === 401) {
+    refreshFailed('刷新被拒绝', '本地桥拒绝了令牌；请检查面板与桥的 X-ArtClaw-Token 是否一致。');
+    return;
+  }
+  if (!started.ok) {
+    refreshFailed('无法启动刷新', String(started.reason || '未知原因'));
+    return;
+  }
+  refreshTimer = setInterval(pollRefresh, REFRESH_POLL_MS);
+  pollRefresh();
+}
+$('snapshotRefresh').addEventListener('click', startSnapshotRefresh);
+
+/* reload 之后从 localStorage 取回结果，再弹一次明显提示 */
+try {
+  const justRefreshed = JSON.parse(store.getItem(REFRESH_MARK_KEY) || 'null');
+  if (justRefreshed && Date.now() - justRefreshed.at < 120000) {
+    store.removeItem(REFRESH_MARK_KEY);
+    setTimeout(() => showToast('ok', '快照已刷新', String(justRefreshed.text || '') + '。面板已载入最新本地数据。'), 350);
+  }
+} catch (_) {}
+
+/* ===== 自更新：失败必须可见（原因 + 重试），绝不静默吞掉 ===== */
+let updateLastAction = 'check';
+function setUpdateLine(text, bad) {
+  const el = $('updateLine'); if (!el) return;
+  el.textContent = text;
+  el.style.color = bad ? '#ff9b9b' : 'var(--aci-dim)';
+}
+async function updateCall(action) {
+  updateLastAction = action;
+  const btn = action === 'check' ? $('updateCheck') : $('updateApply');
+  if (btn) { btn.disabled = true; btn.textContent = action === 'check' ? '检查中…' : '更新中…'; }
+  $('updateApply').hidden = true; $('updateRetry').hidden = true;
+  setUpdateLine(action === 'check' ? '正在检查更新…' : '正在下载并校验 sha256…', false);
+  try {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 150000) : null;
+    let r;
+    try {
+      const res = await fetch(BRIDGE_URL + '/update/' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-ArtClaw-Token': BRIDGE_TOKEN },
+        body: '{}', signal: ctrl ? ctrl.signal : undefined,
+      });
+      r = await res.json();
+    } finally { if (timer) clearTimeout(timer); }
+    if (!r || r.ok === false) {
+      const msg = (r && r.message) || ('更新失败 · ' + ((r && r.reason) || '未知原因'));
+      const first = String((r && r.detail) || '').split('\n').find((l) => l.trim()) || '';
+      setUpdateLine(msg + (first ? '（' + first + '）' : ''), true);
+      $('updateRetry').hidden = false;
+    } else if (action === 'check') {
+      setUpdateLine('当前 v' + (r.current || '?') + ' · 最新 v' + (r.latest || '?') + ' · '
+        + (r.newer ? '有更新，点「下载并更新」' : '已是最新'), false);
+      $('updateApply').hidden = !r.newer;
+    } else {
+      setUpdateLine(r.applied ? ('更新完成 v' + r.current + ' · 来源 ' + (r.source || '—'))
+        : ('当前 v' + r.current + ' 已是最新'), false);
+    }
+    const line = $('updateLine'); if (line && r && r.detail) line.title = String(r.detail);
+  } catch (e) {
+    setUpdateLine('更新失败 · 连不上本地参数桥：' + (e && e.message ? e.message : e), true);
+    $('updateRetry').hidden = false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = action === 'check' ? '检查更新' : '下载并更新'; }
+  }
+}
+$('updateCheck').addEventListener('click', () => updateCall('check'));
+$('updateApply').addEventListener('click', () => updateCall('apply'));
+$('updateRetry').addEventListener('click', () => updateCall(updateLastAction));
+fetch(BRIDGE_URL + '/update/status').then((r) => r.json()).then((r) => {
+  if (r && r.current) setUpdateLine('当前版本 v' + r.current + (r.last && r.last.applied ? ' · 上次更新成功' : ''), false);
+}).catch(() => {});
+
+applyCache();
+render();
+queueSync(s); pingBridge();
+
+</script>
+</body>
+</html>

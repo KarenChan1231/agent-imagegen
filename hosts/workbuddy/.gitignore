@@ -1,0 +1,10 @@
+# Runtime state is generated, never committed. The pack ships an empty
+# snapshot skeleton so the panel opens cleanly before the first refresh.
+skills/artclaw-imagegen/assets/cache/
+style-cache/
+artclaw-imagegen/style-cache/
+.backup/
+.update-*/
+update-result.json
+*.log
+node_modules/

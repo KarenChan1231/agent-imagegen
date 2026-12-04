@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0",
+  "tag": "workbuddy-v0.1.0",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.0/artclaw-imagegen-workbuddy-0.1.0.zip",
+  "sources": [
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.0/artclaw-imagegen-workbuddy-0.1.0.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.0.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.0.zip"
+  ],
+  "sha256": "762696e4325a44237083500fe53fce36aeb1a0394d1d1dfbe141ceb213a7f7d1",
+  "size": 323730,
+  "publishedAt": "2026-12-04T09:36:08.472Z",
+  "notes": "WorkBuddy 宿主版首个独立发版：审美风格单选（按需封面 + 磁盘缓存）与独立更新链路（tag 前缀校验 / 三源取最大 / sha256 校验 / 备份回滚 / 失败可见）。"
+}

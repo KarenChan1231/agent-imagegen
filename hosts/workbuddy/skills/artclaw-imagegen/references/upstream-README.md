@@ -1,0 +1,165 @@
+# artclaw-imagegen
+
+**这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
+
+> 如果你不是 DSH，先停一下：本仓库根目录只服务 DSH。Codex / WorkBuddy / 其它宿主的同价插件将来放在 `hosts/<host>/`，见文末「多宿主」。
+
+---
+
+## 给 agent：从零装好这个插件
+
+你只需要三件事：**宿主判定 → 装目录 → 加两处配置**。不需要 npm、不需要 token（凭据是用户自己的，你不用管）。
+
+### 0. 判定宿主（先做，做错等于白干）
+
+```bash
+test -d "$HOME/.dsh" && echo DSH      # Windows: test-path "$env:USERPROFILE\.dsh"
+```
+
+宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，去看 `hosts/<host>/README.md`，不要装这一份。
+
+### 1. 取代码
+
+```bash
+git clone https://github.com/KarenChan1231/artclaw-imagegen.git /path/to/artclaw-imagegen
+```
+
+（没有 git 就下 Release 里的 `artclaw-imagegen-<version>.zip` 解压，效果一样。）
+
+### 2. 挂进 profile
+
+在 `<DSH_HOME>/profiles/<profile>/package.json` 的 dependencies 里加一行（Windows 路径用正斜杠）：
+
+```json
+"@local/artclaw-imagegen": "file:/path/to/artclaw-imagegen"
+```
+
+在**同一个 profile** 的 `cordis.patch.yml` 末尾加：
+
+```yaml
+- insert: [{ id: artclaw-imagegen, name: '@local/artclaw-imagegen' }]
+```
+
+### 3. 接 MCP（插件不含 token，用户自己填）
+
+在 `<DSH_HOME>/cordis.patch.yml`（Host 级）里按需加 `artclaw-mcp` / `mori-mcp` 两行，YAML 原文见下面「前置：接 MCP」。
+
+### 4. 验收
+
+```bash
+# 重启 DSH 后
+curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
+```
+
+返回 `403 forbidden` 也算成功——那说明路由在、只是没带宿主注入的本地头。返回 404 才是没装上。
+面板上能看到悬浮条 = 装好了。
+
+### 你不该做的事
+
+- 不要往 `state.json`、`.credentials.yaml` 里写任何东西；那是用户的运行时状态。
+- 不要替用户编造 token。mori 的 token 必须以 `Bearer ` 前缀发出（平台示例漏了前缀，会得到 `invalid_token`）。
+- 不要改动 `~/.dsh/profiles/*/cordis.patch.yml` 里已有的其它 MCP 行。
+
+---
+
+## 前置：接 MCP
+
+插件只负责界面与提示词，真正出图靠 MCP 连接。Host 级 `<DSH_HOME>/cordis.patch.yml`：
+
+```yaml
+- id: artclaw-mcp
+  name: '@deepseek-ai/dsh-mcp-client'
+  inject: [credentials]
+  config:
+    expandTemplates: true
+    serverName: artclaw
+    transport: streamable-http
+    url: https://artclaw.cc/api/external/mcp
+    headers:
+      Authorization: 'Bearer ${credential:ARTCLAW_AGENT_TOKEN}'
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+
+- id: mori-mcp
+  name: '@deepseek-ai/dsh-mcp-client'
+  inject: [credentials]
+  config:
+    expandTemplates: true
+    serverName: mori
+    transport: streamable-http
+    url: https://morinet.chat/mcp
+    headers:
+      Authorization: 'Bearer ${credential:MORI_MCP_TOKEN}'
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+```
+
+凭据写进 `<DSH_HOME>/.credentials.yaml` 的 `refs:` 下：`ARTCLAW_AGENT_TOKEN`、`MORI_MCP_TOKEN`。该文件支持热重载，换值不用重启 DSH。
+
+没有接 MCP、没有凭据的人装上也只是一个点不动的壳——插件里**不含任何 token**。
+
+## 能做什么
+
+| | artclaw | mori |
+|---|---|---|
+| 模型 / 比例 / 分辨率 | 网格 | 滑杆 + 网格（质量档随模型变化） |
+| 渠道（低价慢速 / 官方快速） | 有 | 无（平台没有这个维度） |
+| 定价 | 本地价目表 | **实时报价**（问平台，60 秒缓存） |
+| 画布 | 不需要 | 需要（可新建 / 钉住已有） |
+| 智能工具 | — | 22 个（表单 → 零积分准备 → 交给 Agent 执行） |
+| 长任务 | — | 多阶段任务先给方案 + 积分预估，三选：全自动 / 审核锚图 / 审核每轮 |
+| 原图 | 本地文件 | 生成后自动落 4K（会话工作区优先，否则面板里的下载目录） |
+| 审美风格 | 面板下拉 | mori 侧读账号风格库，最多 3 个，随生成提交由平台解析 |
+
+三档策略：**关闭**（完全不介入）/ **自动**（参数与是否出图由 Agent 判断）/ **手动**（严格按面板参数）。
+
+## 更新
+
+插件读仓库根目录的 `latest.json`，面板出现「有新版本」时点一次「更新」：
+
+1. 下载 zip 并**校验 sha256**，不匹配就丢弃；
+2. 解压到临时目录，旧文件备份到 `.backup/<旧版本>/`；
+3. 只替换 `index.js` `client.js` `package.json` `cordis.patch.yml` `icon.svg` 与 `locale/` `docs/`；
+4. **重启 DSH 生效**（Host 半边换了进程才加载）。
+
+出问题就把 `.backup/<版本>/` 里的文件拷回去。
+
+发版：`node scripts/release.mjs <version>` → 打 zip、算 sha256、写 `latest.json` → 按脚本打印的 git / gh 命令发布。
+
+## 自测
+
+动手改之前先跑一遍，改完再跑一遍——它不需要浏览器、不需要 DSH、不联网：
+
+```bash
+node scripts/selftest.mjs            # 29 项，全绿才算过
+node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算失败（发版前用）
+```
+
+覆盖：两个 js 的 `node --check`、`package.json` / `latest.json` 一致性、拿 `dist/` 里真 zip 用插件自己的 `unzipTo` 解开校验、纯函数决策（画布来源、`normalize`、`promptText`）、`state.json` 往返、以及 stub cordis ctx 下关键路由的响应形状。细节见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#自测)。
+
+## 多宿主
+
+同一个功能要给多个宿主时，**不需要多个仓库**——一个仓库用目录区分即可：
+
+```
+artclaw-imagegen/
+├── index.js client.js …   ← 根目录 = DSH 版（当前唯一）
+└── hosts/
+    ├── codex/             ← 将来
+    └── workbuddy/         ← 将来
+```
+
+约定：
+
+- **根目录永远是 DSH 版**，hosts 下的宿主各自独立打包，互不引用；
+- Release tag 带宿主前缀：`dsh-v0.10.0`、`codex-v0.1.0`，避免「我照 README 装的却装成别的宿主」；
+- 每个 `hosts/<host>/` 自带 `README.md` 与 `AGENTS.md`，第一句写清「这个目录只服务 X，不是 X 请回根目录 / 去你自己的目录」；
+- 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档与发版脚本思路。
+
+## 已知缺陷 / 路线图
+
+见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)：agent 端建工具、智能工具与网页端的缺项、审美风格、以及「最近生成」漏图的原因与修法，都写在那里。
+
+## 许可
+
+AGPL-3.0-or-later。改了这个插件并让别人通过网络使用，就要把改动也开源。

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>生图参数 · 启动器</title>
+<style>
+  html,body { margin:0; height:100%; display:flex; align-items:center; justify-content:center; background:#f6f7fb; color:#697086; font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; }
+  .box { text-align:center; max-width:420px; padding:20px; }
+  .btn { margin-top:12px; background:#2563eb; color:#fff; border:0; border-radius:8px; padding:8px 16px; cursor:pointer; font:inherit; }
+  .err { color:#b42318; white-space:pre-wrap; text-align:left; font:12px/1.5 Consolas,monospace; margin-top:10px; }
+  .bridge { margin-top:14px; padding:8px 10px; border-radius:8px; font-size:12px; line-height:1.5;
+    border:1px solid #d8dde8; color:#697086; background:#fff; }
+  .bridge.ok { color:#177245; border-color:#b7e4c7; background:#f2fbf5; }
+  .bridge.off { color:#9a5b00; border-color:#f0d8a8; background:#fffaf0; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div id="msg">正在打开生图参数…</div>
+  <button class="btn" id="again" style="display:none">重试</button>
+  <div class="err" id="err"></div>
+  <div class="bridge" id="bridge">正在检查本地参数桥…</div>
+</div>
+<script src="./sdk/wb.js"></script>
+<script>
+(function () {
+  var URL = 'wb-extension://artclaw-imagegen/window.html';
+  var msg = document.getElementById('msg');
+  var again = document.getElementById('again');
+  var errBox = document.getElementById('err');
+
+  function fail(e) {
+    var text = e && e.message ? e.message : String(e);
+    msg.textContent = '打开失败';
+    errBox.textContent = text;
+    again.style.display = '';
+    again.onclick = start;
+  }
+
+  function start() {
+    msg.textContent = '正在打开独立浮窗…';
+    errBox.textContent = '';
+    again.style.display = 'none';
+    var wb = window.wb;
+    if (!wb || !wb.windows || typeof wb.windows.open !== 'function') {
+      // Guest SDK 是懒注入的，等官方 wbReady 再判断一次
+      var ready;
+      try { ready = window.wbReady; } catch (e) {}
+      if (ready && typeof ready.then === 'function') {
+        ready.then(tryOpen, function () { fail(new Error('宿主桥未就绪')); });
+      } else {
+        setTimeout(function () {
+          if (window.wb && window.wb.windows) tryOpen();
+          else fail(new Error('宿主桥未就绪（window.wb 不存在）'));
+        }, 800);
+      }
+      return;
+    }
+    tryOpen();
+  }
+
+  function tryOpen() {
+    var wb = window.wb;
+    if (!wb || !wb.windows || typeof wb.windows.open !== 'function') {
+      fail(new Error('window.wb.windows.open 不可用'));
+      return;
+    }
+    try {
+      var p = wb.windows.open({
+        url: URL,
+        title: '生图参数',
+        width: 420,
+        height: 620,
+        minWidth: 320,
+        minHeight: 240,
+        params: { source: 'launcher' }
+      });
+      if (p && typeof p.then === 'function') {
+        p.then(function (r) {
+          msg.textContent = '已打开生图参数浮窗，可切回对话继续使用。';
+          again.style.display = '';
+          again.onclick = start;
+          // 不导航：启动器保留为提示页；用户直接切回对话即可
+        }, fail);
+      } else {
+        msg.textContent = '已发送打开请求。';
+      }
+    } catch (e) { fail(e); }
+  }
+
+  function showBridge(ok) {
+    var el = document.getElementById('bridge');
+    if (!el) return;
+    el.className = 'bridge ' + (ok ? 'ok' : 'off');
+    el.textContent = ok
+      ? '本地参数桥：已连接 · 随 WorkBuddy 自动在线，参数同步与「刷新快照」可用'
+      : '本地参数桥：离线 · 重启 WorkBuddy 会自动拉起；若仍不行，双击工作区根目录的 start-bridge.cmd 兜底';
+  }
+  function checkBridge() {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 1500) : null;
+    var opts = ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' };
+    fetch('http://127.0.0.1:17823/ping', opts)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { showBridge(!!(j && j.ok)); if (timer) clearTimeout(timer); })
+      .catch(function () { showBridge(false); if (timer) clearTimeout(timer); });
+  }
+
+  again.onclick = start;
+  start();
+  checkBridge();
+  setInterval(checkBridge, 5000);
+})();
+</script>
+</body>
+</html>

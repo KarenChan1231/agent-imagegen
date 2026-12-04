@@ -11,6 +11,9 @@ dist/
 !releases/*.zip
 !releases/codex/
 !releases/codex/*.zip
+# WorkBuddy host packs: jsDelivr / raw can only serve what git actually tracks.
+!releases/workbuddy/
+!releases/workbuddy/*.zip
 latest.local.json
 
 # never commit local runtime state (holds session ids and your save folders)

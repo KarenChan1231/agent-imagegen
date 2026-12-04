@@ -1,0 +1,33 @@
+{
+  "id": "artclaw-imagegen",
+  "name": "生图控制条",
+  "version": "0.12.0",
+  "description": "artclaw-imagegen v0.12.0 的 WorkBuddy 常驻悬浮视图。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
+
+  "ui": {
+    "entry": {
+      "title": "生图控制条",
+      "icon": "./assets/icon.svg",
+      "url": "./launcher.html",
+      "placement": "sidebar",
+      "keepAlive": true
+    },
+    "views": [
+      {
+        "id": "artclaw-imagegen.floating",
+        "title": "生图控制条",
+        "region": "aside",
+        "presentation": "overlay",
+        "keepAlive": true,
+        "visibility": "public",
+        "size": { "defaultWidth": 380, "minWidth": 320, "maxWidth": 520 },
+        "url": "./panel.html"
+      }
+    ]
+  },
+
+  "service": {
+    "entry": "./server/index.cjs",
+    "process": "fork"
+  }
+}
