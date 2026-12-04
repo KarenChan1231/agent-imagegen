@@ -9,9 +9,14 @@
 
 ## 装之前的硬判定
 
-1. `$DSH_HOME`（默认 `~/.dsh`）存在，且 `profiles/` 下有目录 → 是 DSH，继续。
-2. 不存在 → 不是 DSH。**停下**。Codex 看 **`hosts/codex/GUIDE.md`**（安装/更新/钩子信任/发版契约都在那里；发行包里则是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。**不要为了装 Codex 去执行根目录的安装步骤**——那一份依赖 `webServer` / `connection` / `systemPrompt`，装进 Codex 只会失败。
-3. 不要把这个仓库装进非 DSH 的宿主，装进去也跑不起来（它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务）。
+**0. 用户指名了宿主，就以用户为准。** 用户说「给 Codex 装」「装 Codex 版」时，直接去 `hosts/codex/GUIDE.md`，**不要做任何 DSH 环境判断**——即使这台机器上就装着 DSH。用户要的是 Codex 版，不是"这台机器能装什么"。
+
+1. 用户没指名时，判断**你自己跑在哪个宿主里**，不是"这台机器上装了什么"：
+   - 你能读到 `CODEX_HOME`（或 `~/.codex/config.toml`），插件/技能目录在 `.codex` 下 → Codex；
+   - 你由 DSH 启动、能拿到它的 `webServer` / `systemPrompt` 服务 → DSH；
+   - **两个都在（同一台机器装了多个宿主）→ 不要猜，问用户要装哪个。** 存在性检查在这种机器上必然误判。
+2. 走 DSH → 继续往下读；走 Codex → 只看 `hosts/codex/GUIDE.md`（安装/更新/钩子信任/发版契约都在那里；发行包里是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。
+3. 永远不要把根目录这份装进非 DSH 的宿主——它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务，装进 Codex 只会失败。
 
 ## 装
 

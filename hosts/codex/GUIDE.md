@@ -1,5 +1,7 @@
 # ArtClaw / Mori for Codex
 
+> 装的是 **Codex 版**。同一台机器上还装着 DSH 也没关系：这一版只写 `~/.codex`（或 `CODEX_HOME`），**不读也不改 `~/.dsh`**，两版互不干扰。不要执行仓库根目录的安装步骤——那份依赖 DSH 的 cordis 服务，与本版无关。
+
 ## 安装
 
 在 Windows 上准备 Codex 桌面版、支持本地插件及钩子的 `codex` CLI、Node.js 22+、.NET Framework 4.8 和 `curl.exe`。从发行页下载 `artclaw-imagegen-codex-<version>.zip`，按同一发行版 `latest-codex.json` 核对 SHA-256 和字节数，再解压。包内已有运行文件。
