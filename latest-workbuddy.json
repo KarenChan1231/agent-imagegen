@@ -1,14 +1,14 @@
 {
-  "version": "0.1.0",
-  "tag": "workbuddy-v0.1.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.0/artclaw-imagegen-workbuddy-0.1.0.zip",
+  "version": "0.1.1",
+  "tag": "workbuddy-v0.1.1",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.1/artclaw-imagegen-workbuddy-0.1.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.0/artclaw-imagegen-workbuddy-0.1.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.0.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.1/artclaw-imagegen-workbuddy-0.1.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.1.zip"
   ],
-  "sha256": "762696e4325a44237083500fe53fce36aeb1a0394d1d1dfbe141ceb213a7f7d1",
-  "size": 323730,
-  "publishedAt": "2026-12-04T09:36:08.472Z",
-  "notes": "WorkBuddy 宿主版首个独立发版：审美风格单选（按需封面 + 磁盘缓存）与独立更新链路（tag 前缀校验 / 三源取最大 / sha256 校验 / 备份回滚 / 失败可见）。"
+  "sha256": "431b3089887b3ad3688eb823c224c9b9725cff2d3870491aaa618e42d89c64e1",
+  "size": 332159,
+  "publishedAt": "2026-12-04T10:09:17.973Z",
+  "notes": "WorkBuddy v0.1.1：补齐包内给 agent 的安装说明与「装完只说一次」的插件介绍；hook 改为运行时解析宿主当前 node.exe，修掉升级 node 后静默零注入；四处版本号同步到独立版本线；更新失败文案不再重复追加原因。"
 }

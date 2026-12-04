@@ -59,7 +59,13 @@ gh release create workbuddy-v<version> \
 
 发现版本时若 `/releases/latest` 返回的是别的宿主的 tag，`discover()` 会标 `ignored`，再扫一遍 `releases?per_page=100` 里本前缀的稳定版取最高，避免「Codex 刚发版 → WorkBuddy 用户看不到自己的更新」。
 
-## 验收口径（新版本也要过这六项）
+## 包内给 agent 的安装说明
+
+`INSTALL-FOR-AGENT.md` 会随 `hosts/workbuddy/` 一起打进 zip（打包脚本按目录收集，不排除 `.md` / `.cmd`）。它对齐 DSH `AGENTS.md` 的「装完说这一句」与 Codex `README.md` 的「首次安装后的回复」：给出三处拷贝、hook 合并、工作区配置、重启、只读验收，以及**安装完成后只说一次**的插件介绍文案。
+
+新版本必须同时维护它和 `README.md` 的「首次安装后的回复」一节，两段文案保持一致；`tests/install.test.mjs` 会断言它们都还在、且都写了「只在自动模式 + mori」这个前提。改动 `UserPromptSubmit.settings.json` 时，记得 hook 走的是 `inject-prompt.cmd` 自适应 launcher，**不要**退回写死 node 版本路径。
+
+## 验收口径（新版本也要过这些）
 
 1. `gh api repos/.../releases/latest` 的 `tag_name` 以 `workbuddy-v` 开头；给它一个 `codex-v*` 应被判 `ignored`。
 2. feed 的 `version / sha256 / size` 与 zip 实际一致。
@@ -67,6 +73,7 @@ gh release create workbuddy-v<version> \
 4. 三源 zip 的 sha256 全部等于 feed（含**无代理**跑一次）。
 5. 仓库卫生：`git ls-files hosts/workbuddy` 里没有 `assets/cache/`、`style-cache/`、`node_modules/`、个人绝对路径。
 6. `node --test tests/*.test.mjs` 全绿。
+7. 包内 `hosts/workbuddy/INSTALL-FOR-AGENT.md` 与 `scripts/inject-prompt.cmd` 都在；`UserPromptSubmit.settings.json` 不含 `binaries/node/versions/<版本号>` 硬编码。
 
 ## 已知宿主硬限制
 

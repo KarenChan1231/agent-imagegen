@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const H = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const read = (p) => readFileSync(join(H, p), 'utf8')
+
+test('发行包带一份给 agent 的安装说明，含「装完说这一句」', () => {
+  const doc = read('INSTALL-FOR-AGENT.md')
+  assert.match(doc, /给 agent/)
+  assert.match(doc, /装完说这一句/)
+  assert.match(doc, /只说一次/)
+  assert.match(doc, /只在「自动」模式下、且只在 mori 平台发生/)
+  assert.match(doc, /mcp\.json/)
+  assert.match(doc, /不要读取、修改、新增或删除它/)
+  assert.match(doc, /重启一次 WorkBuddy/)
+  for (const n of [1, 2, 3, 4, 5]) {
+    assert.match(doc, new RegExp(`> ${n}\\. \\*\\*`), `missing action line ${n}`)
+  }
+})
+
+test('README 的「首次安装后的回复」与包内说明同口径', () => {
+  const readme = read('README.md')
+  const doc = read('INSTALL-FOR-AGENT.md')
+  assert.match(readme, /首次安装后的回复/)
+  assert.match(readme, /INSTALL-FOR-AGENT\.md/)
+  for (const line of [
+    '凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生',
+    '只说一次',
+    '审美风格一次只选 1 个',
+    '刷新快照',
+  ]) {
+    assert.ok(readme.includes(line), `README missing: ${line}`)
+    assert.ok(doc.includes(line), `INSTALL-FOR-AGENT missing: ${line}`)
+  }
+})
+
+test('hook 模板走自适应 launcher，不写死 node 版本路径', () => {
+  const tpl = JSON.parse(read('skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json'))
+  const group = tpl.hooks.UserPromptSubmit[0]
+  assert.equal(group.matcher, '*')
+  const h = group.hooks[0]
+  assert.equal(h.type, 'command')
+  assert.match(h.command, /inject-prompt\.cmd/)
+  assert.doesNotMatch(h.command, /binaries\/node\/versions\/\d/)
+  assert.doesNotMatch(h.command, /\d+\.\d+\.\d+-6/)
+  assert.doesNotMatch(h.command, /\.mjs/)
+  assert.equal(h.timeout, 15)
+
+  const cmd = read('skills/artclaw-imagegen/scripts/inject-prompt.cmd')
+  assert.ok(cmd.includes('\\current'), 'launcher must read the current-node pointer')
+  assert.match(cmd, /inject-prompt\.mjs/)
+  assert.match(cmd, /where node/)
+  assert.match(cmd, /exit \/b 0/)
+})
+
+test('两份 bridge-service.json 指向同一个工作区', () => {
+  const a = JSON.parse(read('extension/bridge-service.json'))
+  const b = JSON.parse(read('skills/artclaw-imagegen/assets/extension/bridge-service.json'))
+  assert.ok(a.workspace && b.workspace)
+  assert.equal(a.workspace, b.workspace)
+})
+
+test('四处版本号一致（独立版本线，不写进根 package.json）', () => {
+  const v = JSON.parse(read('package.json')).version
+  assert.match(v, /^\d+\.\d+\.\d+$/)
+  assert.equal(JSON.parse(read('installed-version.json')).version, v)
+  assert.equal(JSON.parse(read('extension/extension.json')).version, v)
+  assert.equal(JSON.parse(read('extension/distribution.json')).version, v)
+})
+
+test('更新失败文案不重复追加 detail 首行', () => {
+  for (const f of ['extension/window.html', 'extension/panel.html']) {
+    const html = read(f)
+    assert.match(html, /setUpdateLine\(msg, true\)/, f)
+    assert.doesNotMatch(html, /const first = String\(\(r && r\.detail\)/, f)
+  }
+})

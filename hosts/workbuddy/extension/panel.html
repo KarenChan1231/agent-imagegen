@@ -2178,8 +2178,7 @@ async function updateCall(action) {
     } finally { if (timer) clearTimeout(timer); }
     if (!r || r.ok === false) {
       const msg = (r && r.message) || ('更新失败 · ' + ((r && r.reason) || '未知原因'));
-      const first = String((r && r.detail) || '').split('\n').find((l) => l.trim()) || '';
-      setUpdateLine(msg + (first ? '（' + first + '）' : ''), true);
+      setUpdateLine(msg, true);
       $('updateRetry').hidden = false;
     } else if (action === 'check') {
       setUpdateLine('当前 v' + (r.current || '?') + ' · 最新 v' + (r.latest || '?') + ' · '

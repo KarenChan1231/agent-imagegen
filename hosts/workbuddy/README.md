@@ -13,6 +13,8 @@
 
 ## 装法
 
+> **给 agent**：发行包里的 [`INSTALL-FOR-AGENT.md`](INSTALL-FOR-AGENT.md) 才是完整安装说明——三处拷贝、hook 合并、工作区配置、重启、只读验收，以及「装完说这一句」。用户让你装这个包时先读它；下面这段只是给人看的概览。
+
 包内是 `hosts/workbuddy/` 这一棵目录：
 
 - `extension/` → 装进 WorkBuddy 的 bundled 扩展目录（`app.asar.unpacked/resources/extensions/artclaw-imagegen/`）。`extension.json` 的 `service.entry` 让宿主启动时自动拉起参数桥；`distribution.json` 的 `resident: true` 保证常驻。
@@ -21,6 +23,22 @@
 - `assets/extension/bridge-service.json` 的 `workspace` 指向参数桥所在工作区；面板把状态写到该工作区的 `artclaw-imagegen/panel-state.json`。
 
 装完重启一次 WorkBuddy（宿主启动时才读扩展与 settings）。
+
+hook 模板的 `command` 调 `scripts/inject-prompt.cmd`，它在运行时解析 WorkBuddy **当前**自带的 `node.exe`（读 `binaries/node/versions/current`，回退 PATH）。不要把 `binaries/node/versions/<版本号>/node.exe` 写死——宿主重启升级 node 后，写死版本的 hook 会静默零注入，且不报任何错。合并 `settings.json` 时只动 `hooks.UserPromptSubmit` 一个数组，其它顶层键原样保留。
+
+## 首次安装后的回复
+
+安装成功并验收后，**在安装这次会话里向用户回复一次**；之后不要再提，也不要把这段塞进 hook 或系统提示词（每轮重复是噪音）。照抄下面这段，别加长、别加限制清单（限制在 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)）：
+
+> 装好了。侧栏点「生图参数」打开面板，窗口可以置顶。三档策略：**关闭**完全不介入、**自动**由我判断、**手动**严格按面板。**凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生**；artclaw 侧只有参数和渠道，没有智能工具和风格库。
+>
+> 1. **直接要图** —— 说「画一张…」就行，平台、模型、比例、分辨率取面板当前值。
+> 2. **改参数** —— 点开面板切平台 / 模式 / 模型 / 预算；「刷新快照」拉取画布、智能工具、风格库。
+> 3. **整套物料**（自动 + mori）—— ⚡ 智能工具：多视角、CMF、包装、九宫格分镜这类，先报价再出图。
+> 4. **统一观感**（自动 + mori）—— 审美风格一次只选 1 个；面板没选时我可能按这一轮的观感挑一个，并告诉你挑了哪个。
+> 5. **要改设置** —— 面板上方有「检查更新 / 下载并更新 / 重试」，下载目录也在面板里。
+
+三条纪律：**只说一次、只写动作句、不写限制**。但**模式与平台的前提必须写**——说成「随时能自主调用」是错的，用户会在手动模式下等一个不会发生的动作。最后提醒用户重启一次 WorkBuddy 才生效（验收时已重启过则不必再说）。
 
 ## 参数作用域：**全局一份，不是会话级**
 
