@@ -41,24 +41,3 @@ Agent 可运行 `node <bridge> update/check` 和 `node <bridge> update/apply`。
 主仓库的 `releases/` 和 Release 附件须使用同一份 ZIP。若统一发行 tag 与 Codex 包版本不同，仍须让 feed 中按 Codex 版本生成的三个不可变下载地址可达。发布后检查线上 feed、字节数与 SHA-256，并确认新版本的两项钩子能被 Codex 识别。已经发行的版本固定其 ZIP 字节。
 
 建议 DSH 文档补充一节跨宿主移植。说明如何从发布 tag 发现版本、多路核对 feed、处理镜像校验冲突及验证新 tag 已回源。另列出 DSH 的会话作用域和系统提示接口，便于区分可共享的生图策略与宿主特有的参数和钩子。统一发布文档可把 `codex-v<version>` 本地交接标签和线上的 `v<version>` 下载标签分开说明。
-
-## 仓库内位置与维护约定
-
-- 本目录（`hosts/codex/`）= Codex 版的仓库根；与发行包内路径的唯一差别是包内多一层 `artclaw-imagegen/`。
-- 它**不是**主仓根：根目录的 `index.js` / `client.js` / `package.json` / `latest.json` 都属于 DSH 版，不要混版本号。
-- 发版：tag `codex-v<version>`；zip 放 `releases/codex/`；feed 放仓库根 `latest-codex.json`；Release 附件同时上传 zip 与 feed。
-- 代码由 Codex 会话本地开发（本地 git + `codex-v*` tag，**不配 remote**），发布侧用 `git archive codex-v<ver>` 合并进本目录，并在合并提交里记下原 commit。
-- 移植其它宿主前先读仓库根 [PORTING.md](../../PORTING.md)。
-
-## 已知问题（0.7.0）
-
-`skills/artclaw-imagegen/scripts/lib/update.mjs` 把地址写死成"独立仓库 + `v<version>` tag"的形态：
-
-```js
-const releaseApi = 'https://api.github.com/repos/' + repo + '/releases/latest'
-const sources = releaseUrls('v' + feed.version, file, 'releases/' + file)
-```
-
-并入主仓后这两处都会失效：主仓的 `/releases/latest` 是 DSH 版的 `v0.12.9`，且 Codex 的 tag 是 `codex-v0.7.0` 而不是 `v0.7.0`。表现是"检查更新"永远失败（来源详情里能看到 api 返回的是 DSH 的 tag）。
-
-修法（0.7.1）：引入 `TAG_PREFIX = 'codex-v'`；从 `GET /repos/<owner>/<repo>/releases?per_page=100` 里筛该前缀、取版本最大者；feed 的 `sources` 校验也改用同一前缀。
