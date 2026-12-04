@@ -19,7 +19,9 @@ foreach ($entry in @('SKILL.md','agents','scripts','assets','references')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot "skills\artclaw-imagegen\$entry") -Destination (Join-Path $bundle 'skills\artclaw-imagegen') -Recurse
 }
 New-Item -ItemType Directory -Path (Join-Path $bundle 'hosts\codex') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $projectRoot 'hosts\codex\README.md') -Destination (Join-Path $bundle 'hosts\codex\README.md')
+foreach ($file in @('README.md','GUIDE.md')) {
+    Copy-Item -LiteralPath (Join-Path $projectRoot "hosts\codex\$file") -Destination (Join-Path $bundle 'hosts\codex')
+}
 $bundlePrefix = [IO.Path]::GetFullPath($bundle) + [IO.Path]::DirectorySeparatorChar
 foreach ($entry in Get-ChildItem -LiteralPath $bundle -Recurse -Force) {
     $relative = $entry.FullName.Substring($bundlePrefix.Length).Replace('\','/')

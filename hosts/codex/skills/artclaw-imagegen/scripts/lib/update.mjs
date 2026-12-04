@@ -1,7 +1,7 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,11 +9,15 @@ import { promisify } from 'node:util'
 import { readJson, writeJson } from './storage.mjs'
 
 const run = promisify(execFile)
-export const VERSION = '0.7.0'
+export const VERSION = '0.7.1'
 const repo = 'KarenChan1231/artclaw-imagegen'
-const releaseApi = 'https://api.github.com/repos/' + repo + '/releases/latest'
+const TAG_PREFIX = 'codex-v'
+const releaseEndpoint = 'repos/' + repo + '/releases?per_page=100'
+const releaseApi = 'https://api.github.com/' + releaseEndpoint
 const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 const maxZipSize = 64 * 1024 * 1024
+const maxReleaseListSize = 8 * 1024 * 1024
+const githubAccept = 'application/vnd.github+json'
 const agent = 'artclaw-codex/' + VERSION
 
 export function compareVersions(a, b) {
@@ -30,15 +34,16 @@ function releaseUrls(tag, file, repositoryPath = file) {
   ]
 }
 
-function validateFeed(feed) {
+function validateFeed(feed, version) {
   if (typeof feed?.version !== 'string' || !versionPattern.test(feed.version) ||
       typeof feed.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(feed.sha256) ||
       !Number.isSafeInteger(feed.size) || feed.size <= 0 || feed.size > maxZipSize ||
       typeof feed.notes !== 'string' || typeof feed.publishedAt !== 'string') {
     throw new Error('invalid latest-codex.json')
   }
-  const file = 'artclaw-imagegen-codex-' + feed.version + '.zip'
-  const sources = releaseUrls('v' + feed.version, file, 'releases/' + file)
+  if (feed.version !== version) throw new Error('feed version ' + feed.version + ' does not match ' + TAG_PREFIX + version)
+  const file = 'artclaw-imagegen-codex-' + version + '.zip'
+  const sources = releaseUrls(TAG_PREFIX + version, file, 'releases/codex/' + file)
   if (!Array.isArray(feed.sources) || feed.sources.length !== 3 || feed.url !== sources[0] ||
       !sources.every(url => feed.sources.includes(url))) throw new Error('invalid version-pinned sources')
   return { ...feed, sources }
@@ -49,11 +54,11 @@ async function curl(url, { output, maxSize = 256 * 1024 } = {}) {
     '--disable', '--silent', '--show-error', '--fail', '--location', '--max-redirs', '5',
     '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '8',
     '--max-time', output ? '60' : '15', '--max-filesize', String(maxSize),
-    '--user-agent', agent, '--header', 'Accept: application/vnd.github+json',
+    '--user-agent', agent, '--header', 'Accept: ' + githubAccept,
   ]
   if (output) args.push('--output', output, '--write-out', '%{size_download}')
   try {
-    const { stdout } = await run('curl.exe', [...args, url], { windowsHide: true, maxBuffer: 512 * 1024 })
+    const { stdout } = await run('curl.exe', [...args, url], { windowsHide: true, maxBuffer: output ? 512 * 1024 : maxSize })
     return output ? Number(stdout) : JSON.parse(stdout)
   } catch (error) {
     // Curl's default error message can include the proxy address.
@@ -63,6 +68,37 @@ async function curl(url, { output, maxSize = 256 * 1024 } = {}) {
     if (error.code === 63) throw new Error('size limit')
     if (error.code === 'ENOENT') throw new Error('curl.exe unavailable')
     throw new Error(error.killed ? 'timeout' : 'curl exit ' + (error.code ?? 'unknown'))
+  }
+}
+
+async function readReleaseList(request) {
+  const releases = await request(releaseApi, { maxSize: maxReleaseListSize })
+  if (!Array.isArray(releases)) throw new Error('invalid release list')
+  const versions = releases
+    .filter(release => !release?.draft && !release?.prerelease &&
+      typeof release?.tag_name === 'string' && release.tag_name.startsWith(TAG_PREFIX))
+    .map(release => release.tag_name.slice(TAG_PREFIX.length))
+    .filter(version => versionPattern.test(version))
+    .sort((a, b) => compareVersions(b, a))
+  if (!versions.length) throw new Error('no stable Codex release found')
+  return versions[0]
+}
+
+async function requestUpdate(url, options) {
+  try {
+    return await curl(url, options)
+  } catch (error) {
+    if (url !== releaseApi || !['http-403', 'http-429'].includes(error.message)) throw error
+    try {
+      const { stdout } = await run('gh.exe', [
+        'api', '--hostname', 'github.com', '--method', 'GET', releaseEndpoint,
+        '-H', 'Accept: ' + githubAccept, '-H', 'User-Agent: ' + agent,
+      ], { windowsHide: true, maxBuffer: maxReleaseListSize, timeout: 15_000 })
+      return JSON.parse(stdout)
+    } catch (fallback) {
+      const reason = fallback.code === 'ENOENT' ? 'gh unavailable' : fallback.killed ? 'gh timeout' : 'gh API failed'
+      throw new Error(error.message + ' (' + reason + ')')
+    }
   }
 }
 
@@ -79,28 +115,27 @@ async function probe(urls, read) {
 }
 
 async function discover(request) {
-  let tag
+  let version
   try {
-    const release = await request(releaseApi)
-    tag = typeof release?.tag_name === 'string' ? release.tag_name.trim() : ''
-    if (typeof tag !== 'string' || !tag.startsWith('v') || !versionPattern.test(tag.slice(1))) {
-      throw new Error('invalid tag_name')
-    }
+    version = await readReleaseList(request)
   } catch (error) {
     return { ok: false, reason: 'network', detail: 'api.github.com: ' + error.message }
   }
 
+  const tag = TAG_PREFIX + version
   const rows = await probe(releaseUrls(tag, 'latest-codex.json'), async url => {
-    const value = validateFeed(await request(url))
+    const value = validateFeed(await request(url), version)
     return { value, status: value.version }
   })
   const detail = ['api.github.com: ' + tag, ...rows.map(row => row.detail)].join('\n')
-  const available = rows.filter(row => row.value).sort((a, b) => compareVersions(b.value.version, a.value.version))
+  const available = rows.filter(row => row.value)
   if (!available.length) return { ok: false, reason: 'network', detail }
   const [latest] = available
-  if (available.some(({ value }) => value.version === latest.value.version &&
-      (value.size !== latest.value.size || value.sha256.toLowerCase() !== latest.value.sha256.toLowerCase()))) {
-    return { ok: false, reason: 'checksum', detail: detail + '\n' + latest.value.version + ': conflicting checksum or size' }
+  const conflicts = available.filter(({ value }) => value.size !== latest.value.size ||
+    value.sha256.toLowerCase() !== latest.value.sha256.toLowerCase())
+  if (conflicts.length) {
+    return { ok: false, reason: 'checksum', detail: detail + '\n' + conflicts.map(({ url }) =>
+      new URL(url).hostname + ': checksum or size differs from ' + new URL(latest.url).hostname).join('\n') }
   }
   return { ok: true, feed: latest.value, source: new URL(latest.url).hostname, detail }
 }
@@ -111,23 +146,40 @@ async function sha256(file) {
   return hash.digest('hex')
 }
 
-const powershell = (script, args) => run('powershell.exe', [
-  '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args,
-], { windowsHide: true, timeout: 180_000, maxBuffer: 8 * 1024 * 1024 })
+async function powershell(script, args, errorLog) {
+  const log = await open(errorLog, 'w+')
+  try {
+    const exit = await new Promise((complete, reject) => {
+      const child = spawn('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args,
+      ], { windowsHide: true, timeout: 180_000, stdio: ['ignore', 'ignore', log.fd] })
+      child.once('error', reject)
+      child.once('exit', (code, signal) => complete(code ?? signal))
+    })
+    if (exit === 0) return
+    const buffer = Buffer.alloc(4096)
+    const { bytesRead } = await log.read(buffer, 0, buffer.length, 0)
+    const error = new Error('PowerShell exited with ' + exit)
+    error.stderr = buffer.toString('utf8', 0, bytesRead)
+    throw error
+  } finally {
+    await log.close()
+  }
+}
 
 async function installArchive(file, staging, version, current) {
   const expand = fileURLToPath(new URL('../expand-update.ps1', import.meta.url))
   const unpacked = join(staging, 'unpacked')
-  await powershell(expand, ['-Archive', file, '-Destination', unpacked])
+  await powershell(expand, ['-Archive', file, '-Destination', unpacked], join(staging, 'expand.log'))
   const root = join(unpacked, 'artclaw-imagegen')
   const manifest = JSON.parse((await readFile(join(root, '.codex-plugin/plugin.json'), 'utf8')).replace(/^\uFEFF/, ''))
   if (manifest.name !== 'artclaw-imagegen' || manifest.version !== version) throw new Error('package identity/version mismatch')
-  await powershell(join(root, 'scripts/install.ps1'), ['-Update', '-Float', '-ExpectedVersion', current])
+  await powershell(join(root, 'scripts/install.ps1'), ['-Update', '-Float', '-ExpectedVersion', current], join(staging, 'install.log'))
 }
 
 export function createUpdater({
   codexRoot = process.env.CODEX_HOME || join(homedir(), '.codex'),
-  request = curl,
+  request = requestUpdate,
   install = installArchive,
 } = {}) {
   const installRoot = resolve(codexRoot, 'skills', 'artclaw-imagegen')

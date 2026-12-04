@@ -119,7 +119,6 @@ try {
         $mcpConfig = Get-Content -Raw -LiteralPath $mcpFile -Encoding UTF8 | ConvertFrom-Json
         $mcp = $mcpConfig.mcpServers.'artclaw-controls'
         $mcp.args = @((Join-Path $destination 'scripts\mcp-server.mjs'))
-        $mcp.cwd = $destination
         $mcp | Add-Member -MemberType NoteProperty -Name env -Value @{ ARTCLAW_CODEX_DATA = $dataDirectory } -Force
         [IO.File]::WriteAllText($mcpFile, ($mcpConfig | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
     }

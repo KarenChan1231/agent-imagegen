@@ -12,9 +12,9 @@ const bytes = Buffer.from('update fixture')
 function feed(version) {
   const file = 'artclaw-imagegen-codex-' + version + '.zip'
   const sources = [
-    'https://github.com/' + repo + '/releases/download/v' + version + '/' + file,
-    'https://cdn.jsdelivr.net/gh/' + repo + '@v' + version + '/releases/' + file,
-    'https://raw.githubusercontent.com/' + repo + '/v' + version + '/releases/' + file,
+    'https://github.com/' + repo + '/releases/download/codex-v' + version + '/' + file,
+    'https://cdn.jsdelivr.net/gh/' + repo + '@codex-v' + version + '/releases/codex/' + file,
+    'https://raw.githubusercontent.com/' + repo + '/codex-v' + version + '/releases/codex/' + file,
   ]
   return {
     version, url: sources[0], sources, size: bytes.length,
@@ -23,7 +23,7 @@ function feed(version) {
   }
 }
 
-async function fixture({ failure, reuse = false } = {}) {
+async function fixture({ failure, staleOnly = false, feedConflict = false } = {}) {
   const codexRoot = await mkdtemp(join(tmpdir(), 'artclaw-update-test-'))
   const skill = join(codexRoot, 'skills', 'artclaw-imagegen')
   await mkdir(skill, { recursive: true })
@@ -39,17 +39,25 @@ async function fixture({ failure, reuse = false } = {}) {
       calls.push(url)
       const host = new URL(url).hostname
       if (host === 'api.github.com') {
-        assert.ok(url.endsWith('/releases/latest'))
-        return { tag_name: 'v0.12.10' }
+        assert.equal(url, 'https://api.github.com/repos/' + repo + '/releases?per_page=100')
+        return [
+          { tag_name: 'v0.13.0' },
+          { tag_name: 'codex-v0.9.9' },
+          { tag_name: 'codex-v0.10.0' },
+          { tag_name: 'codex-v0.11.0', prerelease: true },
+          { tag_name: 'codex-v0.12.0', draft: true },
+          { tag_name: 'codex-v0.13.0-rc.1' },
+        ]
       }
       if (!options) {
-        assert.match(url, /v0\.12\.10\/latest-codex\.json$/)
+        assert.match(url, /codex-v0\.10\.0\/latest-codex\.json$/)
         if (host === 'raw.githubusercontent.com') throw new Error('http-404')
-        if (host === 'github.com') return feed('0.9.9')
+        if (staleOnly || (host === 'github.com' && !feedConflict)) return feed('0.9.9')
+        if (host === 'github.com') return { ...latest, size: latest.size + 1 }
         return latest
       }
       assert.ok(latest.sources.includes(url))
-      if (host === 'raw.githubusercontent.com' && !reuse) throw new Error('http-503')
+      if (host === 'raw.githubusercontent.com') throw new Error('http-503')
       const content = host === 'github.com' && failure === 'sha256' ? Buffer.alloc(bytes.length, 1)
         : host === 'github.com' && failure === 'size' ? bytes.subarray(0, -1) : bytes
       await writeFile(options.output, content)
@@ -67,15 +75,32 @@ async function fixture({ failure, reuse = false } = {}) {
   return { updater, calls, marker, codexRoot, installs: () => installs }
 }
 
-test('更新检查比较所有固定 tag 的 feed，且只读', async () => {
+test('选择最高的稳定 Codex 发行，核对三个固定 tag 的 feed，且只读', async () => {
   const { updater, calls, codexRoot } = await fixture()
   const result = await updater.check()
   assert.equal(result.latest, '0.10.0')
   assert.equal(result.newer, true)
-  assert.match(result.detail, /github\.com: 0\.9\.9/)
+  assert.match(result.detail, /api\.github\.com: codex-v0\.10\.0/)
+  assert.match(result.detail, /github\.com: feed version 0\.9\.9 does not match codex-v0\.10\.0/)
   assert.match(result.detail, /raw\.githubusercontent\.com: http-404/)
   assert.equal(calls.length, 4)
   await assert.rejects(readFile(join(codexRoot, 'artclaw-updates', 'last-result.json')), { code: 'ENOENT' })
+})
+
+test('镜像只有旧 feed 时提示来源错误', async () => {
+  const { updater } = await fixture({ staleOnly: true })
+  const result = await updater.check()
+  assert.equal(result.ok, false)
+  assert.match(result.detail, /cdn\.jsdelivr\.net: feed version 0\.9\.9 does not match codex-v0\.10\.0/)
+})
+
+test('同发行版的分发清单校验值冲突时中止下载', async () => {
+  const { updater, calls, installs } = await fixture({ feedConflict: true })
+  const result = await updater.apply()
+  assert.equal(result.reason, 'checksum')
+  assert.match(result.detail, /cdn\.jsdelivr\.net: checksum or size differs from github\.com/)
+  assert.equal(installs(), 0)
+  assert.equal(calls.length, 4)
 })
 
 test('更新尝试所有下载镜像，网络故障不阻止已校验的副本，重复调用不会重新安装', async () => {

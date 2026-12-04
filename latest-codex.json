@@ -1,13 +1,13 @@
 {
-  "version": "0.7.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.0/artclaw-imagegen-codex-0.7.0.zip",
-  "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.0/artclaw-imagegen-codex-0.7.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.0/releases/codex/artclaw-imagegen-codex-0.7.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.0/releases/codex/artclaw-imagegen-codex-0.7.0.zip"
-  ],
-  "sha256": "3547de273b834dcbadaecf5b081714f0e4734d0e22df2a9e3c1a71ea9a088693",
-  "size": 718182,
-  "publishedAt": "2026-12-04T05:42:07.018Z",
-  "notes": "从悬浮胶囊底部检查更新，看过新版说明再安装；下载失败时可展开「来源详情」逐源查看并重试。更新后保留全局生图参数，旧版文件留在 .backup/<旧版本>/；校验不通过继续使用原版本。这一版首次带上更新功能，从 0.6.3 升上来仍需手动装一次；同仓两条版本线的发现逻辑在 0.7.1 才完全打通（见 hosts/codex/GUIDE.md「已知问题」）。"
+    "version":  "0.7.1",
+    "url":  "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.1/artclaw-imagegen-codex-0.7.1.zip",
+    "sources":  [
+                    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.1/artclaw-imagegen-codex-0.7.1.zip",
+                    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.1/releases/codex/artclaw-imagegen-codex-0.7.1.zip",
+                    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.1/releases/codex/artclaw-imagegen-codex-0.7.1.zip"
+                ],
+    "sha256":  "4c8391255129ba153a03d52920fd8b9fbedbb74cd46be3087f376c31d48b450b",
+    "size":  720005,
+    "publishedAt":  "2026-12-04T06:43:10.387Z",
+    "notes":  "更新器改按 codex-v 前缀从发行列表取最高稳定版，并按同一前缀校验三路地址与 zip。修的是 0.7.0 的硬编码：/releases/latest 在并入主仓后会返回 DSH 的 tag，且 v\u003cversion\u003e 拼出的三条地址全 404。已装 0.7.0 的用户拿不到这次修复，需手动安装 0.7.1 一次；之后面板内更新恢复可用。"
 }
