@@ -2,7 +2,7 @@
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
-> 如果你不是 DSH，先停一下：本仓库根目录只服务 DSH。Codex 版已经单独做出来并单独分发，不在这里；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
+> 如果你不是 DSH，先停一下：**根目录这一份只服务 DSH**。Codex 版在 [`hosts/codex/`](hosts/codex/)，同一个仓库、各发各的版本；WorkBuddy / 其它宿主还没有。见文末「多宿主」。
 
 ---
 
@@ -16,7 +16,7 @@
 test -d "$HOME/.dsh" && echo DSH      # Windows: test-path "$env:USERPROFILE\.dsh"
 ```
 
-宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，**不要装这一份**：Codex 版请用那个独立包里的 `INSTALL-FOR-AGENT-<version>.md`（见文末「多宿主」），WorkBuddy 等还没有。
+宿主是 DSH 才继续。是 Codex / WorkBuddy / 其它，**不要装这一份**：Codex 版在 [`hosts/codex/`](hosts/codex/)，装法见那里的说明（发行包里则看 `INSTALL-FOR-AGENT-<version>.md`），WorkBuddy 等还没有。
 
 ### 1. 取代码
 
@@ -157,23 +157,27 @@ node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算�
 
 ```
 artclaw-imagegen/
-├── index.js client.js …   ← 根目录 = DSH 版
+├── index.js client.js …   ← 根目录 = DSH 版（主线，功能最全）
 └── hosts/
+    ├── codex/             ← Codex 版（Skill + hook + MCP，独立打包独立发版）
     └── workbuddy/         ← 将来
 ```
 
-**Codex 版已经做出来了，但不在本仓库**：它是独立目录、独立分发的包（`artclaw-imagegen-codex-<version>.zip`，插件 ID `artclaw-imagegen@artclaw-local`），自带原名悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子。装它请看那个包里的 `INSTALL-FOR-AGENT-<version>.md`——**本仓库下面「装」的步骤对 Codex 不适用**。
+**Codex 版就在本仓库的 [`hosts/codex/`](hosts/codex/)**：插件 ID `artclaw-imagegen@artclaw-local`，自带悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子；它**独立打包、独立发版**（`codex-v<version>` tag、`releases/codex/` 下的 zip、`latest-codex.json` feed），与 DSH 版不共享代码也不共享版本号。装法见 [`hosts/codex/README.md`](hosts/codex/README.md)——**本文下面「装」的步骤对 Codex 不适用**。
+
+要往新宿主移植时，先读 [PORTING.md](PORTING.md)：它讲清哪个能力是宿主的、哪个是我们自己加的，以及哪些差异属于硬限制。
 
 约定：
 
-- **根目录永远是 DSH 版**，各宿主独立打包，互不引用；
+- **根目录永远是 DSH 版**（主线），各宿主在 `hosts/<host>/` 各自打包，互不引用；
 - Release tag 带宿主前缀：`dsh-v0.12.9`、`codex-v0.6.3`，避免「我照 README 装的却装成别的宿主」；
-- 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档与发版脚本思路。
+- 宿主之间**不共享代码**（DSH 的 cordis 插件模型和 Codex 的差异太大，硬抽公共层只会两头别扭），只共享文档、发版脚本思路与提示词口径。
 
 ### 宿主能力差异（读这段再决定用哪个）
 
 | 能力 | DSH 版 | Codex 版 |
 |---|---|---|
+| 代码位置 | 仓库根目录 | [`hosts/codex/`](hosts/codex/) |
 | 参数按会话隔离 | 是：每条会话各自有平台、模型、比例、画布、风格 | **否：全局一份** |
 | 切换平台的影响面 | 只影响当前会话 | 影响之后所有线程 |
 

@@ -5,12 +5,12 @@
 ## 这个仓库是什么
 
 `artclaw-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
-仓库根目录**只服务 DSH**。Codex 版已单独做出来、单独分发（`artclaw-imagegen-codex-<version>.zip`），不在这里；WorkBuddy / 其它宿主还没有。
+仓库根目录是 **DSH 版**（主线，功能最全）。Codex 版在 `hosts/codex/`，独立打包、独立发版（`codex-v<version>` / `latest-codex.json`），与根目录不共享代码也不共享版本号。WorkBuddy / 其它宿主还没有。
 
 ## 装之前的硬判定
 
 1. `$DSH_HOME`（默认 `~/.dsh`）存在，且 `profiles/` 下有目录 → 是 DSH，继续。
-2. 不存在 → 不是 DSH。**停下**。Codex 走它自己那个包里的 `INSTALL-FOR-AGENT-<version>.md`；其它宿主直接回「这个宿主还没做」。
+2. 不存在 → 不是 DSH。**停下**。Codex 看 `hosts/codex/README.md`（发行包里则是 `INSTALL-FOR-AGENT-<version>.md`）；其它宿主直接回「这个宿主还没做」。
 3. 不要把这个仓库装进非 DSH 的宿主，装进去也跑不起来（它依赖 `webServer` / `connection` / `systemPrompt` 三个 cordis 服务）。
 
 ## 装
@@ -43,6 +43,7 @@ git clone https://github.com/KarenChan1231/artclaw-imagegen.git <DEST>
 - 不要碰 `state.json`（运行时状态，含会话 id 与本地下载目录）。
 - 不要改动用户 `cordis.patch.yml` 里已有的其它 MCP 行，只追加自己的。
 - 更新走插件自己的 `/api/update/apply`（校验 sha256 + 备份 + 原地替换），不要手写 `rm -rf` 式替换。
+- `hosts/codex/` 是 Codex 版，**独立打包独立发版**：不要用根目录的 `scripts/release.mjs`（那是 DSH 版的），也不要把它的版本号写进根目录 `package.json` / `latest.json`。移植新宿主前读 `PORTING.md`。
 
 ## 断言要成链
 

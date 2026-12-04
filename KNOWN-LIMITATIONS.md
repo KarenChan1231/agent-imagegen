@@ -126,6 +126,8 @@ DSH 版把参数按会话存在 `state.sessions[<会话 id>]`，所以「这条�
 
 为什么不修：要把参数分桶，需要有"稳定且跨进程可用"的会话标识 + 一份能被并发进程共享的存储；Codex 插件钩子给不到这两样，硬凑出来的键会在重开/并行时错位。宁可全局一份可见，也不要按会话分裂后对不上。
 
+Codex 版的代码在 [`hosts/codex/`](hosts/codex/)，它实现的边界、装法与更新方式见 [`hosts/codex/README.md`](hosts/codex/README.md)；两条版本线互不影响（`dsh-v*` / `codex-v*`）。
+
 ---
 
 ## 六、优先级
