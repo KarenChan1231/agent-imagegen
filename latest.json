@@ -1,14 +1,14 @@
 {
-  "version": "0.13.5",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.5/artclaw-imagegen-0.13.5.zip",
+  "version": "0.13.6",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.6/artclaw-imagegen-0.13.6.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.5/artclaw-imagegen-0.13.5.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.5/releases/artclaw-imagegen-0.13.5.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.5/releases/artclaw-imagegen-0.13.5.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.6/artclaw-imagegen-0.13.6.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.6/releases/artclaw-imagegen-0.13.6.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.6/releases/artclaw-imagegen-0.13.6.zip"
   ],
-  "sha256": "4feb2c94e425375f1549be86e228cc5832f7e4667248b75d752886606ccad95b",
-  "size": 139667,
-  "publishedAt": "2026-12-04T09:56:29.530Z",
-  "notes": "修 0.13.4 的一个死角：仓库现在同时有三条版本线，`/releases/latest` 按**发布时间**排序，Codex 或 WorkBuddy 发版之后它就返回 `codex-v…` / `workbuddy-v…`。旧逻辑只是\"忽略它\"，于是第二段（读那个 tag 自己的 feed）拿不到 tag 直接空转，整轮发现变成\"没有新版本\"——而且界面上不报错，看起来就像\"已经是最新\"。\n\n现在多一段兜底：当 latest 不是 DSH tag（或这个调用本身失败）时，改问 `releases?per_page=100`，筛出 `^v\\d+\\.\\d+\\.\\d+$`、按版本取最高，再走原来的 tag feed 与镜像列表。宿主 tag 是按形状过滤的，所以将来再加宿主也不用改这里。\n\n实测（仓库当前的 latest 恰好就是 `workbuddy-v0.1.0`）：\n\n```\napi.github.com: workbuddy-v0.1.0 (not a DSH tag, ignored) (438 ms)\napi.github.com releases: v0.13.4 (best of 20) (526 ms)\ncdn.jsdelivr.net@v0.13.4: 0.13.4 (811 ms)\n→ version 0.13.4 · source cdn.jsdelivr.net@v0.13.4 · 2.3 s（有代理与无代理结果一致）\n```\n\n自测 50/50，新增两条：兜底必须发生在 tag 阶段之前；列表取\"最高 DSH 版本\"而不是\"第一行\"，并且忽略宿主 tag（`codex-v0.7.3` / `workbuddy-v0.1.0`）、按数值比较（`v0.9.10` > `v0.9.9`）。\n\n改动只在 Host 侧（`index.js` 的发现逻辑 + 自测），需要重启 DSH 才生效。",
+  "sha256": "06cfd6579faeeece4c1928ca9fb0db22efc3df02c9cd44709d6f8430ff6bec5e",
+  "size": 140704,
+  "publishedAt": "2026-12-04T13:47:46.790Z",
+  "notes": "三条规则修正，都来自一次真实跑偏的会话（游戏手柄 · 外骨骼 · 全套物料）。\n\n**1. 自动模式下，面板的审美风格不再是命令**\n那一轮 brief 写的是「避开厚重塑料、指向医疗器械 + 竞技车架」，面板却挂着「暖光家居渲染」。它照用了，出了第一版九宫格，看图不对才说不用——那版图白花积分，看起来还像它读错了需求。\n现在自动模式要先判断：面板风格与本轮的形态/材质/场景冲突时，**开工前就不用**，一句话交代再往下走；「绝不许先用它出一版、看到不对再回头纠正」。手动模式不变，仍然是命令。\n\n**2. 锚图必须真的被用上**\n同一轮里九宫格九格全废，它跳过裁格放大、直接凭提示词画终稿——等于把发散花的钱扔了，终稿与九宫格没有血缘关系。\n现在发散板出来当场裁决：挑中一格 → 裁格放大 → **那一格就是后续每张图的参考图**，终稿要能指认「来自第 N 格」；九格都不合格就换措辞重跑一次（最多一次）；重跑仍不合格，把最接近的一格交给你挑，不许跳过发散直接画。\n\n**3. 开头列的物料清单是承诺**\n它列了六项，其中「暗调商业场景 hero」最后变成了包装图，没说明就没了。\n现在任何一项要合并、替换或跳过，报告里必须单独一行：`第 N 项：改为 X / 未做，原因 Y`。你是按那张清单点「全自动」的，清单缩水又没被告知，等于私自改了采购单。",
   "minDsh": ""
 }

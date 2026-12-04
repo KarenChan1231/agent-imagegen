@@ -2251,6 +2251,14 @@ function pipelineGateSection() {
     '报成果时**发散板要编号**（"第 1 行第 2 列"这样），他要指定"用第 5 格"时你才知道裁哪一块；裁完先看一眼，明显偏移就退回用整图并在报告里说明。',
     '',
     '**阶段之间必做两件事**：重读 `mori_read_canvas` 拿新 `revision`（run 落图会把 revision 推 2）；确认上一阶段产出已是画布上的节点、拿到新的 `assetId` 才能当下一阶段的输入。**任一阶段失败就停**——锚图没定下来就派生，后面全是废图。',
+    '',
+    '**锚图必须真的被用上，否则不许往下走。** 发散板出来后当场裁决：',
+    '',
+    '- 挑中一格 → 裁格放大 → **这一格的 `assetId` 就是后续每一张图的参考图**（正交、CMF、场景、拆解都带它当 input）。终稿必须能指认"来自第 N 格"；说不出出处，说明发散白跑了。',
+    '- **九格都不合格** → 换措辞/换风格**重跑一次**发散（最多一次）。再花 0.5 积分，比让后面五张全跑偏便宜得多。',
+    '- 重跑仍不合格 → 把最接近的一格摆给用户挑，**不要跳过发散直接凭提示词画终稿**。那样终稿与发散无血缘关系，九宫格等于白买，用户也会问"那九格是干嘛的"。',
+    '',
+    '**开头列的物料清单是承诺，产出要逐项兑现。** 任何一项要合并、替换或跳过（例如把"暗调商业场景"并进"包装开箱"，或干脆没做），**在报告里单独一行说明**：`第 N 项：改为 X / 未做，原因 Y`。不许静默替换——用户是按那张清单点"全自动"的，清单缩水他又没被告知，等于你私自改了他的采购单。',
   ].join('\n')
 }
 
@@ -2363,7 +2371,14 @@ function moriPrompt(state, policy, banned) {
     ? [
         `**审美风格库已选 ${styleIds.length} 个：** \`${styleIds.join('`、`')}\`。`,
         `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（只能 1 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
-        '这是面板的选择，直接用，不要替换成别的，也不要再加第二个——多个风格会互相打架。',
+        // Auto may overrule the panel's style — but only BEFORE it renders. The
+        // failure this prevents: a session whose brief said "dark industrial
+        // exoskeleton" shipped its first 3x3 through the panel's "warm home
+        // interior" style, saw it was wrong, and only then dropped it. That
+        // whole first board was wasted credits and looked like a misread.
+        policy === 'auto'
+          ? '**自动模式：先判断这一次合不合适，再决定用不用。** 面板这个是默认偏好，不是命令——它若与这一轮的形态/材质/场景冲突（深色工业外骨骼配"暖光家居渲染"、白底评审板配"奶油墙+木桌面"这类），**开工前就别用它**，一句话交代"面板风格和这一轮不搭，我先不用/换一个"，再往下走。**绝不许先用它出一版、看到不对再回头纠正**：那版图白花积分，用户还会以为是你判断错了。'
+          : '**手动模式：这就是命令**，直接用，不替换、不加第二个。看出不搭可以提一句，但这一轮照它出。',
         styleRules(),
       ].join('\n')
     : policy === 'auto'
