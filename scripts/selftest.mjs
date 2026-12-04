@@ -1099,20 +1099,29 @@ await check('prompt: the picked styles reach the generate call', async () => {
   const text = sectionTextFor(id)
   assert(text.includes('libraryStyleIds'), 'the prompt must name the argument')
   assert(text.includes('style-one'), 'the picked id must be listed')
-  assert(text.includes('只能 1 个'), 'the prompt must say one style, not three')
+  assert(text.includes('每次最多 1 个'), 'the prompt must say one style per call, not three')
   assert(text.includes('canvas-styled'), 'the canvas must still be named')
   assert(text.includes('这就是命令'), 'manual must obey the panel pick')
+  assert(text.includes('不按图区分'), 'manual welds one style onto every frame, and says so')
   assert(text.includes('不要自己建风格'), 'even with a pick, building a style stays forbidden')
+
+  // A style is a property of one image, not of the task. Two failure modes pull
+  // in opposite directions: welding one style onto every frame (a neutral 3x3
+  // board or a CMF sheet becomes useless) and letting each frame pick its own
+  // with no reason. The rule now has to name the per-image judgement.
+  assert(text.includes('风格是按图算的'), 'style is decided per image, not per task')
+  assert(text.includes('这一次就不带'), 'a neutral sheet drops the field instead of swapping it')
+  assert(text.includes('逐张交代'), 'the report has to say per image what was used')
 
   // Auto may overrule the pick — but only before it renders. A session whose
   // brief said "dark industrial" shipped its first board through a "warm home
   // interior" pick and only then dropped it; the rule now has to say so.
   await call('set', { session: id, patch: { policy: 'auto' } })
   const autoText = sectionTextFor(id)
-  assert(autoText.includes('先判断这一次合不合适'), 'auto may drop the pick before rendering')
+  assert(autoText.includes('风格按每张图的用途定'), 'auto decides per image, before rendering')
   assert(autoText.includes('绝不许先用它出一版'), 'auto must never render wrong first and fix later')
   assert(!autoText.includes('这就是命令'), 'auto is not a command channel')
-  return 'manual obeys the pick, auto may overrule it up front'
+  return 'manual welds the pick, auto decides per image up front'
 })
 
 await check('prompt: an empty style field gates manual, and only auto may choose', async () => {

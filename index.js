@@ -2335,11 +2335,11 @@ function smartToolSection(policy) {
 // list_library_styles, and nothing may be written into the library.
 function styleRules() {
   return [
-    '1. **什么时候挑**：只有这一轮的图明确属于某一种能说出名字的观感（"暗调产品渲染""白色产品渲染""新中式""像素风"这类）才挑；说不出名字就别挑，用平台默认观感。一两张随手的概念图通常不需要。',
+    '1. **风格是按图算的，不是按任务算的。** 挑之前先看清这一轮要出哪几张图、各自干什么用：**要求中性**的图（形态/结构比较、白底三视图、CMF 本色对照、色卡）**这一次就不带**——一张图统一了氛围，九格发散就只剩"同一种灯光下的九种外形"，CMF 也看不出材质本色；**要求观感**的图（场景渲染、包装平铺、海报、氛围主视觉）才带。判断只来自"这张图的用途"，不能来自"我觉得哪个好看"。说不出用途差异时，整轮用同一个值，别为每张找不同理由。',
     '2. **怎么挑**：先 `mori_list_library_styles` 读账号的风格库（只读、零积分）。每行只有 `id` / `name` / `description` / `scope`，**没有缩略图**，按名字和那一句说明判断；看不清就先 `mori_get_library_style` 看它的 features。',
-    '3. **怎么传**：只传列表里**真实存在**的 `id`，**只能 1 个**，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。平台虽然收 3 个，但两个以上会互相打架，产品上只给一个：面板选了就用那一个，**不要替换、也不要再补第二个**。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
+    '3. **怎么传**：只传列表里**真实存在**的 `id`，每次调用**最多 1 个**，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。面板选的那个是**默认值**，不是命令：多数图照它走；按第 1 条判定该中性的图，**这次调用索性不传这个字段**（不是换成别的风格，是不带）。平台虽然收 3 个，但两个以上会互相打架，所以永远只给一个。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
     '4. **用户明说了偏好**（"要暗调""要莫兰迪色""像无印良品那种"）时，按他的说法去库里找最接近的；库里没有就直说没有，不要硬凑一个近似的糊过去。',
-    '5. **要交代**：报告里写清用了哪几个风格（名字 + id）以及为什么选它。他说"不要风格"就立刻去掉重新提交。',
+    '5. **要交代，而且逐张交代**：交付时每张图后面写清「风格：默认「X」／未用（形态比较）／换成「Y」（场景氛围）」。只写"用了 X"而实际有几张没用，等于让他以为全程统一。他说"不要风格"就立刻去掉重新提交。',
     '6. **不要自己建风格**：`mori_extract_style` / `mori_style_action` 这条链路插件没有接，它会花积分、往用户的风格库里写东西，而风格库没有删除接口。要跨图一致就靠同一张锚图 + 复述同一段形态/结构/CMF 描述。他要求"把这个存成风格"时，告诉他现在只能在 mori 网页上做。',
   ].join('\n')
 }
@@ -2397,15 +2397,17 @@ function moriPrompt(state, policy, banned) {
   const styleLine = styleIds.length
     ? [
         `**审美风格库已选 ${styleIds.length} 个：** \`${styleIds.join('`、`')}\`。`,
-        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（只能 1 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
-        // Auto may overrule the panel's style — but only BEFORE it renders. The
-        // failure this prevents: a session whose brief said "dark industrial
-        // exoskeleton" shipped its first 3x3 through the panel's "warm home
-        // interior" style, saw it was wrong, and only then dropped it. That
-        // whole first board was wasted credits and looked like a misread.
+        `调用 \`mori_generate_image\` 时带 \`libraryStyleIds: [${styleIds.map((id) => `"${id}"`).join(', ')}]\`（每次最多 1 个；这一项在 settings 外面，放进 settings 会 400）。**这是默认值**：按第 1 条判定该中性的那张图，那次调用就不带这个字段。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
+        // Auto may overrule the panel's style per image, but only BEFORE it
+        // renders. The failure this prevents: a session whose brief said "dark
+        // industrial exoskeleton" shipped its first 3x3 through the panel's
+        // "warm home interior" style, saw it was wrong, and only then dropped
+        // it. That whole first board was wasted credits and looked like a
+        // misread — and the mirror-image mistake (one style welded onto every
+        // frame of a task that needed neutral sheets) is just as expensive.
         policy === 'auto'
-          ? '**自动模式：先判断这一次合不合适，再决定用不用。** 面板这个是默认偏好，不是命令——它若与这一轮的形态/材质/场景冲突（深色工业外骨骼配"暖光家居渲染"、白底评审板配"奶油墙+木桌面"这类），**开工前就别用它**，一句话交代"面板风格和这一轮不搭，我先不用/换一个"，再往下走。**绝不许先用它出一版、看到不对再回头纠正**：那版图白花积分，用户还会以为是你判断错了。'
-          : '**手动模式：这就是命令**，直接用，不替换、不加第二个。看出不搭可以提一句，但这一轮照它出。',
+          ? '**自动模式：风格按每张图的用途定。** 面板这个是**默认值**，不是命令——多数图照它走；要求中性的图（形态比较、白底三视图、CMF 对照）这一次就不带；需要另一种观感的图（场景、包装）可以换成库里更合适的那个，并说明为什么。**开工前就把"哪几张带、哪几张不带"想清楚**，一句话交代清楚再往下走。**绝不许先用它出一版、看到不对再回头纠正**：那版图白花积分，用户还会以为是你判断错了。'
+          : '**手动模式：这就是命令**，这一轮每张图都用它，不替换、不加第二个、也不按图区分——要按图分配风格就切到自动。看出不搭可以提一句，但照它出。',
         styleRules(),
       ].join('\n')
     : policy === 'auto'
