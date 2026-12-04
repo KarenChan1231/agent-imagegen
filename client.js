@@ -739,6 +739,9 @@ window.__ModuleLoader__.load({
 .aci-tk-label{font-size:10.5px;color:var(--aci-dim)}
 .aci-tk-req{color:var(--aci-acc)}
 .aci-tk-hint{font-size:9.5px;line-height:1.45;color:var(--aci-faint)}
+.aci-tk-fixed{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.aci-tk-fixedv{font-size:11.5px;color:var(--aci-text)}
+.aci-tk-fixednote{font-size:9.5px;color:var(--aci-faint)}
 .aci-tk-hint.is-bad{color:#f0916a}
 .aci-tk-picks{display:flex;flex-wrap:wrap;gap:4px;position:relative}
 .aci-tk-picks.is-scroll{max-height:132px;overflow:auto;gap:4px;
@@ -982,20 +985,54 @@ window.__ModuleLoader__.load({
      * string. Recognising the JSON and rebuilding the controls from the keys we
      * can see gets the card most of the way back without inventing fields.
      */
+    /* One key can mean different things in different tools: inside
+     * packaging-forge, `style` is cyber_tech / nordic_minimal; the capitalised
+     * Minimalist / Industrial / Cyberpunk set belongs to another studio. A flat
+     * key -> list map therefore had to be half wrong, which is exactly what the
+     * prepare endpoint told us by rejecting half of it. Group by the tool's
+     * designKind and fall back to the shared table.
+     *
+     * The values below were probed against the live prepare endpoint one by one,
+     * not copied from the product page: an option the platform rejects is not in
+     * here, and a field with a single option is the whole truth for that tool
+     * today, not a choice. When the platform's data changes, probe again — do not
+     * add a value because a screenshot showed it.
+     */
+    const ENUMS_BY_KIND = {
+      'packaging-forge': {
+        category: [['paper_box', '纸盒']],
+        material: [['rigid_coated', '极简硬纸板']],
+        structure: [['magnetic_flip', '翻盖式磁吸礼盒']],
+        accessories: [['manual', '折页说明书'], ['charging_cable', '编织快充线'], ['eva_tray', 'CNC 高密内托']],
+        style: [['cyber_tech', '前沿硬核科技'], ['nordic_minimal', '北欧极简美学']],
+        placement: [['flat_knolling', '整齐平铺']],
+        aspect: [['16:9', '16:9'], ['1:1', '1:1'], ['4:3', '4:3'], ['3:4', '3:4'], ['9:16', '9:16']],
+        model: [['gemini-nano-banana-2.1', 'Nano Banana 2.1'], ['gemini-3.0-pro-image', 'Nano Banana Pro'], ['gemini-3.1-flash-image', 'Nano Banana 2']],
+      },
+      'industrial-concept': {
+        style: [['Minimalist', '极简主义'], ['Industrial', '工业风格'], ['Cyberpunk', '赛博朋克'],
+          ['Retro', '复古怀旧'], ['Organic', '有机主义'], ['High-Tech', '硬核科技']],
+        philosophy: [['harmonious', '有机融构'], ['functional', '人机工学适配'], ['surface_cmf', 'CMF 与表面肌理'], ['architectural', '清晰结构']],
+        kind: [['rendering', '3D 白模 / 产品体量'], ['sketch', '手绘草图']],
+        lighting: [['commercial_studio', '纯白无缝棚拍柔光'], ['soft_matte', '极柔全包围漫反射'], ['crisp_edge', '高反差轮廓侧逆光']],
+      },
+    }
+
+    /* Shared table, used when a tool declares no designKind or the group above
+     * does not cover the key. Unknown keys get a plain text field, which is
+     * honest — better than offering options the platform will reject.
+     */
     const JSON_ENUMS = {
-      category: [['paper_box', '纸盒'], ['tin_box', '金属罐'], ['plastic_box', '塑料盒'], ['pouch', '纸袋'], ['fabric_box', '布盒']],
-      material: [['recycled_kraft', '环保原色牛皮纸板'], ['rigid_coated', '极简硬纸板'], ['foil_stamped', '烫金/烫银特种纸'], ['soft_touch', '纯黑触感特种卡纸']],
-      structure: [['drawer', '抽拉式滑盒'], ['magnetic_flip', '翻盖式磁吸礼盒'], ['lid_base', '天地盖结构'], ['folding', '折叠式卡盒']],
-      accessories: [['manual', '折页说明书'], ['charging_cable', '编织快充线'], ['charger', '氮化镓快充插头'], ['eva_tray', 'CNC 高密内托'], ['pouch', '配件收纳布袋'], ['tools', '硅胶套/工具']],
-      style: [['cyber_tech', '前沿硬核科技'], ['nordic_minimal', '北欧极简美学'], ['organic', '自然生机环保'],
-        ['Minimalist', '极简主义'], ['Industrial', '工业风格'], ['Cyberpunk', '赛博朋克'],
-        ['Retro', '复古怀旧'], ['Organic', '有机主义'], ['High-Tech', '硬核科技']],
-      placement: [['flat_knolling', '整齐平铺'], ['hero_stack', '立体主视觉']],
       aspect: [['16:9', '16:9'], ['1:1', '1:1'], ['4:3', '4:3'], ['3:4', '3:4'], ['9:16', '9:16']],
       model: [['gemini-nano-banana-2.1', 'Nano Banana 2.1'], ['gemini-3.0-pro-image', 'Nano Banana Pro'], ['gemini-3.1-flash-image', 'Nano Banana 2']],
       philosophy: [['harmonious', '有机融构'], ['functional', '人机工学适配'], ['surface_cmf', 'CMF 与表面肌理'], ['architectural', '清晰结构']],
       kind: [['rendering', '3D 白模 / 产品体量'], ['sketch', '手绘草图']],
       lighting: [['commercial_studio', '纯白无缝棚拍柔光'], ['soft_matte', '极柔全包围漫反射'], ['crisp_edge', '高反差轮廓侧逆光']],
+    }
+
+    function enumsFor(designKind, key) {
+      const group = designKind ? ENUMS_BY_KIND[designKind] : null
+      return (group && group[key]) || JSON_ENUMS[key]
     }
 
     /* Keys come from the tool author, so they are English by construction. The
@@ -2106,7 +2143,7 @@ window.__ModuleLoader__.load({
        * through untouched so nothing the platform set can be silently dropped.
        */
       const renderJsonValue = (fieldKey, key, value, commit) => {
-        const enums = JSON_ENUMS[key]
+        const enums = enumsFor(toolDetail && toolDetail.designKind, key)
         if (Array.isArray(value)) {
           if (!enums) {
             return h('input', {
@@ -2160,6 +2197,16 @@ window.__ModuleLoader__.load({
           )
         }
         if (typeof value === 'string' && enums) {
+          /* A one-option field is not a choice: a dropdown with one row invents a
+           * freedom the platform does not have. Print the value and say so.
+           */
+          if (enums.length === 1) {
+            const [onlyId, onlyLabel] = enums[0]
+            return h('div', { className: 'aci-tk-fixed' },
+              h('span', { className: 'aci-tk-fixedv' }, value === onlyId ? onlyLabel : `${value || '未设'} → ${onlyLabel}`),
+              h('span', { className: 'aci-tk-fixednote' }, '该工具当前只支持这一项'),
+            )
+          }
           return h('select', {
             className: 'aci-sel',
             value,

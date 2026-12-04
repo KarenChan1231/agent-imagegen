@@ -1177,7 +1177,8 @@ await check("prompt: reading the candidate forms comes before the gate", async (
 await check("prompt: prepare is gated by a per-slot material check", async () => {
   const text = sectionTextFor('selftest-shape-auto')
   assert(text.includes('prepare 之前逐槽核对素材'), 'the self-check has to be stated')
-  assert(text.includes('静默收下空槽'), 'and why the platform will not report it')
+  assert(text.includes('请添加 XX'), 'and what the platform actually says when a required slot is empty')
+  assert(!text.includes('静默收下'), 'the old claim that prepare accepts empty slots is gone')
   assert(text.includes('缺必填槽'), 'with the required-slot branch spelled out')
   assert(text.includes('第一个扣积分的动作之前'), 'the gate lands before the first paid call, not before run')
   assert(text.includes('`analyze` → `prepare` → `run`'), 'the tool that needs analysis gates before analyze')
@@ -1185,6 +1186,29 @@ await check("prompt: prepare is gated by a per-slot material check", async () =>
   assert(!text.includes('花钱的只有'), 'run is not described as the only paid call')
   assert(text.includes('执行中可以换工具'), 'a mid-run swap stays allowed inside the same scope')
   return 'material check + paid gate before analyze and run'
+})
+await check("prompt: the gate criteria are an OR, and the text says so", async () => {
+  const text = sectionTextFor('selftest-shape-auto')
+  assert(text.includes('命中任一条就停'), 'one criterion alone has to be enough')
+  assert(text.includes('成立一条就是长任务'), 'and the reading is spelled out, not left to a comma')
+  assert(text.includes('① 要 ≥2 个阶段'), 'the three criteria are still enumerated')
+  assert(text.includes('③ 预估 >25 积分'), 'including the price one a cheap plan talks itself out of')
+  return 'three criteria joined by or, not and'
+})
+
+await check('card: the enum table is grouped by designKind, not one flat map', async () => {
+  const src = readFileSync(join(root, 'client.js'), 'utf8')
+  assert(src.includes('const ENUMS_BY_KIND'), 'the grouped table exists')
+  const packStart = src.indexOf("'packaging-forge': {")
+  const indStart = src.indexOf("'industrial-concept': {")
+  assert(packStart !== -1 && indStart > packStart, 'both studios are declared')
+  const pack = src.slice(packStart, indStart)
+  assert(pack.includes("['cyber_tech'"), 'packaging keeps the values that prepare accepted')
+  assert(!pack.includes("'Cyberpunk'"), 'and no longer inherits the other studio set')
+  assert(pack.includes("['paper_box', '纸盒']"), 'single-option fields are still declared')
+  assert(src.includes('enumsFor(toolDetail && toolDetail.designKind'), 'the lookup is per tool kind')
+  assert(src.includes('该工具当前只支持这一项'), 'a one-option field says so instead of faking a choice')
+  return 'grouped per designKind, single options printed as text'
 })
 
 
