@@ -1,14 +1,14 @@
 {
-  "version": "0.13.4",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.4/artclaw-imagegen-0.13.4.zip",
+  "version": "0.13.5",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.5/artclaw-imagegen-0.13.5.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.4/artclaw-imagegen-0.13.4.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.4/releases/artclaw-imagegen-0.13.4.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.4/releases/artclaw-imagegen-0.13.4.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.5/artclaw-imagegen-0.13.5.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.5/releases/artclaw-imagegen-0.13.5.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.5/releases/artclaw-imagegen-0.13.5.zip"
   ],
-  "sha256": "cf91176e6716651788824fa4298c425602bf740abc89d3c63721ead53a5d6ba5",
-  "size": 137920,
-  "publishedAt": "2026-12-04T08:10:21.704Z",
-  "notes": "补一条前提：**自主调用只发生在「自动」模式，且只在 mori**。装完回执与 README 都改了——原来的写法读起来像\"随时能自己调智能工具和风格\"，手动模式下会让人等一个不会发生的动作。\n\n同时收紧提示词：**手动模式下即使审美风格是空的，也不再由 agent 自己挑**（原先只有\"面板已选\"时才禁止替换）。\"严格按面板\"现在对所有参数成立；而\"绝不编造 id\"\"不要自己建风格\"这两条绝对约束在两种模式下都保留，不随模式消失。\n\nselftest 把那条断言拆成两个模式各测一遍（48 项）。",
+  "sha256": "4feb2c94e425375f1549be86e228cc5832f7e4667248b75d752886606ccad95b",
+  "size": 139667,
+  "publishedAt": "2026-12-04T09:56:29.530Z",
+  "notes": "修 0.13.4 的一个死角：仓库现在同时有三条版本线，`/releases/latest` 按**发布时间**排序，Codex 或 WorkBuddy 发版之后它就返回 `codex-v…` / `workbuddy-v…`。旧逻辑只是\"忽略它\"，于是第二段（读那个 tag 自己的 feed）拿不到 tag 直接空转，整轮发现变成\"没有新版本\"——而且界面上不报错，看起来就像\"已经是最新\"。\n\n现在多一段兜底：当 latest 不是 DSH tag（或这个调用本身失败）时，改问 `releases?per_page=100`，筛出 `^v\\d+\\.\\d+\\.\\d+$`、按版本取最高，再走原来的 tag feed 与镜像列表。宿主 tag 是按形状过滤的，所以将来再加宿主也不用改这里。\n\n实测（仓库当前的 latest 恰好就是 `workbuddy-v0.1.0`）：\n\n```\napi.github.com: workbuddy-v0.1.0 (not a DSH tag, ignored) (438 ms)\napi.github.com releases: v0.13.4 (best of 20) (526 ms)\ncdn.jsdelivr.net@v0.13.4: 0.13.4 (811 ms)\n→ version 0.13.4 · source cdn.jsdelivr.net@v0.13.4 · 2.3 s（有代理与无代理结果一致）\n```\n\n自测 50/50，新增两条：兜底必须发生在 tag 阶段之前；列表取\"最高 DSH 版本\"而不是\"第一行\"，并且忽略宿主 tag（`codex-v0.7.3` / `workbuddy-v0.1.0`）、按数值比较（`v0.9.10` > `v0.9.9`）。\n\n改动只在 Host 侧（`index.js` 的发现逻辑 + 自测），需要重启 DSH 才生效。",
   "minDsh": ""
 }

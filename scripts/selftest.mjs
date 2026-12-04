@@ -346,6 +346,44 @@ await check('feed: the newest answer wins, not the first one', () => {
   return 'newest wins, ties keep the earlier source'
 })
 
+// `/releases/latest` is publish-ordered, so as soon as the Codex or WorkBuddy
+// line ships, it answers with *their* tag and stage 2 has nothing to ask. The
+// list endpoint is the way back; if it is missing, a new DSH release shows up as
+// "no update" and nothing on screen says why.
+await check('feed: another line’s release does not leave the DSH stage dark', () => {
+  const src = readFileSync(join(root, 'index.js'), 'utf8')
+  const body = src.slice(src.indexOf('async function fetchFeed'), src.indexOf('function sha256'))
+  assert(body !== '', 'index.js no longer declares fetchFeed')
+  const listAt = body.indexOf('GITHUB_API_LIST')
+  const stage2At = body.indexOf('for (const url of tagFeedUrls(')
+  assert(listAt >= 0, 'fetchFeed no longer consults GITHUB_API_LIST — a Codex/WorkBuddy release hides the DSH one')
+  assert(stage2At >= 0, 'fetchFeed no longer asks the tag feed')
+  assert(listAt < stage2At, 'the list lookup has to run before the tag stage, or the tag is already empty')
+  assert(
+    String(__test.GITHUB_API_LIST || '').endsWith('/releases?per_page=100'),
+    `GITHUB_API_LIST is ${__test.GITHUB_API_LIST} — it must be the list endpoint that carries every tag`,
+  )
+  return 'latest → list → tag feed'
+})
+
+// The same trap as "first mirror wins": the list is publish-ordered, so the first
+// usable row is the newest *release*, not the newest *DSH* version. Host tags are
+// filtered by shape, so a new host line needs no code change here.
+await check('feed: the list picker takes the highest DSH tag and ignores host tags', () => {
+  const pick = __test.pickDshTag
+  assert(typeof pick === 'function', 'index.js no longer exports pickDshTag through __test')
+  assertEqual(
+    pick([{ tag_name: 'codex-v0.7.3' }, { tag_name: 'v0.13.2' }, { tag_name: 'v0.13.4' }]),
+    'v0.13.4',
+    'the highest DSH tag must win, not the newest release',
+  )
+  assertEqual(pick([{ tag_name: 'workbuddy-v0.1.0' }, { tag_name: 'codex-v0.7.3' }]), '', 'no DSH tag means no tag')
+  assertEqual(pick([{ tag_name: ' v0.9.10 ' }, { tag_name: 'v0.9.9' }]), 'v0.9.10', 'numeric compare, not string compare')
+  assertEqual(pick([]), '', 'an empty page is not an error')
+  assertEqual(pick(null), '', 'a malformed answer is not an error')
+  return 'highest vX.Y.Z, host tags ignored'
+})
+
 // The fallback list is still the last line of defence, so it must keep more than
 // one mirror — and @latest in front of @main, because a branch ref is cached for
 // ~12 h and reports an older version than the tag alias.

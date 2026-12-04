@@ -73,6 +73,12 @@ const LOCAL_HEADER = 'x-artclaw-local'
  */
 const REPO = 'KarenChan1231/artclaw-imagegen'
 const GITHUB_API = `https://api.github.com/repos/${REPO}/releases/latest`
+// `/releases/latest` answers with the most recently *published* release, whichever
+// host line it belongs to: once the Codex or WorkBuddy line ships, it points at
+// their tag and the DSH line's own release is invisible from that endpoint. The
+// list endpoint is the way back — one page of 100 covers years of releases here,
+// and it is only called on the runs where `/releases/latest` gave us nothing.
+const GITHUB_API_LIST = `https://api.github.com/repos/${REPO}/releases?per_page=100`
 const GITHUB_API_HOST = 'api.github.com'
 const UPDATE_FEEDS = [
   `https://cdn.jsdelivr.net/gh/${REPO}@latest/latest.json`,
@@ -1262,6 +1268,22 @@ function cmpVersion(a, b) {
   return 0
 }
 
+/**
+ * The newest DSH tag in a `/releases` page, or '' when that page has none.
+ *
+ * The list endpoint is *published order*, so the first usable row is the wrong
+ * answer: it is version-ordered here, and the host tags (`codex-v…`,
+ * `workbuddy-v…`) are filtered out by shape rather than by name, so a new host
+ * line needs no change here.
+ */
+function pickDshTag(releases) {
+  const tags = (Array.isArray(releases) ? releases : [])
+    .map((row) => String((row && row.tag_name) || '').trim())
+    .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+  if (tags.length === 0) return ''
+  return tags.reduce((best, tag) => (cmpVersion(tag.slice(1), best.slice(1)) > 0 ? tag : best))
+}
+
 /** The version this process was started from (replaced files only count after a restart). */
 function selfVersion() {
   try {
@@ -1316,12 +1338,35 @@ async function fetchFeed(fresh) {
   )
   const tag = api.ok ? String((api.value && api.value.tag_name) || '').trim() : ''
   // `/releases/latest` orders by publish time, not by version, and this repo also
-  // carries the Codex line (`codex-v<ver>`). Taking that tag would point stage 2 at
-  // a feed path that belongs to the other host — it only looks harmless because the
-  // two feeds happen to sit at the repo root today. Accept DSH tags only.
-  const dshTag = /^v\d+\.\d+\.\d+$/.test(tag) ? tag : ''
+  // carries the Codex and WorkBuddy lines (`codex-v<ver>` / `workbuddy-v<ver>`).
+  // Taking such a tag would point stage 2 at a feed path that belongs to another
+  // host — it only looks harmless because the feeds happen to sit at the repo root.
+  // Accept DSH tags only.
+  let dshTag = /^v\d+\.\d+\.\d+$/.test(tag) ? tag : ''
   const tagNote = api.ok ? (tag === '' ? 'no-tag' : dshTag ? dshTag : `${tag} (not a DSH tag, ignored)`) : api.why
   notes.push(`${GITHUB_API_HOST}: ${tagNote} (${api.ms} ms)`)
+
+  // Stage 1b: `/releases/latest` belongs to another host line, or the call failed.
+  // Ask the list endpoint which DSH tag exists instead of letting stage 2 go dark —
+  // that empty stage is exactly how "a new version shows up as no update at all".
+  if (dshTag === '') {
+    const list = await timedJson(
+      GITHUB_API_LIST,
+      { accept: 'application/vnd.github+json', 'user-agent': 'artclaw-imagegen' },
+      8000,
+    )
+    if (!list.ok) {
+      notes.push(`${GITHUB_API_HOST} releases: ${list.why} (${list.ms} ms)`)
+    } else {
+      const rows = Array.isArray(list.value) ? list.value.length : 0
+      const picked = pickDshTag(list.value)
+      if (picked === '') notes.push(`${GITHUB_API_HOST} releases: no DSH tag in ${rows} (${list.ms} ms)`)
+      else {
+        dshTag = picked
+        notes.push(`${GITHUB_API_HOST} releases: ${picked} (best of ${rows}) (${list.ms} ms)`)
+      }
+    }
+  }
 
   // Stage 2: that tag's own feed, on the immutable path. Both hosts, because this
   // is the only stage that can see a release the moving mirrors have not indexed
@@ -3326,6 +3371,12 @@ export const __test = {
   tagFeedUrl,
   UPDATE_FEEDS,
   GITHUB_API,
+  // Stage 1b: when `/releases/latest` is another host line's release, the DSH tag
+  // has to come from the list endpoint — and "first row wins" would be the same
+  // bug as "first feed wins", so the picker is asserted directly.
+  GITHUB_API_LIST,
+  pickDshTag,
+  fetchFeed,
   seenCanvasNodes,
   // Disk round-trip: `readState` used to hand the parsed file to `normalize` as
   // a *patch*, which dropped every per-conversation override on each read.
