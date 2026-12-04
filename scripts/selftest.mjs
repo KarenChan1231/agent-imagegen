@@ -1137,6 +1137,58 @@ await check('prompt: an empty style field gates manual, and only auto may choose
 })
 
 // ---------------------------------------------------------------------------
+// prompt shape: the order fix
+// ---------------------------------------------------------------------------
+// What these guard is not a missing sentence. The gate used to ship a filled-in
+// example plan (anchor board 3x3, crop, orthographic views, CMF lab), agents
+// copied it verbatim, so the tool list was fixed before anyone read an input
+// schema — and the missing reference image only surfaced at run time. The
+// assertions lock the shape of the instruction, not its prose.
+await check("prompt: the gate names no tool, so its template cannot be copied", async () => {
+  const id = 'selftest-shape-auto'
+  await call('set', { session: id, patch: { platform: 'mori', policy: 'auto', canvasId: 'canvas-shape', libraryStyleIds: [] } })
+  const text = sectionTextFor(id)
+  const start = text.indexOf('长任务开跑前')
+  const end = text.indexOf('## 22 个工具怎么选')
+  assert(start !== -1 && end > start, 'the gate section must be present')
+  const gate = text.slice(start, end)
+  const titles = ['产品外观发散', '产品设计发散', '正交多视角', 'CMF 材质实验室', '包装设计工作室']
+  const copied = titles.filter((name) => gate.includes(name))
+  assertEqual(copied, [], 'the gate must not hand out tool names to copy')
+  assert(gate.includes('用哪个工具'), 'the phase line asks which tool without naming one')
+  assert(gate.includes('我现在有没有'), 'and whether that input already exists')
+  assert(!text.includes('product-appearance'), 'no tool id leaks in as a template')
+  assert(!text.includes('① 锚图（'), 'the old filled-in example chain is gone')
+  assert(gate.includes('范围不能静默缩水'), 'the promise moved from the tool list to the scope')
+  return 'placeholder only, 0 tool titles in the gate'
+})
+
+await check("prompt: reading the candidate forms comes before the gate", async () => {
+  const text = sectionTextFor('selftest-shape-auto')
+  const readForms = text.indexOf('出清单之前')
+  const formTool = text.indexOf('mori_get_smart_tool')
+  const gate = text.indexOf('长任务开跑前')
+  assert(readForms !== -1, 'the hard step must be present')
+  assert(formTool !== -1 && formTool < gate, 'get_smart_tool is explained before the gate')
+  assert(readForms < gate, 'reading the forms precedes the gate text')
+  return `forms@${readForms} < gate@${gate}`
+})
+
+await check("prompt: prepare is gated by a per-slot material check", async () => {
+  const text = sectionTextFor('selftest-shape-auto')
+  assert(text.includes('prepare 之前逐槽核对素材'), 'the self-check has to be stated')
+  assert(text.includes('静默收下空槽'), 'and why the platform will not report it')
+  assert(text.includes('缺必填槽'), 'with the required-slot branch spelled out')
+  assert(text.includes('第一个扣积分的动作之前'), 'the gate lands before the first paid call, not before run')
+  assert(text.includes('`analyze` → `prepare` → `run`'), 'the tool that needs analysis gates before analyze')
+  assert(text.includes('识别费另计'), 'an unsourced analysis fee is called out, not priced by a secret analyze')
+  assert(!text.includes('花钱的只有'), 'run is not described as the only paid call')
+  assert(text.includes('执行中可以换工具'), 'a mid-run swap stays allowed inside the same scope')
+  return 'material check + paid gate before analyze and run'
+})
+
+
+// ---------------------------------------------------------------------------
 // summary
 // ---------------------------------------------------------------------------
 rmSync(scratch, { recursive: true, force: true })

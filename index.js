@@ -2207,7 +2207,7 @@ function toolCueSection() {
   return [
     '## 22 个工具怎么选（按标题匹配，id 会滚动）',
     '',
-    '- **从零出方向**（发散板，一格一个不同方案，选完必须裁格放大）：`产品外观发散`（3×3，要造型图 + 产品图）、`产品设计发散`（10 张造型，要 2 张参考）',
+    '- **从零出方向**：优先能接受空图槽（只吃文字方向）的工具；要图的先看它要几张、我有没有。发散板一格是一个不同方案，选完必须裁格放大。',
     '- **换角度**：`正交多视角`（要 product → 出三视图）、`视角探索者 Shot Explorer`（要 product）',
     '- **结构 / 部件**：`部件拆解与再设计工作室`（要 product，可带 7 张参考）、`产品部件拆解与再设计工作室`（builtin，字段最全：拆分依据 / 部件组合 / 手动框选 / 融合权重 / 锁定项）',
     '- **局部改造**：`局部细节融合`（product + detail + region 文字）',
@@ -2223,6 +2223,22 @@ function toolCueSection() {
 }
 
 /**
+ * The order fix. Everything else in this section assumes the agent already knows
+ * what each candidate needs; without this step it writes the tool list first and
+ * only then discovers the reference images it plans around do not exist. Stated
+ * before the gate on purpose — reading the forms is what makes a gate answerable.
+ */
+function toolFormSection() {
+  return [
+    '## 出清单之前：先把候选工具的输入读完',
+    '',
+    '**硬动作**：写清单之前，必须对每个候选调 `mori_get_smart_tool`，读 `inputs` 的 required 与 maxImages，逐项对：哪张图已在画布上、哪张还缺、哪个空槽可留空。**跳过这步，清单就是猜的。**',
+    '',
+    '顺序：`mori_list_smart_tools` → **逐个 `mori_get_smart_tool`** → 清单与三选 → prepare → run。写在读表单之前，等于先定工具、再发现没有它要的输入。',
+  ].join('\n')
+}
+
+/**
  * Long autonomous runs need consent. Without this gate the agent happily chains
  * anchor → crop → views → CMF and the user only sees the bill, which is exactly
  * what happened the first time. The prompt has to name the exception to its own
@@ -2232,23 +2248,31 @@ function pipelineGateSection() {
   return [
     '## 长任务开跑前：先停一次，给三个选择',
     '',
-    '满足任一即算**长任务**：要 ≥2 个阶段、要连跑 ≥2 个工具、或预估 >25 积分。**裁格放大（`mori_image_action` 的 regions / upscale）不算一个阶段**——它是取图的收尾动作，不单独触发这道闸门。**这类任务在第一次调用之前必须先停下来**，把下面三行原样给他（不是问"要不要继续"，是给选择）：',
+    '满足任一即算**长任务**：要 ≥2 个阶段、要连跑 ≥2 个工具、或预估 >25 积分。**裁格放大（`mori_image_action` 的 regions / upscale）不算一个阶段**——它是取图的收尾动作，不单独触发这道闸门。**这类任务在读完候选表单之后再停下来**，把下面三行给他（不是问"要不要继续"，是给选择）：',
     '',
     '```',
-    '阶段：① 锚图（产品外观发散 3×3）② 裁格放大（image_action）③ 正交多视角 ④ CMF 实验室',
-    '预估：① 1.5 ② 0.5 ③ 1.5 ④ 1.5 → 合计约 5 积分 · 预计 6–8 分钟',
+    '阶段：（每阶段写：做什么 · 用哪个工具 · 它要求什么输入 · 我现在有没有）',
+    '预估：（每阶段写：大概几分 · 合计）· 预计多久',
     '请选：1 全自动 ｜ 2 审核首张锚图 ｜ 3 审核每轮',
     '```',
     '',
-    '**预估口径**：能先 `prepare` 的就先 prepare（零积分）用它返回的 `totalPoints`；不能的直接估的按"同档模型 1 张 ≈1.5"算，并写明「粗估」。数字不必与最终一致，但阶段和量级必须给对。',
+    '**工具名必须来自这一轮现查的表单。** 模板故意不给：给了就被抄进清单，等发现素材没有时闸门已过。',
+    '',
+    '**闸门给在第一个扣积分的动作之前**：`prepare` 零积分，`analyze` 与 `run` 都扣。普通工具：读表单 → prepare 算价 → 三选 → run；带 `analysisTasks` 的：读表单 → **三选** → `analyze` → `prepare` → `run`。别为拿准价先 analyze，那是把付费挪到闸门前。',
+    '',
+    '**prepare 之前逐槽核对素材。** 平台会静默收下空槽：必填槽有没有素材、可选槽能不能空。缺必填槽就**当场换路径或告诉用户**，不许 prepare 出一张空槽图再交付。',
+    '',
+    '**执行中可以换工具。** 跑起来发现不匹配，**只要交付范围、预算、审核方式没变**，可以直接换并说明换了什么、为什么；加预算或改范围才回来问。',
+    '',
+    '**预估口径**：能 prepare 就先 prepare（零积分）用返回的 `totalPoints`；带识别的闸门时**拿不到准价**（`analyze` 自己扣分且不单报），按"1 张 ≈1.5 × 张数 + 识别费"估，写明「粗估，识别费另计」。量级必须对。',
     '',
     '**这一条例外高于「流畅优先、别停下来问」。** 他选完之后：',
     '',
     '- **1 全自动**：一路跑到底，只在失败、超预算、或需要他挑图时才停。但**每个阶段落地就顺手把这一阶段的图发出来**——消息不打断执行，攒到最后一次返图，他会以为卡死了。',
-    '- **2 审核首张锚图**：跑完阶段 ①（含裁格放大）就停，把图给他点头；之后不再停。',
+    '- **2 审核首张锚图**：跑完第一阶段（出锚图那步，含裁格放大）就停，把图给他点头；之后不再停。',
     '- **3 审核每轮**：每个阶段结束都停一次，把该阶段的图和积分报出来再继续。',
     '',
-    '报成果时**发散板要编号**（"第 1 行第 2 列"这样），他要指定"用第 5 格"时你才知道裁哪一块；裁完先看一眼，明显偏移就退回用整图并在报告里说明。',
+    '报成果时**发散板要编号**（"第 1 行第 2 列"），他要指定"用第 5 格"时才知道裁哪块；裁完先看一眼，**裁偏就重新裁格**（按行列重算 0–1 坐标），**仍偏就暂停依赖这张锚图的阶段**并说明卡在哪。**不要退回整板当锚图**——整板会把九格版式带进后续，锚图链当场断。',
     '',
     '**阶段之间必做两件事**：重读 `mori_read_canvas` 拿新 `revision`（run 落图会把 revision 推 2）；确认上一阶段产出已是画布上的节点、拿到新的 `assetId` 才能当下一阶段的输入。**任一阶段失败就停**——锚图没定下来就派生，后面全是废图。',
     '',
@@ -2258,7 +2282,7 @@ function pipelineGateSection() {
     '- **九格都不合格** → 换措辞/换风格**重跑一次**发散（最多一次）。再花 0.5 积分，比让后面五张全跑偏便宜得多。',
     '- 重跑仍不合格 → 把最接近的一格摆给用户挑，**不要跳过发散直接凭提示词画终稿**。那样终稿与发散无血缘关系，九宫格等于白买，用户也会问"那九格是干嘛的"。',
     '',
-    '**开头列的物料清单是承诺，产出要逐项兑现。** 任何一项要合并、替换或跳过（例如把"暗调商业场景"并进"包装开箱"，或干脆没做），**在报告里单独一行说明**：`第 N 项：改为 X / 未做，原因 Y`。不许静默替换——用户是按那张清单点"全自动"的，清单缩水他又没被告知，等于你私自改了他的采购单。',
+    '**开头列的交付范围是承诺，产出要逐项兑现。** 清单里的工具可以换（见上），**范围不能静默缩水**：任一项要合并、替换或跳过（例如把"暗调商业场景"并进"包装开箱"，或没做），**报告里单独一行说明**：`第 N 项：改为 X / 未做，原因 Y`。不许静默替换——用户是按那个范围点"全自动"的。',
   ].join('\n')
 }
 
@@ -2282,15 +2306,17 @@ function smartToolSection(policy) {
     '',
     '其余情况（一两张概念图、指定风格出图）直接用 `mori_generate_image`，不要为了用工具而用。**智能工具不吃 `libraryStyleIds`**：它的模型/比例/分辨率/张数在 prepare 时就绑进工具自己的 `settings` 了，风格只能靠工具自己的参考图槽位表达；需要某种观感就先带风格用 `mori_generate_image` 出一张锚图，再拿它当工具的参考图。',
     '',
+    toolFormSection(),
+    '',
     pipelineGateSection(),
     '',
     toolCueSection(),
     '',
-    '流程：`mori_list_smart_tools`（id 会滚动，别记死）→ `mori_get_smart_tool`（拿 `inputs` 与 `version`）→ 填槽（图必须是画布上已有，或先 `mori_import_image` 导进来）→ `mori_prepare_smart_tool` → `mori_run_smart_tool` → 轮询 → `mori_read_image`。',
+    '流程：`mori_list_smart_tools`（id 会滚动）→ **逐个 `mori_get_smart_tool`** → 填槽（图要已在画布上，或先 `mori_import_image`）→ prepare → run → 轮询 → `mori_read_image`。',
     '',
-    '- **prepare 零积分**，只算报价并返回编译好的 prompt/settings/imagePlan：先 prepare 报总价，再决定 run。真正花钱的是 run。',
+    '- **prepare 零积分**，只算报价并返回编译好的 prompt/settings/imagePlan：先 prepare 报总价，再决定 run。真正花钱的是 `run`，**以及带识别工具的那次 `mori_analyze_smart_tool`**（它调视觉模型，同样扣积分）。',
     '- prepare **不收** `clientRequestId`；`expectedVersion` 是**工具 version**，不是画布 revision；同参数重复 prepare 会拿回同一个 `preparationId`。',
-    '- **带识别的工具要先识别**：`CMF 材质实验室`、`正交多视角`、`包装设计工作室`、`部件拆解与再设计`、`工业设计概念室`、`AI 产品原型设计师` 都带 `analysisTasks`，先 `mori_analyze_smart_tool` 把结果填进 `designConfig` / `cmfConfig` 的 `analysis` 槽，否则 prepare 报「工具识别尚未完成，不能填入替代分析」。',
+    '- **带识别的工具要先识别**：`CMF 材质实验室`、`正交多视角`、`包装设计工作室`、`部件拆解与再设计`、`工业设计概念室`、`AI 产品原型设计师` 都带 `analysisTasks`，先 `mori_analyze_smart_tool` 把结果填进 `designConfig` / `cmfConfig` 的 `analysis` 槽，否则 prepare 报「工具识别尚未完成，不能填入替代分析」。（识别扣积分，排在闸门之后。）',
     '- **改过 config 就要重新 prepare**：`preparationId` 跟参数绑定，改了任何槽位都不要复用旧 id。',
     '- `maxPoints` 是**这一阶段这次 run** 的报价，不是整个任务的总价；多阶段时逐次给当阶段的总积分。',
     '- run 的幂等域是「`clientRequestId` + 画布」；撞了报「请求标识已用于另一项创作」，换新串而不是重试。',

@@ -1,14 +1,14 @@
 {
-  "version": "0.13.6",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.6/artclaw-imagegen-0.13.6.zip",
+  "version": "0.14.0",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.0/artclaw-imagegen-0.14.0.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.13.6/artclaw-imagegen-0.13.6.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.13.6/releases/artclaw-imagegen-0.13.6.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.13.6/releases/artclaw-imagegen-0.13.6.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.14.0/artclaw-imagegen-0.14.0.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.14.0/releases/artclaw-imagegen-0.14.0.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.14.0/releases/artclaw-imagegen-0.14.0.zip"
   ],
-  "sha256": "06cfd6579faeeece4c1928ca9fb0db22efc3df02c9cd44709d6f8430ff6bec5e",
-  "size": 140704,
-  "publishedAt": "2026-12-04T13:47:46.790Z",
-  "notes": "三条规则修正，都来自一次真实跑偏的会话（游戏手柄 · 外骨骼 · 全套物料）。\n\n**1. 自动模式下，面板的审美风格不再是命令**\n那一轮 brief 写的是「避开厚重塑料、指向医疗器械 + 竞技车架」，面板却挂着「暖光家居渲染」。它照用了，出了第一版九宫格，看图不对才说不用——那版图白花积分，看起来还像它读错了需求。\n现在自动模式要先判断：面板风格与本轮的形态/材质/场景冲突时，**开工前就不用**，一句话交代再往下走；「绝不许先用它出一版、看到不对再回头纠正」。手动模式不变，仍然是命令。\n\n**2. 锚图必须真的被用上**\n同一轮里九宫格九格全废，它跳过裁格放大、直接凭提示词画终稿——等于把发散花的钱扔了，终稿与九宫格没有血缘关系。\n现在发散板出来当场裁决：挑中一格 → 裁格放大 → **那一格就是后续每张图的参考图**，终稿要能指认「来自第 N 格」；九格都不合格就换措辞重跑一次（最多一次）；重跑仍不合格，把最接近的一格交给你挑，不许跳过发散直接画。\n\n**3. 开头列的物料清单是承诺**\n它列了六项，其中「暗调商业场景 hero」最后变成了包装图，没说明就没了。\n现在任何一项要合并、替换或跳过，报告里必须单独一行：`第 N 项：改为 X / 未做，原因 Y`。你是按那张清单点「全自动」的，清单缩水又没被告知，等于私自改了采购单。",
+  "sha256": "ffdef6df4745b4e68876a0488afd24296bb1df3fc93efd8e9e514e1a592182fd",
+  "size": 141582,
+  "publishedAt": "2026-12-04T14:59:30.425Z",
+  "notes": "v0.14.0 — 先读表单，再出清单（提示词顺序修复）\n\n出错的根因是顺序，不是判断力：计划先把工具写进去了，agent 才发现手上没有它要的素材。\n\n- 删掉闸门里可照抄的示例链（原来写着\"① 锚图（产品外观发散 3x3）② 裁格放大 ③ 正交多视角 ④ CMF 实验室\"，被原样抄进清单）。阶段行改为占位：做什么 · 用哪个工具 · 它要求什么输入 · 我现在有没有。\n- 速查表首行不再点名具体工具，改为\"优先能接受空图槽的工具\"。\n- 读表单前置为硬动作：写清单之前必须对每个候选调 mori_get_smart_tool，读 inputs 的 required 与 maxImages，逐项对照手上已有的素材。\n- 闸门落在**第一个扣积分的动作之前**：普通工具 prepare（零积分）算价后三选再 run；带 analysisTasks 的工具三选后先 analyze 再 prepare。analyze 也扣积分，所以闸门必须在它前面；这一步拿不到准确报价，按\"粗估，识别费另计\"给。\n- prepare 之前逐槽核对：平台的 prepare 会静默收下空槽，缺必填槽就当场换路径或告诉用户。\n- 修掉自相矛盾：裁偏就重新裁格，仍然偏就暂停依赖该锚图的阶段，不再允许退回整板当锚图。\n- 承诺的对象从\"工具清单\"改成\"交付范围\"：清单可以换，范围不能静默缩水。\n- 执行中工具不匹配可以直接换，只要交付范围、预算、审核方式都没变。\n- selftest 新增三条形状断言（闸门里 0 个工具名、读表单在闸门之前、prepare 前有素材自检），并钉住\"闸门在扣积分动作之前\"。",
   "minDsh": ""
 }
