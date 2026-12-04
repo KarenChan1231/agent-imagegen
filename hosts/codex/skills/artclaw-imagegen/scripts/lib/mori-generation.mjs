@@ -5,6 +5,18 @@ import {moriSettings} from './providers.mjs'
 import {moriQuotedPoints,valueOf} from './mori.mjs'
 import {reserve} from './budgets.mjs'
 
+function selectedLibraryStyles(panelStyleIds, additionalStyleIds = []) {
+  if (!Array.isArray(additionalStyleIds) || additionalStyleIds.some(id =>
+    typeof id !== 'string' || !id.trim() || id.trim().length > 120)) {
+    throw new Error('additionalLibraryStyleIds 必须使用 Mori 库返回的风格 ID 数组')
+  }
+  const added = [...new Set(additionalStyleIds.map(id => id.trim()))].filter(id => !panelStyleIds.includes(id))
+  if (panelStyleIds.length && added.length > 1) throw new Error('面板已选风格时最多补一个')
+  const selected = [...panelStyleIds, ...added]
+  if (selected.length > 3) throw new Error('Mori 每次生成最多使用三个风格')
+  return selected
+}
+
 export function prepareMori(directory,input,state,quote) {
   requireId(input.session,'session')
   if(input.session==='artclaw-global'||input.session.startsWith('app-'))throw new Error('生成任务需要真实聊天标识')
@@ -35,7 +47,12 @@ export function prepareMori(directory,input,state,quote) {
   const canvasId=input.canvasId||preparedCanvas||state.canvasId
   if(!canvasId)throw new Error('先新建本任务画布，或使用面板明确钉住的画布')
   if(state.canvasId&&canvasId!==state.canvasId&&!input.replacementReason&&canvasId!==preparedCanvas)throw new Error('画布与面板钉住的 ID 不一致')
-  const libraryStyleIds=[...new Set((Array.isArray(state.libraryStyleIds)?state.libraryStyleIds:[]).filter(id=>typeof id==='string'&&id.trim()))].slice(0,1)
+  if (input.arguments?.libraryStyleIds !== undefined) throw new Error('请用 additionalLibraryStyleIds 提供本轮额外风格')
+  const panelStyleIds = [...new Set((Array.isArray(state.libraryStyleIds) ? state.libraryStyleIds : [])
+    .filter(id => typeof id === 'string' && id.trim()))].slice(0, 1)
+  const libraryStyleIds = preparation?.preparationId
+    ? panelStyleIds
+    : selectedLibraryStyles(panelStyleIds, input.additionalLibraryStyleIds)
   const identity=JSON.stringify({settings,prompt,canvasId,preparationId:preparation?.preparationId,arguments:input.arguments||{},libraryStyleIds})
   if(previous){if(previous.session!==input.session||previous.identity!==identity||input.taskId&&previous.taskId!==input.taskId)throw new Error('同一 requestId 不得改变 Mori 请求');return previous}
   const plan={platform:'mori',session:input.session,settingsProfile:'artclaw-global',requestId,taskId,limit,totalPoints,settings,prompt,canvasId,identity,libraryStyleIds,preparationId:preparation?.preparationId||null,arguments:input.arguments||{},stageCount:input.stageCount||1,toolCount:input.toolCount||1,createdAt:Date.now()}

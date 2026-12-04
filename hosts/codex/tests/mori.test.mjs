@@ -69,17 +69,29 @@ test('Mori 请求独立预算字段、画布 revision、幂等和跨平台隔离
 
 test('审美风格只传生成顶层，保持准备时快照，不污染报价和智能工具',async()=>{
   const dir=fresh(),styled={...state,libraryStyleIds:['style-a','style-b']}
-  const plan=prepareMori(dir,input,styled,{totalPoints:1.5})
+  const plan=prepareMori(dir,{...input,additionalLibraryStyleIds:['style-extra']},styled,{totalPoints:1.5})
   const ready=stageMori(dir,{session:input.session,requestId:plan.requestId,canvas:{revision:1}}, {...styled,libraryStyleIds:['later-style']})
-  assert.deepEqual(ready.submitRequest.libraryStyleIds,['style-a'])
+  assert.deepEqual(ready.submitRequest.libraryStyleIds,['style-a','style-extra'])
   assert.equal(ready.submitRequest.settings.libraryStyleIds,undefined)
-  const toolDir=fresh(),toolPlan=prepareMori(toolDir,{...input,smartPreparation:{preparationId:'prepared-styled',totalPoints:1}},styled,{})
+  const toolDir=fresh(),toolPlan=prepareMori(toolDir,{...input,additionalLibraryStyleIds:['style-extra'],smartPreparation:{preparationId:'prepared-styled',totalPoints:1}},styled,{})
   assert.equal(stageMori(toolDir,{session:input.session,requestId:toolPlan.requestId,canvas:{revision:1}},styled).submitRequest.libraryStyleIds,undefined)
   const calls=[]
   const mori=createMori({configuration:()=>({url:'https://example.invalid/mcp',headers:{}}),fetcher:async(url,options)=>{const req=JSON.parse(options.body);calls.push(req.params);return {ok:true,text:async()=>JSON.stringify({result:{structuredContent:req.params.name==='mori_list_library_styles'?{styles:[{id:'a',name:'风格 A'}]}:{totalPoints:1.5}}})}}})
   await mori.dispatch('styles');await mori.dispatch('styles');await mori.dispatch('quote',{},styled)
   assert.equal(calls.filter(call=>call.name==='mori_list_library_styles').length,1)
   assert.deepEqual(Object.keys(calls.find(call=>call.name==='mori_quote_image').arguments),['settings'])
+})
+test('未选风格时支持本轮三项，面板已选时只补一项',()=>{
+  const quote={totalPoints:1.5}
+  const chosen=['matte','film-grain','studio']
+  const dir=fresh(),plan=prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},state,quote)
+  const submit={session:input.session,requestId:plan.requestId,canvas:{revision:1}}
+  assert.deepEqual(stageMori(dir,submit,state).submitRequest.libraryStyleIds,chosen)
+  assert.throws(()=>prepareMori(dir,{...input,requestId:plan.requestId,additionalLibraryStyleIds:['other']},state,quote),/同一 requestId/)
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[...chosen,'fourth']},state,quote),/最多使用三个/)
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},{...state,libraryStyleIds:['panel']},quote),/最多补一个/)
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[' ']},state,quote),/ID 数组/)
+  assert.throws(()=>prepareMori(dir,{...input,arguments:{libraryStyleIds:chosen}},state,quote),/additionalLibraryStyleIds/)
 })
 test('长任务执行闸门与智能工具原 preparationId 不被重新准备',()=>{
   const dir=fresh(),plan=prepareMori(dir,{...input,stageCount:3,smartPreparation:{structuredContent:{preparationId:'prepared-original',quote:{totalPoints:30}}}},state,{})

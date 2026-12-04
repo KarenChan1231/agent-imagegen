@@ -1,13 +1,13 @@
 {
-    "version":  "0.7.1",
-    "url":  "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.1/artclaw-imagegen-codex-0.7.1.zip",
+    "version":  "0.7.2",
+    "url":  "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.2/artclaw-imagegen-codex-0.7.2.zip",
     "sources":  [
-                    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.1/artclaw-imagegen-codex-0.7.1.zip",
-                    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.1/releases/codex/artclaw-imagegen-codex-0.7.1.zip",
-                    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.1/releases/codex/artclaw-imagegen-codex-0.7.1.zip"
+                    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.2/artclaw-imagegen-codex-0.7.2.zip",
+                    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.2/releases/codex/artclaw-imagegen-codex-0.7.2.zip",
+                    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.2/releases/codex/artclaw-imagegen-codex-0.7.2.zip"
                 ],
-    "sha256":  "4c8391255129ba153a03d52920fd8b9fbedbb74cd46be3087f376c31d48b450b",
-    "size":  720005,
-    "publishedAt":  "2026-12-04T06:43:10.387Z",
-    "notes":  "更新器改按 codex-v 前缀从发行列表取最高稳定版，并按同一前缀校验三路地址与 zip。修的是 0.7.0 的硬编码：/releases/latest 在并入主仓后会返回 DSH 的 tag，且 v\u003cversion\u003e 拼出的三条地址全 404。已装 0.7.0 的用户拿不到这次修复，需手动安装 0.7.1 一次；之后面板内更新恢复可用。"
+    "sha256":  "1ca539219ee64188134c8ed3939f3cd3989efa71a4a5f3a513099e512ff95338",
+    "size":  721245,
+    "publishedAt":  "2026-12-04T06:58:27.990Z",
+    "notes":  "同步 DSH v0.13.0 的审美风格规则：面板未选风格时，只有本轮的图能明确说出观感才主动挑，挑前先读风格库、只传真 ID、总数不超过 3；本轮额外挑的走 additionalLibraryStyleIds，面板已选最多补一个。同时禁止自行提炼新建风格（花积分、写用户库、平台无删除接口），并显式拒绝在 arguments 里塞 libraryStyleIds 的绕行写法。"
 }

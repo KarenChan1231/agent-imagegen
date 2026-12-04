@@ -1,6 +1,6 @@
 {
   "name": "artclaw-codex",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "description": "Global ArtClaw and Mori image controls, native floating capsule and Codex prompt hooks",

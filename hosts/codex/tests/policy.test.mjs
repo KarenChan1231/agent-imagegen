@@ -28,13 +28,16 @@ test('两平台的运行时指令包含相应协议，且面板改动从不构�
     assert.match(mori,/submit-request.*校验审核并预留费用/)
     assert.match(mori,/settle.*actualCost/)
     assert.match(mori,/mori-run:<canvasId>:<runId>/)
+    assert.match(mori,/哑光磨砂质感.*复古胶片颗粒/)
+    assert.match(mori,/mori_list_library_styles.*实际返回的 ID/)
+    assert.match(mori,/禁止自行用.*mori_extract_style.*mori_style_action/)
     assert.match(mori,/面板改动不是生图指令/)
     assert.doesNotMatch(mori,/generation_submit|投递文件/)
     if(policy==='auto'){assert.match(mori,/全自动/);assert.match(mori,/审核首张锚图/);assert.match(mori,/审核每轮/);assert.match(mori,/裁出来当锚图/)}
   }
   assert.equal(UPSTREAM.version,'0.10.0')
   const styled=policyText({...base,platform:'mori',libraryStyleIds:['style-example']},{artclaw:true,mori:true})
-  assert.match(styled,/style-example/);assert.match(styled,/顶层 libraryStyleIds/);assert.match(styled,/不偷偷去掉风格/)
+  assert.match(styled,/style-example.*保留面板选择.*补一个/);assert.match(styled,/顶层 libraryStyleIds/);assert.match(styled,/不偷偷去掉风格/)
 })
 test('全局平台切换保留各自原生参数，质量档按 Mori 模型约束',()=>{
   let state=normalize({platform:'mori'},base)

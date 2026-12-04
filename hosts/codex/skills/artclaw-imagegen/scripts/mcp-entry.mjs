@@ -27,7 +27,7 @@ function protectedCall(callback) {
 }
 
 export function createMcpServer({ service = createService(createBackend({ bridge: fileURLToPath(new URL('./bridge.mjs', import.meta.url)) })), html } = {}) {
-  const server = new McpServer({ name: 'artclaw-controls', version: '0.7.1', title: 'ArtClaw / Mori 生图参数' })
+  const server = new McpServer({ name: 'artclaw-controls', version: '0.7.2', title: 'ArtClaw / Mori 生图参数' })
   server.registerTool('artclaw_float', {
     title: 'ArtClaw 悬浮生图按钮',
     description: '显示全局生图参数的原生悬浮胶囊，点击直接调参；新聊天无需登记。仅在用户要求打开/恢复按钮时调用，expand=true 立即展开。不会提交生图任务。',

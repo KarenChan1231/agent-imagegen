@@ -20,7 +20,7 @@ export async function verifyHost({marketplacePath,cwd=process.cwd(),installed=tr
   })
   function request(method,params){return new Promise((resolveResult,reject)=>{const id=++sequence;pending.set(id,{resolve:resolveResult,reject});child.stdin.write(JSON.stringify({id,method,params})+'\n')})}
   try {
-    await request('initialize',{clientInfo:{name:'artclaw_host_verification',version:'0.7.1'},capabilities:{experimentalApi:true}})
+    await request('initialize',{clientInfo:{name:'artclaw_host_verification',version:'0.7.2'},capabilities:{experimentalApi:true}})
     child.stdin.write(JSON.stringify({method:'initialized',params:{}})+'\n')
     const {plugin}=await request('plugin/read',{pluginName:'artclaw-imagegen',marketplacePath:resolve(marketplacePath)})
     const required=['sessionStart','userPromptSubmit']

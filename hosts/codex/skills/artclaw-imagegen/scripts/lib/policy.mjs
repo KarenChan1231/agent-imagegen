@@ -254,7 +254,7 @@ function smartToolSection(policy) {
     '- **一致性靠锚图，所以从零开始时必须串行**：先只跑一次拿到锚图，**不要**把外观 / 视角 / 场景 / CMF 塞进同一个 `mori_start_batch`——批次里各项互相独立、只共享提示词，出来会谁也不像谁。锚图定下来之后，后续各项都以它为参考，这时才可以同批提交。',
     '- **多格图分两类，别混**：*发散板*（外观 3×3、10 张造型）一格是**一个不同的方案**，用来让用户挑；*同物板*（正交多视角、渲染分镜）是同一产品换角度 / 换镜头，那才是内部一致的。发散板不等于"天然一致"。',
     '- 用发散板出候选后，**把选中的那一格裁出来当锚图**：`mori_image_action` 的 `regions` 按原图 0–1 坐标框住该格（3×3 就是 1/3 宽 × 1/3 高），必要时再 `upscale`，然后才拿去派生。**不要**把整张九宫格塞进参考槽，那会把九格版式一起带进后续。',
-    '- 锚图定下来后，挑最满意的一张抽成风格（`mori_extract_style` → `mori_style_action` 保存），后续 `styleRunIds` / `libraryStyleIds` 复用，比每次重新描述更稳。',
+    '- 后续图复用同一张锚图，并沿用同一段形态、结构与 CMF 描述。',
     '- 未获得全自动授权时，一条消息只推进**一个阶段**；已选择全自动则依闸门规则逐阶段继续。总价超 `maxEstimatedCost` 就停下来说清楚。',
   ].join('\n')
 }
@@ -319,7 +319,13 @@ function moriPrompt(state, policy, banned) {
     '',
     qualityLine,
     '',
-    state.libraryStyleIds?.length?`审美风格库已选：${state.libraryStyleIds.join('、')}。mori_generate_image 的顶层 libraryStyleIds 只传所选的一个风格 ID，不放进 strict settings，也不传给 mori_quote_image。风格只控制观感和质感，不替代 prompt 的形态/结构/CMF 描述。缺少 mori:library 授权就如实报告，不偷偷去掉风格重试；智能工具沿用自己已准备方案的绑定参数。`:'未选审美风格时不编造 libraryStyleIds，不传占位值，使用平台默认观感。',
+    '## 普通生成的审美风格',
+    state.libraryStyleIds?.length
+      ? `面板已选风格 ${state.libraryStyleIds.join('、')}。保留面板选择，任务确有不同观感需求时可从库里补一个，总数不超过 3。`
+      : '面板未选风格时，只有本轮图能明确说出观感（如「哑光磨砂质感」「复古胶片颗粒」）才主动挑选，否则用平台默认观感。',
+    '用户明说偏好时照他的说法找，库里没有合适的就直说。挑选前先调用 `mori_list_library_styles`，只使用它实际返回的 ID。报告写明用到的风格名称、ID 和选择理由。',
+    '把本轮额外挑到的 ID 作为 `additionalLibraryStyleIds` 传给普通图的 `prepare`。它会保留面板选择并保存本轮快照，最多 3 个。只在 `mori_generate_image` 的顶层 libraryStyleIds 发送，报价只收 strict settings。缺少 mori:library 授权就如实报告，不偷偷去掉风格重试。智能工具沿用原方案的绑定参数。',
+    '禁止自行用 `mori_extract_style` 或 `mori_style_action` 提炼或新建风格。这会消耗积分、写入用户的库，平台没有删除接口。',
     '',
     '**clientRequestId** 由本地请求固定。只有远端明确报 revision 冲突时才重读 `mori_read_canvas`，向 `submit-request` 提交新画布和 `revisionConflict:true`，保持原 requestId。',
     '',
@@ -371,7 +377,7 @@ function moriPrompt(state, policy, banned) {
     '',
     '### A 单图型 —— 直接生，严格按面板',
     '',
-    '只要他这句话可以被理解为想要一张图——给出一个产品或场景名词、要求设计 / 渲染 / 画 / 出图 / 看效果、描述画面——就**直接生**，不要先问能不能生。参数一个不动。',
+    '只要他这句话可以被理解为想要一张图——给出一个产品或场景名词、要求设计 / 渲染 / 画 / 出图 / 看效果、描述画面——就**直接生**，不要先问能不能生。生成参数按面板值，审美风格按上述规则选择。',
     '',
     '例外：他明确说不要图、或让你这轮只做文字 / 代码部分时，不生。',
     '',

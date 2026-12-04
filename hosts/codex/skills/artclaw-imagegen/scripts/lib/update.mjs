@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 import { readJson, writeJson } from './storage.mjs'
 
 const run = promisify(execFile)
-export const VERSION = '0.7.1'
+export const VERSION = '0.7.2'
 const repo = 'KarenChan1231/artclaw-imagegen'
 const TAG_PREFIX = 'codex-v'
 const releaseEndpoint = 'repos/' + repo + '/releases?per_page=100'

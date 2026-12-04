@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "artclaw-imagegen",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "ArtClaw / Mori 全局生图参数、画布与智能工具；原生悬浮按钮与动态提示词规则，图片返回发起请求的聊天。",
   "license": "AGPL-3.0-or-later",
   "extensions": {

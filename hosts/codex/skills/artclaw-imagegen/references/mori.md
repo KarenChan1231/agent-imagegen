@@ -37,7 +37,9 @@ Mori 以 maxPoints 控制单次提交费用，预算账本仍按 taskId 跨批�
 
 按 DSH 0.12.9（commit 59e04e73018aa31f82e21712d1b206db5772bec5）增加风格库选择：真实 mori_list_library_styles 目录、名称/描述搜索、单选、恢复平台默认观感、悬停读取单个风格封面。目录与封面缓存 5 分钟，避免一次拉取全部参考图片。当前账号实测可读取 77 项目录及一张封面预览；这些查询不生成新图。
 
-libraryStyleIds 随 prepare 保存快照，只在普通 mori_generate_image 的顶层发送，不传给 quote、不塞进 strict settings。修改面板不改变已准备请求；不把选择覆盖到已有智能工具 preparation。未选则省略字段，权限不足不自动删风格或换平台。风格控制观感与质感，不能代替 prompt 的形态/结构/CMF 内容。
+按 DSH 0.13.0 的挑选规则，先根据 [技能说明](../SKILL.md#mori-执行) 确定观感，再从 `mori_list_library_styles` 的真实响应挑选。将本轮挑到的 ID 数组作为 `additionalLibraryStyleIds` 传给普通图的 `prepare`。面板已有风格时最多补一个，普通生成合计最多 3 个。
+
+准备时保存本轮 `libraryStyleIds` 快照，只在 `mori_generate_image` 的请求顶层发送。报价只收 `settings`。本轮没有采用风格时省略该字段，权限不足时保留原选择并报告。已准备的请求和智能工具方案继续用原参数。风格控制观感与质感，形态、结构与 CMF 仍写入提示词。
 
 ## 智能工具表单
 
@@ -59,7 +61,7 @@ libraryStyleIds 随 prepare 保存快照，只在普通 mori_generate_image 的�
 
 记录其明确选择：`approve-pipeline --input <JSON文件>`，输入 `{session,taskId,mode:"full"|"anchor"|"each",stage:0}`。后续每个 prepare 复用该 taskId 并填任务整体 stageCount/toolCount；submit-request 的 stage 从 0 起。审核首张通过后记录 anchor,stage:1；审核每轮仅在用户同意后增加 stage。不能凭 Agent 自己判断写入用户审批。
 
-新方案先串行出锚图。发散九宫格各格是不同方案：编号、请用户挑格，再用 mori_image_action 按 0–1 regions 裁出该格，必要时 upscale。不能把整板当成同物一致性参考。后续图用真实 assetId 或提取并保存的风格复用；每阶段重读 revision，确认节点已落图。失败阶段不继续派生。
+新方案先串行出锚图。发散九宫格各格是不同方案：编号、请用户挑格，再用 mori_image_action 按 0–1 regions 裁出该格，必要时 upscale。后续图引用同一锚图的真实 assetId，并沿用同一段形态、结构和 CMF 描述。每阶段重读 revision，确认节点已落图。失败阶段不继续派生。
 
 ## 面板本地接口与原图
 

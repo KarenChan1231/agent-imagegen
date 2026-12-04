@@ -753,7 +753,7 @@ namespace ArtClawFloating
             }
         }
 
-        void WriteRuntime() { api.Write("floating-runtime.json", new { pid = Process.GetCurrentProcess().Id, version = "0.7.1", session = session, ready = true, requestId = requestId, presentation = popupMode ? "popup" : "floating", hotkey = popupMode ? hotkey : null, hotkeyRegistered = hotkeyRegistered, hotkeyError = hotkeyError, badgeVisible = badge.IsVisible, panelVisible = panel.IsVisible }); }
+        void WriteRuntime() { api.Write("floating-runtime.json", new { pid = Process.GetCurrentProcess().Id, version = "0.7.2", session = session, ready = true, requestId = requestId, presentation = popupMode ? "popup" : "floating", hotkey = popupMode ? hotkey : null, hotkeyRegistered = hotkeyRegistered, hotkeyError = hotkeyError, badgeVisible = badge.IsVisible, panelVisible = panel.IsVisible }); }
 
         async void CheckControl()
         {
