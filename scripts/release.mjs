@@ -190,6 +190,40 @@ if (packOnlyAt >= 0) {
   console.log(`pack-only ${out} ${packBytes.length} B ${createHash('sha256').update(packBytes).digest('hex')}`)
   process.exit(0)
 }
+
+// 已经发布过的版本是不可变的：它的下载地址钉在 tag 上，feed 里的 sha256 就是更新路径
+// 校验的凭据。所以同一个版本号重跑，不能在没有任何提示的情况下换掉那串字节——0.14.1
+// 的 zip 和 latest.json 就是这么被覆盖过一次，恢复靠的是 git checkout。
+// 允许两种情况：打出来的字节与已发布的完全一致（纯幂等，不写任何东西），
+// 或明确加 --force（说明已发布那份是错的，你就是要换掉它）。
+const publishedZip = join(packDir, zipName)
+if (existsSync(publishedZip)) {
+  const published = readFileSync(publishedZip)
+  const was = createHash('sha256').update(published).digest('hex')
+  const now = createHash('sha256').update(packBytes).digest('hex')
+  if (!published.equals(packBytes)) {
+    if (!process.argv.includes('--force')) {
+      console.error(`${zipName} 已经发布过，字节不同，拒绝覆盖`)
+      console.error(`  已发布   ${published.length} B  ${was}`)
+      console.error(`  本次生成 ${packBytes.length} B  ${now}`)
+      console.error('  版本号必须往上走：node scripts/release.mjs <新版本号>')
+      console.error('  确定已发布那份是错的，再加 --force 覆盖')
+      process.exit(1)
+    }
+    console.error(`${zipName} 已发布字节不同，--force 覆盖：${was} → ${now}`)
+  } else {
+    const feedPath = join(pluginDir, 'latest.json')
+    console.log(`${zipName} 与已发布的字节完全一致（${published.length} B ${now.slice(0, 16)}…）`)
+    console.log('同一版本的字节不可变：不重写 zip，也不重写 latest.json 的 publishedAt。')
+    if (existsSync(feedPath)) {
+      const feed = JSON.parse(readFileSync(feedPath, 'utf8'))
+      console.log(`现有 feed 指向 v${feed.version}，${feed.size} B，${String(feed.sha256).slice(0, 16)}…`)
+    }
+    process.exit(0)
+  }
+}
+
+// 过了这道闸才落盘：dist 的副本留着给本地看，仓库的副本才是被 jsDelivr 拿去发的那份。
 writeFileSync(zipPath, packBytes)
 
 const sha = createHash('sha256').update(packBytes).digest('hex')

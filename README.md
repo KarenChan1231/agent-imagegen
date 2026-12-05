@@ -41,6 +41,22 @@ git clone https://github.com/KarenChan1231/agent-imagegen.git /path/to/agent-ima
 - insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]
 ```
 
+**这一步改完必须让 profile 装一次依赖。** 只往 `package.json` 里写一行，包并不会出现在 profile 里；DSH 解析 bundle 时只读不装，解析不到就报
+`cannot resolve profile bundle "@local/agent-imagegen" ... 包不可用`——它不会自己补上。
+
+```bash
+cd <DSH_HOME>/profiles/<profile>
+pnpm install
+```
+
+没有全局 pnpm 就用 DSH 自带的那份：
+
+```bash
+node <DSH_HOME>/dsh-runtimes/<runtime>/dependencies/pnpm/bin/pnpm.mjs install
+```
+
+插件页里点一次「安装 / 启用」等价。装完应看到 `<profile>/node_modules/@local/agent-imagegen` 指向你 clone/解压的那个目录（符号链接或 junction 都算；`link:` 与 `file:` 都行）。
+
 ### 3. 接 MCP（插件不含 token，用户自己填）
 
 在 `<DSH_HOME>/cordis.patch.yml`（Host 级）里按需加 `artclaw-mcp` / `mori-mcp` 两行，YAML 原文见下面「前置：接 MCP」。

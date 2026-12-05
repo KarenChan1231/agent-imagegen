@@ -1,14 +1,14 @@
 {
-  "version": "0.16.0",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.0/agent-imagegen-0.16.0.zip",
+  "version": "0.16.1",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.1/agent-imagegen-0.16.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.0/agent-imagegen-0.16.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.16.0/releases/agent-imagegen-0.16.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.16.0/releases/agent-imagegen-0.16.0.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.1/agent-imagegen-0.16.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.16.1/releases/agent-imagegen-0.16.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.16.1/releases/agent-imagegen-0.16.1.zip"
   ],
-  "sha256": "c9303f9b231ea38e0e4afe09258ed18f78c25eddc3bf9a0306ae41bf44a47a6f",
-  "size": 144378,
-  "publishedAt": "2026-12-05T06:55:11.204Z",
-  "notes": "插件改名为 **Agent Imagegen**（`agent-imagegen`），不再叫 artclaw-imagegen。\n\n名字原来把平台名焊进了插件名，但它内部支持两个 MCP（`artclaw` 与 `mori`），以后还可能更多；而近期的开发几乎都在 mori 上。所以插件名只描述它做什么，不描述它连谁。\n\n## 这次改名动到了什么\n\n- 包名：`@local/artclaw-imagegen` → `@local/agent-imagegen`\n- 插件 id / cordis patch：`artclaw-imagegen` → `agent-imagegen`\n- 路由前缀：`/artclaw-imagegen/api` → `/agent-imagegen/api`\n- 状态与暂存目录：`~/.dsh/artclaw-imagegen/` → `~/.dsh/agent-imagegen/`\n- Agent 产出目录、GitHub 仓库、README 与 docs 里的全部自指\n- 显示名：`生图控制条` / `Image strip` → 统一为 `Agent Imagegen`（描述仍说明它是一条悬浮生图控制条，否则光看名字不知道是什么）\n- 发行包：`agent-imagegen-<version>.zip`\n\nCSS 类名前缀 `aci-` 保留不动 —— 那是内部选择器，不是插件标识，改它只会把 583 行样式和 DOM 一起搅动，收益为零。\n\n## 升级到 0.16.0 需要改两处（否则插件直接消失）\n\n已经装过旧版的话，profile 里的两个标识变了：\n\n`<DSH_HOME>/profiles/<profile>/package.json`：\n\n```json\n\"@local/agent-imagegen\": \"file:<新路径>/agent-imagegen\"\n```\n\n同一个 profile 的 `cordis.patch.yml`：\n\n```yaml\n- insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]\n```\n\n改完重启 DSH。旧的 `~/.dsh/artclaw-imagegen/state.json`（会话 id、下载目录）不会自动迁移 —— 想保留就手动改目录名，不保留就让它重新生成。\n\n## 功能\n\n与 0.15.1 行为完全一致，没有功能改动。这次只有名字。\n\n（`hosts/codex/` 与 `hosts/workbuddy/` 仍然是 `artclaw-imagegen` 的名字，各自独立发版，不在本次改动范围内。）",
+  "sha256": "5c166977943c32f4411f6d2be51b1b445878d29b1776a8931bd493b6d27484c7",
+  "size": 144691,
+  "publishedAt": "2026-12-05T08:25:46.222Z",
+  "notes": "README 第 2 步补上必须装依赖：只改 package.json 不会把包放进 profile，DSH 解析不到就报「包不可用」；装完跑一次 pnpm install（或用插件页的安装/启用）。release.mjs 现在拒绝覆盖已发布版本的字节，除非 --force。",
   "minDsh": ""
 }
