@@ -967,7 +967,7 @@ const MORI = [
   ['gpt-image-2.5-sunburst','GPT Image 2.5 · 精修',G,['1k','2k','4k'],Q5],
   ['midjourney/midjourney-v8.2','Midjourney V8.2',M,['1k'],[]],
 ];
-const DEFAULT = {platform:'artclaw',policy:'off',model:'gemini-3.1-flash-image',ratio:'auto',resolution:'auto',mode:'speed',quality:'high',count:1,maxEstimatedCost:200,canvasId:'',canvasName:'',libraryStyleIds:[],saveDir:'artclaw-imagegen/pending'};
+const DEFAULT = {platform:'artclaw',policy:'off',model:'gemini-3.1-flash-image',ratio:'auto',resolution:'auto',mode:'speed',quality:'high',count:1,maxEstimatedCost:200,canvasId:'',canvasName:'',libraryStyleIds:[],saveDir:'agent-imagegen/pending'};
 /* 面板按用户要求强制单选；平台本身仍允许最多 3 个（见 state.mjs / prompt.mjs 的逐字原文）。 */
 const STYLE_LIMIT = 1;
 const QLABEL = {low:'低',medium:'中',high:'高',xhigh:'超高',max:'极致'};
@@ -1575,7 +1575,7 @@ function renderToolForm() {
       + (desc.length > 180 ? '<button type="button" class="aci-tk-descmore" id="toolDescMore">' + (toolDescOpen ? '收起' : '展开全文') + '</button>' : '') + '</div>' : '') +
     (d.settings ? '<div class="aci-tk-hint">工具自带参数：' + esc([d.settings.model, d.settings.aspect, d.settings.resolution, d.settings.quality, (d.settings.count || 1) + '张'].filter(Boolean).join(' · ')) + (d.settingsEditable ? '（可覆盖）' : '（面板参数不生效）') + '</div>' : '') +
     (inputs.some((i) => i.type === 'image')
-      ? '<div class="aci-tk-hint aci-tk-uploadnote">' + esc(toolUploadNote || '图片槽支持本机上传（PNG/JPEG/WebP，单张 ≤8MB）；上传后由参数桥落到 artclaw-imagegen/uploads/，交接指令会带上路径。悬停图片名可看缩略图。') + '</div>'
+      ? '<div class="aci-tk-hint aci-tk-uploadnote">' + esc(toolUploadNote || '图片槽支持本机上传（PNG/JPEG/WebP，单张 ≤8MB）；上传后由参数桥落到 agent-imagegen/uploads/，交接指令会带上路径。悬停图片名可看缩略图。') + '</div>'
       : '') +
     (inputs.length ? inputs.map((i) => toolFieldHTML(i, vals)).join('') : '<div class="aci-tk-empty">本地快照里没有这张工具卡的表单字段</div>') +
     '<div class="aci-tk-formactions">' +

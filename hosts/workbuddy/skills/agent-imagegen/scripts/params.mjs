@@ -3,7 +3,7 @@
  *
  * On DSH the panel patches `state.json` through the Host's /api/state route, so
  * `settingsOf(state, session)` alone is enough for the systemPrompt section.
- * On WorkBuddy the panel writes `artclaw-imagegen/panel-state.json` through the
+ * On WorkBuddy the panel writes `agent-imagegen/panel-state.json` through the
  * loopback bridge instead. Both `effective.mjs` (agent-facing parameter report)
  * and `prompt.mjs` (the injected prompt text) MUST resolve from this one
  * function, otherwise the prompt can describe `policy: off` while the actual
@@ -32,7 +32,12 @@ export function resolveRoot() {
 }
 
 export function panelFile(root = resolveRoot()) {
-  return join(root, 'artclaw-imagegen', 'panel-state.json')
+  const current = join(root, 'agent-imagegen', 'panel-state.json')
+  if (existsSync(current)) return current
+  const legacy = join(root, 'artclaw-imagegen', 'panel-state.json')
+  // A 0.1.x bridge may still be writing the old path during the update window.
+  // Read it rather than dropping the user's panel parameters on the floor.
+  return existsSync(legacy) ? legacy : current
 }
 
 function readJson(file) {

@@ -1,7 +1,10 @@
 # Runtime state is generated, never committed. The pack ships an empty
 # snapshot skeleton so the panel opens cleanly before the first refresh.
-skills/artclaw-imagegen/assets/cache/
+skills/agent-imagegen/assets/cache/
 style-cache/
+agent-imagegen/style-cache/
+# legacy paths still ignored so an in-place upgrade doesn't commit old runtime state
+skills/artclaw-imagegen/assets/cache/
 artclaw-imagegen/style-cache/
 .backup/
 .update-*/

@@ -1,19 +1,19 @@
 ---
-name: artclaw-imagegen
+name: agent-imagegen
 description: 在 WorkBuddy 中按 artclaw 或 mori 平台进行 AI 生图、切换会话级生图策略（关闭/自动/手动）与参数、读取实时报价、使用 mori 智能工具与审美风格库、逐张返图时使用；用户提出任何生图、出图、画一张图、视觉设计、全套物料或配套图需求时也应使用，即使没有点名 artclaw / mori。This skill should be used whenever the user asks to generate images with artclaw or mori, requests any image generation or visual design work (even when the platform is not named), adjusts the image-generation control panel, uses a mori smart tool, picks library styles, or asks what parameters a generation run will use.
 agent_created: true
 ---
 
-# artclaw-imagegen（WorkBuddy 移植版）
+# agent-imagegen（WorkBuddy 移植版）
 
 ## 概述
 
-这是 DSH 插件 `artclaw-imagegen` v0.12.0 到 WorkBuddy agent 的 1:1 行为移植。插件原本由「浏览器悬浮参数面板 + cordis Host 路由 + 注入 Agent 的提示词」组成；本移植保留其**参数模型、三档策略、提示词全文、调用流程和状态语义**，把宿主相关部分替换成 WorkBuddy 的 MCP 工具与工作区文件：
+这是 DSH 插件 `agent-imagegen` v0.12.0 到 WorkBuddy agent 的 1:1 行为移植。插件原本由「浏览器悬浮参数面板 + cordis Host 路由 + 注入 Agent 的提示词」组成；本移植保留其**参数模型、三档策略、提示词全文、调用流程和状态语义**，把宿主相关部分替换成 WorkBuddy 的 MCP 工具与工作区文件：
 
 - DSH `ctx.systemPrompt.section({ text: () => promptText(settingsOf(state, session), mcpReady()) })` → 用户级 `UserPromptSubmit` hook 每轮调用 `scripts/inject-prompt.mjs`，由它拉起 `scripts/prompt.mjs`；CLI 把 stdout 包成 `<system-reminder data-role="hook">` 追加到本轮用户消息，等价「每轮自动注入」。参数与 `effective.mjs` **同源**（`scripts/params.mjs`），保证注入文本描述的就是本次出图实际会用的值
-- DSH `$DSH_HOME/artclaw-imagegen/state.json` → 工作区 `artclaw-imagegen/state.json`
+- DSH `$DSH_HOME/agent-imagegen/state.json` → 工作区 `agent-imagegen/state.json`
 - DSH 直连 MCP 的 `/quote` `/canvases` `/styles` 路由 → 直接调用已连接的 `mcp__ArtClaw__*` / `mcp__mori__*` 工具
-- 浏览器浮层 → `assets/panel.html` + WorkBuddy 扩展独立窗口；面板**每次打开只读本地快照** `cache/panel-data.js`（不实时连 MCP），并通过**参数同步桥**把参数写入工作区 `artclaw-imagegen/panel-state.json`（手动导出 JSON 的 UI 已移除）
+- 浏览器浮层 → `assets/panel.html` + WorkBuddy 扩展独立窗口；面板**每次打开只读本地快照** `cache/panel-data.js`（不实时连 MCP），并通过**参数同步桥**把参数写入工作区 `agent-imagegen/panel-state.json`（手动导出 JSON 的 UI 已移除）
 
 提示词正文的来源分两段看：
 
@@ -22,7 +22,7 @@ agent_created: true
 
 v0.12.x 时代仅允许四处 host 专属差异：
 
-- `$d = ...` 目录由 `$DSH_HOME/artclaw-imagegen/pending` 改为本工作区 `artclaw-imagegen/pending`（并跟随面板「下载目录」`saveDir`）；
+- `$d = ...` 目录由 `$DSH_HOME/agent-imagegen/pending` 改为本工作区 `agent-imagegen/pending`（并跟随面板「下载目录」`saveDir`）；
 - `session=$env:DSH_SESSION_ID` 改为 `session=<会话id>`（WorkBuddy 没有 DSH 会话环境变量）；
 - 参数来源由 DSH 的「面板 PATCH 写 `state.json`」改为「面板写 `panel-state.json`，由 `scripts/params.mjs` 合并」，`prompt.mjs` 与 `effective.mjs` 共用它；
 - CLI 输出末尾追加一段「WorkBuddy 宿主附注」，说明 DSH 原文里「控制条两秒内显示缩略图」「生成完自动落盘原图」在本移植不成立（`pending/` 只落盘、画廊要点「刷新快照」、原件要主动导出）、四行闸门模板的「原样」与「工具名现查 / 素材标 ✓✗ / 预估必须对」如何消歧、以及参数不实时推送。**`policy=off` 时连附注也不输出**，保持「如同没装插件」。
@@ -78,7 +78,7 @@ ARTCLAW_WORKSPACE="<工作区绝对路径>" node <skill-dir>/scripts/refresh-sna
 
 之后自动跑 `scripts/build-panel-data.mjs --cache <ext>/cache` 聚合成 `panel-data.js/.json`，再把 `cache/` 同步到项目 Skill `assets/cache/`、用户级 Skill `assets/cache/`、bundled 扩展安装目录三处，并打印摘要。**某类失败时保留该类旧数据并列入 warnings，绝不用空列表冒充成功**；只有三类核心列表失败才返回非 0。按钮链路会自动重载；仅当用命令行跑完时才需要提醒用户点画廊「重新载入本地快照」（或重开面板窗口）。面板本身永远不实时连 MCP。
 
-**不属于快照、刷新不会改动**：`raw/live.json`（生成中进度，由 Agent 提交任务时写）、`raw/dirs.json`（本地静态目录预设）、`quotes`（来自 `state.mjs` 的静态价目表，不是实时报价）、`artclaw-imagegen/uploads/`（用户在工具卡上传的本地图）、`panel-state.json`（面板参数）。
+**不属于快照、刷新不会改动**：`raw/live.json`（生成中进度，由 Agent 提交任务时写）、`raw/dirs.json`（本地静态目录预设）、`quotes`（来自 `state.mjs` 的静态价目表，不是实时报价）、`agent-imagegen/uploads/`（用户在工具卡上传的本地图）、`panel-state.json`（面板参数）。
 
 面板底部显示**数据抓取时间**（`fetchedAt`，不是聚合重建时间）与距今小时数，超过 48 小时整行标黄提示「快照较旧，建议刷新」。若某类数据读不到，如实告知缺少哪一类，不要编造条目。**已移除的是画布「＋」按钮、重新导入画布快照 / 风格、覆盖工具列表，以及手工粘贴 JSON 的 textarea**：DSH 原插件的「＋」走 `/canvas/create` 后端路由，移植后的独立窗口没有这个路由，那个「＋」只是复制一段指令、点了不会真的建画布；其余几个只会弹空文本框。数据更新一律走「刷新快照按钮 / 命令行重建快照 → 面板重新载入」，用户不必为了刷新专门给 Agent 发消息。
 
@@ -88,15 +88,15 @@ ARTCLAW_WORKSPACE="<工作区绝对路径>" node <skill-dir>/scripts/refresh-sna
 
 ## 参数同步桥
 
-面板运行在 `wb-extension://` 窗口里，无法直接写工作区。同步桥是一个只监听 `127.0.0.1:17823` 的本地服务，把面板参数写入 `artclaw-imagegen/panel-state.json`，并把工具卡上传的本地图片落到 `artclaw-imagegen/uploads/`。
+面板运行在 `wb-extension://` 窗口里，无法直接写工作区。同步桥是一个只监听 `127.0.0.1:17823` 的本地服务，把面板参数写入 `agent-imagegen/panel-state.json`，并把工具卡上传的本地图片落到 `agent-imagegen/uploads/`。
 
 **随 WorkBuddy 自动在线（默认）**：扩展声明了官方 `service`，宿主在启动完成后自动 fork 一个 Node 进程把桥拉起来，用户不必发消息给 Agent、也不必双击任何脚本。**不注册系统启动项、不设计划任务、不随 Windows 开机运行**——只有打开 WorkBuddy 才会有桥；WorkBuddy 退出时宿主调用 `dispose()`，service 只停止自己启动的桥。
 
-自动启动的四个支点（改动后同步到 `port-output/workbuddy-extension/artclaw-imagegen/` 与程序目录安装副本）：
+自动启动的四个支点（改动后同步到 `port-output/workbuddy-extension/agent-imagegen/` 与程序目录安装副本）：
 
 - `extension.json`：`"service": {"entry": "./server/index.cjs", "process": "fork"}`。宿主对 `source === "bundled"` 的扩展一律允许 Node service（`allowService`）。
 - `distribution.json`：`"processPolicy": {"server": "fork", "renderer": null}` 加 **`"resident": true`**。宿主的 `startupFinished() → resumeResidentRuntimes()` 只自动激活 resident 且带 `serverEntry` 的扩展，所以这个字段是「打开即在线」的关键。
-- `server/index.cjs`：`activate(wb, api)` 先 `GET /ping`；**已在线就复用**（绝不杀用户手动启动的桥），否则用 WorkBuddy 自带的 `node.exe` spawn 同目录 `bridge.mjs` 并传入 `ARTCLAW_WORKSPACE`，8 秒内等上线。返回对象带 `dispose()`，只清理自己启动的子进程；20 秒 watchdog 只自愈自己启动的桥。`activate()` 永不抛错，避免宿主把扩展标成 failed 后反复重启。运行日志写 `artclaw-imagegen/bridge-service.log`。
+- `server/index.cjs`：`activate(wb, api)` 先 `GET /ping`；**已在线就复用**（绝不杀用户手动启动的桥），否则用 WorkBuddy 自带的 `node.exe` spawn 同目录 `bridge.mjs` 并传入 `ARTCLAW_WORKSPACE`，8 秒内等上线。返回对象带 `dispose()`，只清理自己启动的子进程；20 秒 watchdog 只自愈自己启动的桥。`activate()` 永不抛错，避免宿主把扩展标成 failed 后反复重启。运行日志写 `agent-imagegen/bridge-service.log`。
 - `bridge-service.json`：`workspace`（工作区绝对路径）与可选 `nodeExe`。换机器或换工作区改这里，然后重启 WorkBuddy。
 
 宿主用 `child_process.fork(fork-preload.cjs, [entry])` 拉起 service，入口必须是 CommonJS 并导出 `activate`；`process.execPath` 此时是 WorkBuddy.exe，**不要直接拿它跑 `.mjs`**，所以 service 显式解析 `~/.workbuddy/binaries/node/versions/*/node.exe`（这也保证桥内 spawn `refresh-snapshot.mjs` 时用的是真 Node）。`bridge.mjs` 与 `refresh-snapshot.mjs` 必须与 `server/index.cjs` 同处扩展根目录，因为桥按自身所在目录找刷新脚本。
@@ -130,7 +130,7 @@ curl -s http://127.0.0.1:17823/uploads
 端点（POST 都要求 `X-ArtClaw-Token: artclaw-imagegen-bridge-v1`）：
 
 - `POST /state`：只接受 `PATCH_KEYS` 白名单参数，body 上限 16 KiB。
-- `POST /upload`：`{name, dataUrl}`，仅 PNG/JPEG/WebP、单张 ≤8 MiB、校验文件魔数，写入 `artclaw-imagegen/uploads/<随机名>.<ext>`，返回工作区相对路径。body 上限 12 MiB。
+- `POST /upload`：`{name, dataUrl}`，仅 PNG/JPEG/WebP、单张 ≤8 MiB、校验文件魔数，写入 `agent-imagegen/uploads/<随机名>.<ext>`，返回工作区相对路径。body 上限 12 MiB。
 - `GET /uploads`：列出已落盘的本地图片。
 - `POST /refresh`：`{skip:[]}`，可选 `["covers","gallery","tools"]` 跳过对应分类。桥只 spawn 同目录**固定**的 `refresh-snapshot.mjs`，不接任意路径或命令，5 分钟超时；同一时刻只允许一个刷新任务。
 - `GET /refresh/status`：返回当前/最近一次刷新任务的 `running` / `exitCode` / `summary` / `warnings` / 最近 40 行日志，供面板轮询进度。
@@ -148,7 +148,7 @@ curl -s http://127.0.0.1:17823/uploads
 
 1. 每个图片槽显示已选 chips（点一下移除）、`＋ 上传本地图`（隐藏 `input[type=file]`，`accept=image/png,image/jpeg,image/webp`）、本地快照资产候选 chips，以及**槽位下方固定高度的缩略图预览区**——悬停任一图片名显示真实缩略图，预览区不覆盖任何表单文字。
 2. 上限来自工具定义的 `input.maxImages`。38 个 image 槽里 34 个是 1 张、另有 2/6/7/8 张的 4 个。单图槽里再选或再上传一张会**替换**当前图；多图槽满额后禁用候选与上传。面板明确显示「本槽上限 N 张 · 已选 n/N」。
-3. 上传的字节先经 `FileReader` 变成 dataUrl 供即时预览，再由 `POST /upload` 落到 `artclaw-imagegen/uploads/`。桥不可用或只读预览时图片只留在面板内存，交接指令会写明「未落盘，请让用户在对话里重新附图」，**不要假装图片已可用**。
+3. 上传的字节先经 `FileReader` 变成 dataUrl 供即时预览，再由 `POST /upload` 落到 `agent-imagegen/uploads/`。桥不可用或只读预览时图片只留在面板内存，交接指令会写明「未落盘，请让用户在对话里重新附图」，**不要假装图片已可用**。
 4. 「生成交接指令」除参数 JSON 外，会列出每个图片槽的文件路径：本地上传的写「Agent 请读取后转 dataUrl 传给 `mori_import_image`」；快照缩略图标注「仅作参考」。Agent 执行时先读文件再组 `data:image/...;base64,...`，画布 id 取当前生效参数。
 5. 工具卡小标题用加粗/亮色/左侧强调条与说明文字拉开层级，字段之间有分隔线；说明、提示用更弱的字号与底色。
 
@@ -170,10 +170,10 @@ curl -s http://127.0.0.1:17823/uploads
 
 - 配置：用户级 `~/.workbuddy/settings.json` 的 `hooks.UserPromptSubmit`（片段随 Skill 分发在 `assets/hooks/UserPromptSubmit.settings.json`）。command 用 WorkBuddy 自带 `node.exe` 的绝对路径调用用户级 Skill 的 `scripts/inject-prompt.mjs`，`timeout: 15`。**不要覆盖该文件里其他 hook 或其他顶层键**；本机改前备份在 `port-output/user-settings.backup-*.json`。
 - `scripts/inject-prompt.mjs`：从 `assets/extension/bridge-service.json` 读取**固定工作区**（与扩展 service、参数桥同一个），显式设置 `ARTCLAW_WORKSPACE` 后 spawn `prompt.mjs`；输出一段 host 专属前言 + 提示词全文。`prompt.mjs` 仍是唯一渲染器，`promptText()` 未改，parity 不受影响。
-- 安全边界：`policy: off`、脚本异常、超时、`panel-state.json` 缺失时一律输出空且 `exit 0`，绝不阻塞用户消息，也绝不把报错文本注入对话。`artclaw-imagegen/inject-hook.log` 每轮追加一行（`workspace` / `bytes` / `injected` / `error`），超过 128KB 自动截半。
+- 安全边界：`policy: off`、脚本异常、超时、`panel-state.json` 缺失时一律输出空且 `exit 0`，绝不阻塞用户消息，也绝不把报错文本注入对话。`agent-imagegen/inject-hook.log` 每轮追加一行（`workspace` / `bytes` / `injected` / `error`），超过 128KB 自动截半。
 - 范围：用户级 settings 对**所有对话、所有工作区**生效，不依赖 Skill 是否被加载、也不依赖桥是否在线（只读文件）。换机器或换工作区时改 `bridge-service.json` 的 `workspace`；WorkBuddy 升级 Node 版本后若 `node.exe` 路径变了，同步改 hook command。
 - 生效时机：CLI 读取 settings 有热重载，通常**新开一个对话**即生效；若未生效重启一次 WorkBuddy。验证方式：发任意一条消息后看 `inject-hook.log` 是否新增 `injected:true`，或手动跑 `node <skill-dir>/scripts/inject-prompt.mjs`。
-- 禁用：面板策略切「关闭」即可让每轮输出为空（推荐）；彻底移除则删掉 `hooks.UserPromptSubmit` 中带 `artclaw-imagegen` 的那组。
+- 禁用：面板策略切「关闭」即可让每轮输出为空（推荐）；彻底移除则删掉 `hooks.UserPromptSubmit` 中带 `agent-imagegen` 的那组。
 - 成本：`auto` / `manual` 每轮注入约 13.7KB 文本（与 DSH 每轮 section 同量级），纯聊天任务也会带上；不想付这个 token 成本就用「关闭」。
 
 ### 推理档（极致 / 均衡）的执行契约
@@ -184,7 +184,7 @@ WorkBuddy 把控制条作为 `<system-reminder data-role="hook">` 追加到**每
 
 1. 声明这是常驻环境配置、不是本轮新指令，**不要逐条复核、不要每轮重新规划**；
 2. 明确「第一次调用」只指第一次真正出图 / 花钱的调用，查 Skill / 读表单 / 报价 / prepare / 读画布等零积分只读操作不算（消除与控制条长任务闸门的冲突）；
-3. 删掉旧前言里「先加载 `artclaw-imagegen` Skill」的硬指令（它强制插入一次工具调用，把一次回复劈成两个模型步骤）；
+3. 删掉旧前言里「先加载 `agent-imagegen` Skill」的硬指令（它强制插入一次工具调用，把一次回复劈成两个模型步骤）；
 4. 用户选定 1 / 2 / 3 后进入执行期，计划已定，每轮只推进当前阶段；
 5. 遇规则冲突 / 工具必填槽不满足 / 尺寸或 schema 限制，直接选最省事的兜底继续，不要长篇推演；
 6. 附注消歧「三行原样 vs 阶段和预估必须对」，并澄清 DSH 的「自动落盘原图」在本移植不成立，避免模型反复核对不存在的宿主能力。
@@ -193,7 +193,7 @@ WorkBuddy 把控制条作为 `<system-reminder data-role="hook">` 追加到**每
 
 ## 标准工作流
 
-以下命令都在**目标工作区根目录**执行：`state.json` 与 `pending/` 落在当前目录的 `artclaw-imagegen/` 下。需要改用别处时设置 `ARTCLAW_STATE_FILE` / `ARTCLAW_PENDING_DIR`。
+以下命令都在**目标工作区根目录**执行：`state.json` 与 `pending/` 落在当前目录的 `agent-imagegen/` 下。需要改用别处时设置 `ARTCLAW_STATE_FILE` / `ARTCLAW_PENDING_DIR`。
 
 ### 1. 读取生效参数（每次生图前必做）
 
@@ -270,7 +270,7 @@ mori 智能工具顺序：`list_smart_tools` → `get_smart_tool` 取 inputs/ver
 
 ### 5. 逐张返图与画廊
 
-不要等整批完成。`generation_status` / `mori_get_job` 每多出一张新图就立刻取回、贴进对话，并写入工作区 `artclaw-imagegen/pending/<jobId>-<index>.json`（UTF-8 无 BOM），字段见 `references/workflows.md`。最后报告 jobId、实际积分、图片目录。
+不要等整批完成。`generation_status` / `mori_get_job` 每多出一张新图就立刻取回、贴进对话，并写入工作区 `agent-imagegen/pending/<jobId>-<index>.json`（UTF-8 无 BOM），字段见 `references/workflows.md`。最后报告 jobId、实际积分、图片目录。
 
 ## 不做的事
 
@@ -286,7 +286,7 @@ mori 智能工具顺序：`list_smart_tools` → `get_smart_tool` 取 inputs/ver
 - `scripts/prompt.mjs`：逐字移植的提示词渲染器；可直接运行，输出本轮注入文本（自动读面板参数，与 `effective.mjs` 同源）。
 - `scripts/inject-prompt.mjs`：**`UserPromptSubmit` hook 入口**（见「提示词自动注入」）；从 `bridge-service.json` 解析固定工作区、设置 `ARTCLAW_WORKSPACE`、拉起 `prompt.mjs`，供 CLI 每轮自动注入；`assets/hooks/UserPromptSubmit.settings.json` 是可复用的配置片段。
 - `scripts/state.mjs`：逐字移植的状态/会话归一化与持久化；`get` / `set` / `reset` 三个子命令。
-- `scripts/bridge.mjs`：只监听 127.0.0.1 的参数同步桥；接收面板 patch（含 `saveDir`）并写入 `artclaw-imagegen/panel-state.json`；另提供 `POST /refresh` 与 `GET /refresh/status`，为面板「刷新快照」按钮拉起只读刷新脚本。
+- `scripts/bridge.mjs`：只监听 127.0.0.1 的参数同步桥；接收面板 patch（含 `saveDir`）并写入 `agent-imagegen/panel-state.json`；另提供 `POST /refresh` 与 `GET /refresh/status`，为面板「刷新快照」按钮拉起只读刷新脚本。
 - `assets/extension/server/index.cjs`：WorkBuddy 扩展 service 入口，宿主启动后自动拉起参数桥（详见「参数同步桥」）；另有 `extension.json` / `distribution.json` / `bridge-service.json` 作为可复用的声明与配置副本。
 - `scripts/refresh-snapshot.mjs`：只读白名单 MCP 重建 `cache/` 并同步到 4 个安装目录；面板按钮与命令行共用这一个脚本。
 - `scripts/params.mjs`：**参数唯一来源**，`panel-state.json > state.json（会话覆盖）> DEFAULTS`；`effective.mjs` 与 `prompt.mjs` 都调它，避免注入文本与生效参数漂移。

@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url'
 const SKILL_SCRIPTS = dirname(fileURLToPath(import.meta.url))
 const SKILL_DIR = dirname(SKILL_SCRIPTS)
 const WORKSPACE = resolve(process.env.ARTCLAW_WORKSPACE || process.cwd())
-const CACHE = resolve(arg('--cache') || join(WORKSPACE, 'port-output', 'workbuddy-extension', 'artclaw-imagegen', 'cache'))
+const CACHE = resolve(arg('--cache') || join(WORKSPACE, 'port-output', 'workbuddy-extension', 'agent-imagegen', 'cache'))
 const RAW = join(CACHE, 'raw')
 const THUMBS = join(CACHE, 'thumbs')
 const SKIP_COVERS = process.argv.includes('--skip-covers')
@@ -350,7 +350,7 @@ try {
 const builderCandidates = [
   join(dirname(CACHE), 'build-panel-data.mjs'),
   join(SKILL_SCRIPTS, 'build-panel-data.mjs'),
-  join(WORKSPACE, 'port-output', 'workbuddy-extension', 'artclaw-imagegen', 'build-panel-data.mjs'),
+  join(WORKSPACE, 'port-output', 'workbuddy-extension', 'agent-imagegen', 'build-panel-data.mjs'),
 ]
 const builder = builderCandidates.find((p) => existsSync(p))
 if (!builder) { console.error('FAIL build-panel-data.mjs not found'); process.exit(1) }
@@ -393,9 +393,9 @@ function syncTo(target) {
   }
 }
 const targets = [
-  join(WORKSPACE, '.workbuddy', 'skills', 'artclaw-imagegen', 'assets', 'cache'),
-  join(homedir(), '.workbuddy', 'skills', 'artclaw-imagegen', 'assets', 'cache'),
-  join(LOCALAPPDATA, 'Programs', 'WorkBuddy', 'resources', 'app.asar.unpacked', 'resources', 'extensions', 'artclaw-imagegen', 'cache'),
+  join(WORKSPACE, '.workbuddy', 'skills', 'agent-imagegen', 'assets', 'cache'),
+  join(homedir(), '.workbuddy', 'skills', 'agent-imagegen', 'assets', 'cache'),
+  join(LOCALAPPDATA, 'Programs', 'WorkBuddy', 'resources', 'app.asar.unpacked', 'resources', 'extensions', 'agent-imagegen', 'cache'),
 ]
 if (!NO_SYNC) {
   for (const t of targets) {

@@ -36,12 +36,24 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 
+/**
+ * Rename to agent-imagegen (repo + plugin identity) while keeping the
+ * workbuddy-v tag line and the legacy feed/zip contract. The GitHub repo was
+ * renamed in place: old URLs 301 to the new one, so keeping the legacy names
+ * in feed sources is what lets a 0.1.x updater discover and install 0.2.0.
+ *
+ *   REPO / PACK_PREFIX  -> LEGACY values used ONLY to build/validate feed URLs.
+ *   DISCOVERY_REPO      -> current repo, used for the releases API.
+ *   PACKAGE_NAMES       -> both npm identities are accepted during install.
+ */
 export const REPO = 'KarenChan1231/artclaw-imagegen'
+export const DISCOVERY_REPO = 'KarenChan1231/agent-imagegen'
 export const TAG_PREFIX = 'workbuddy-v'
 export const FEED_NAME = 'latest-workbuddy.json'
 export const PACK_PREFIX = 'artclaw-imagegen-workbuddy-'
-export const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`
-export const RELEASE_LIST_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`
+export const PACKAGE_NAMES = ['@local/agent-imagegen-workbuddy', '@local/artclaw-imagegen-workbuddy']
+export const RELEASE_API = `https://api.github.com/repos/${DISCOVERY_REPO}/releases/latest`
+export const RELEASE_LIST_API = `https://api.github.com/repos/${DISCOVERY_REPO}/releases?per_page=100`
 export const VERSION_PATTERN = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 export const MAX_PACK_SIZE = 64 * 1024 * 1024
 const AGENT = 'artclaw-workbuddy'
@@ -200,7 +212,7 @@ function restoreInstall(root, backup) {
  * Work out where the packed files actually live at runtime.
  *
  * Source tree: scriptDir = hosts/workbuddy/extension -> pack root is its parent.
- * Installed tree: scriptDir = .../resources/extensions/artclaw-imagegen, whose
+ * Installed tree: scriptDir = .../resources/extensions/agent-imagegen, whose
  * parent is the extensions/ container, NOT the install root. A fixed
  * resolve(scriptDir, '..') here used to make updates write the whole pack into
  * the wrong directory.
@@ -225,9 +237,9 @@ export function resolveInstallLayout(scriptDir) {
   if (existsSync(join(parent, 'package.json'))) packRoot = parent
   else if (existsSync(join(base, 'package.json'))) packRoot = base
   else packRoot = extensionRoot
-  let skillRoot = join(packRoot, 'skills', 'artclaw-imagegen')
+  let skillRoot = join(packRoot, 'skills', 'agent-imagegen')
   if (!existsSync(skillRoot)) {
-    skillRoot = join(homedir(), '.workbuddy', 'skills', 'artclaw-imagegen')
+    skillRoot = join(homedir(), '.workbuddy', 'skills', 'agent-imagegen')
   }
   return { extensionRoot, packRoot, skillRoot }
 }
@@ -284,12 +296,21 @@ function copyTree(from, to) {
 /** Map a verified pack (hosts/workbuddy/) onto the two real install targets. */
 export function installPack(packRoot, layout, version) {
   const ext = join(packRoot, 'extension')
-  const skill = join(packRoot, 'skills', 'artclaw-imagegen')
+  const skill = join(packRoot, 'skills', 'agent-imagegen')
   if (!existsSync(join(ext, 'extension.json'))) throw new Error('pack missing extension/')
   const savedExt = readBridgeConfig(layout.extensionRoot)
   const savedSkill = readBridgeConfig(layout.skillRoot)
   if (!copyTree(ext, layout.extensionRoot)) throw new Error('pack missing extension/')
   if (existsSync(skill)) copyTree(skill, layout.skillRoot)
+  // Rename bridge: a 0.1.x settings.json pins the hook to the OLD skill path.
+  // Drop a one-file forwarding shim there so prompt injection survives the
+  // in-place update without asking the user to rewrite their hook by hand.
+  const legacyShim = join(packRoot, 'skills', 'artclaw-imagegen', 'scripts', 'inject-prompt.cmd')
+  if (existsSync(legacyShim) && layout.skillRoot) {
+    const legacyDir = join(resolve(layout.skillRoot, '..'), 'artclaw-imagegen', 'scripts')
+    mkdirSync(legacyDir, { recursive: true })
+    copyFileSync(legacyShim, join(legacyDir, 'inject-prompt.cmd'))
+  }
   writeBridgeConfig(layout.extensionRoot, savedExt)
   writeBridgeConfig(layout.skillRoot, savedSkill)
   mkdirSync(layout.extensionRoot, { recursive: true })
@@ -531,12 +552,12 @@ async function defaultInstall(zipFile, staging, feed, target) {
   ], { windowsHide: true, timeout: 180_000 })
   const root = join(dest, 'hosts', 'workbuddy')
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''))
-  if (pkg.name !== '@local/artclaw-imagegen-workbuddy' || pkg.version !== feed.version) {
+  if (!PACKAGE_NAMES.includes(pkg.name) || pkg.version !== feed.version) {
     throw new Error('package identity/version mismatch')
   }
   const targetRoot = resolve(target || process.env.ARTCLAWBUDDY_INSTALL_ROOT || '')
   if (!targetRoot || !existsSync(targetRoot)) throw new Error('install root not configured')
-  // extension/ and skills/artclaw-imagegen/ have different destinations; writing
+  // extension/ and skills/agent-imagegen/ have different destinations; writing
   // the whole pack into one directory used to leave the running extension stale.
   installPack(root, resolveInstallLayout(targetRoot), feed.version)
 }

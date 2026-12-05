@@ -42,7 +42,7 @@ test('目录一次 MCP 调用 + 磁盘缓存；第二次不再联网', async () 
   const second = await c.list()
   assert.equal(second.source, 'disk')
   assert.equal(calls.length, 1, 'catalog must be cached on disk')
-  assert.equal((await readFile(join(dir, 'artclaw-imagegen', 'style-cache', 'catalog.json'), 'utf8')).includes('s1'), true)
+  assert.equal((await readFile(join(dir, 'agent-imagegen', 'style-cache', 'catalog.json'), 'utf8')).includes('s1'), true)
 })
 
 test('封面按需两跳，只在 miss 时调用，命中磁盘后零调用', async () => {

@@ -9,7 +9,7 @@
 链路是这样的：
 
 - 用户级 `~/.workbuddy/settings.json` 的 `UserPromptSubmit` hook 对**所有对话、所有工作区**生效；
-- 参数桥由扩展 `service` 在宿主启动时拉起，**只有一个** `artclaw-imagegen/panel-state.json`，路径由 `assets/extension/bridge-service.json` 固定；
+- 参数桥由扩展 `service` 在宿主启动时拉起，**只有一个** `agent-imagegen/panel-state.json`，路径由 `assets/extension/bridge-service.json` 固定；
 - 面板把参数写进那一份文件，提示词每轮从那一份文件渲染。
 
 WorkBuddy 的 hook 拿不到稳定、跨进程可用的会话标识，参数桥也没有按会话分桶的存储。硬凑一个键，会在重开对话 / 并行任务时错位，比「可见的全局一份」更难排查。
@@ -34,7 +34,7 @@ DSH 用 `ctx.systemPrompt.section(...)` 常驻注入；WorkBuddy CLI 没有等�
 
 面板不实时连 MCP。画布 / 智能工具 / 审美风格 / 画廊缩略图来自 `assets/cache/` 的本地快照，点面板顶部「刷新快照」才由桥拉起只读脚本重建。`pending/` 的投递文件只落盘，画廊缩略图不会「两秒内出现」。
 
-风格封面改为**按需拉取 + 磁盘缓存**：悬停一行才走两跳 MCP，命中 `<workspace>/artclaw-imagegen/style-cache/covers/` 就不再发请求。这是为了避开「77 条 × 2 跳 = 154 次调用」把下拉卡死。
+风格封面改为**按需拉取 + 磁盘缓存**：悬停一行才走两跳 MCP，命中 `<workspace>/agent-imagegen/style-cache/covers/` 就不再发请求。这是为了避开「77 条 × 2 跳 = 154 次调用」把下拉卡死。
 
 ## 四、更新需要重启宿主
 

@@ -1,6 +1,6 @@
-# artclaw-imagegen · WorkBuddy 宿主版
+# agent-imagegen · WorkBuddy 宿主版
 
-这是 `artclaw-imagegen` 的 **WorkBuddy 版**，与仓库根目录的 DSH 版、`hosts/codex/` 的 Codex 版**互不相干**：不共享代码、不共享版本号、不共享 feed。
+这是 `agent-imagegen` 的 **WorkBuddy 版**，与仓库根目录的 DSH 版、`hosts/codex/` 的 Codex 版**互不相干**：不共享代码、不共享版本号、不共享 feed。
 
 | | DSH 主线 | Codex 线 | WorkBuddy 线 |
 |---|---|---|---|
@@ -11,16 +11,26 @@
 
 边界：本版**不复制** DSH 的 `index.js` / `client.js`，也不使用任何 cordis 服务名。只对齐产品行为（三档策略、参数口径、长任务闸门、审美风格单选、智能工具流程）与发版契约。
 
+## 从 artclaw-imagegen 改名（v0.2.0）
+
+项目已随 DSH 主线更名为 **Agent Imagegen**（`agent-imagegen`）：包名、extension id、显示名、skill 目录、工作区状态目录、仓库 URL 都换成新名。三处**刻意保留旧名**以保证 0.1.x 能原地升级（用户看不到这些内部标识）：
+
+- **npm 包名**仍是 `@local/artclaw-imagegen-workbuddy`——0.1.x 更新器的 `defaultInstall` 硬校验这个字符串。用户可见身份由 extension id（`agent-imagegen`）与显示名（Agent Imagegen）承担。
+- **feed 三源与 zip 资产名**仍是 `KarenChan1231/artclaw-imagegen` + `artclaw-imagegen-workbuddy-<v>.zip`——旧版更新器硬校验这三个字符串，GitHub 会把旧仓库 301 到新仓库。同一版本也发布字节相同的 `agent-imagegen-workbuddy-<v>.zip` 供新装/手动下载。
+- **hook 旧路径** `~/.workbuddy/skills/artclaw-imagegen/scripts/inject-prompt.cmd` 留一个转发 shim；`~/.workbuddy/settings.json` 里写死旧路径的 hook 不必手改也能继续注入。
+- **状态与面板参数**：新代码优先读 `agent-imagegen/`，文件不存在时回退读旧的 `artclaw-imagegen/`，首次写入迁到新路径。本机已选的画布、下载目录、风格不会因改名丢失。
+- **协议标识不动**：MCP 平台名 `artclaw` / `mori`、`mcp__ArtClaw__*`、`aci-` CSS 前缀、bridge token 与端口都不是插件身份，保持原样。
+
 ## 装法
 
 > **给 agent**：发行包里的 [`INSTALL-FOR-AGENT.md`](INSTALL-FOR-AGENT.md) 才是完整安装说明——三处拷贝、hook 合并、工作区配置、重启、只读验收，以及「装完说这一句」。用户让你装这个包时先读它；下面这段只是给人看的概览。
 
 包内是 `hosts/workbuddy/` 这一棵目录：
 
-- `extension/` → 装进 WorkBuddy 的 bundled 扩展目录（`app.asar.unpacked/resources/extensions/artclaw-imagegen/`）。`extension.json` 的 `service.entry` 让宿主启动时自动拉起参数桥；`distribution.json` 的 `resident: true` 保证常驻。
-- `skills/artclaw-imagegen/` → 装进用户级 `~/.workbuddy/skills/artclaw-imagegen/`。
-- `skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json` → 合并进用户级 `~/.workbuddy/settings.json` 的 `hooks.UserPromptSubmit`（**不要覆盖其它 hook 或顶层键**）。
-- `assets/extension/bridge-service.json` 的 `workspace` 指向参数桥所在工作区；面板把状态写到该工作区的 `artclaw-imagegen/panel-state.json`。
+- `extension/` → 装进 WorkBuddy 的 bundled 扩展目录（`app.asar.unpacked/resources/extensions/agent-imagegen/`）。`extension.json` 的 `service.entry` 让宿主启动时自动拉起参数桥；`distribution.json` 的 `resident: true` 保证常驻。
+- `skills/agent-imagegen/` → 装进用户级 `~/.workbuddy/skills/agent-imagegen/`。
+- `skills/agent-imagegen/assets/hooks/UserPromptSubmit.settings.json` → 合并进用户级 `~/.workbuddy/settings.json` 的 `hooks.UserPromptSubmit`（**不要覆盖其它 hook 或顶层键**）。
+- `assets/extension/bridge-service.json` 的 `workspace` 指向参数桥所在工作区；面板把状态写到该工作区的 `agent-imagegen/panel-state.json`。
 
 装完重启一次 WorkBuddy（宿主启动时才读扩展与 settings）。
 
@@ -30,7 +40,7 @@ hook 模板的 `command` 调 `scripts/inject-prompt.cmd`，它在运行时解析
 
 安装成功并验收后，**在安装这次会话里向用户回复一次**；之后不要再提，也不要把这段塞进 hook 或系统提示词（每轮重复是噪音）。照抄下面这段，别加长、别加限制清单（限制在 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)）：
 
-> 装好了。侧栏点「生图参数」打开面板，窗口可以置顶。三档策略：**关闭**完全不介入、**自动**由我判断、**手动**严格按面板。**凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生**；artclaw 侧只有参数和渠道，没有智能工具和风格库。
+> 装好了。侧栏点「Agent Imagegen」打开面板，窗口可以置顶。三档策略：**关闭**完全不介入、**自动**由我判断、**手动**严格按面板。**凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生**；artclaw 侧只有参数和渠道，没有智能工具和风格库。
 >
 > 1. **直接要图** —— 说「画一张…」就行，平台、模型、比例、分辨率取面板当前值。
 > 2. **改参数** —— 点开面板切平台 / 模式 / 模型 / 预算；「刷新快照」拉取画布、智能工具、风格库。
@@ -52,7 +62,7 @@ WorkBuddy 给不出「稳定且跨进程可用的会话标识」，而参数桥�
 
 平台事实（实测，不猜）：`mori_list_library_styles` 返回 77 条，字段只有 `id / name / description / version / status / scope / referenceCount`，**没有封面图、没有 asset id**。一张封面要两跳：`mori_get_library_style {styleId}` 拿 `coverAssetId`（退 `referenceIds[0]`）→ `mori_read_library_image {assetId}` 取 ≤1024px 字节。
 
-因此本版**按需拉取 + 本地磁盘缓存**：面板悬停某一行才走 `GET /styles/cover?styleId=...`，桥先查 `<workspace>/artclaw-imagegen/style-cache/covers/`，未命中才发那两跳并落盘。绝不预热 77 条（那是 154 次调用，会卡死下拉）。
+因此本版**按需拉取 + 本地磁盘缓存**：面板悬停某一行才走 `GET /styles/cover?styleId=...`，桥先查 `<workspace>/agent-imagegen/style-cache/covers/`，未命中才发那两跳并落盘。绝不预热 77 条（那是 154 次调用，会卡死下拉）。
 
 产品口径（对齐 DSH v0.13.3 / v0.13.4）：
 

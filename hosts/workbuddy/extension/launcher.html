@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>生图参数 · 启动器</title>
+<title>Agent Imagegen · 启动器</title>
 <style>
   html,body { margin:0; height:100%; display:flex; align-items:center; justify-content:center; background:#f6f7fb; color:#697086; font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; }
   .box { text-align:center; max-width:420px; padding:20px; }
@@ -18,7 +18,7 @@
 </head>
 <body>
 <div class="box">
-  <div id="msg">正在打开生图参数…</div>
+  <div id="msg">正在打开 Agent Imagegen…</div>
   <button class="btn" id="again" style="display:none">重试</button>
   <div class="err" id="err"></div>
   <div class="bridge" id="bridge">正在检查本地参数桥…</div>
@@ -26,9 +26,9 @@
 <script src="./sdk/wb.js"></script>
 <script>
 (function () {
-  var URL = 'wb-extension://artclaw-imagegen/window.html';
-  var EXT = 'artclaw-imagegen';
-  var CLAIM_KEY = 'artclaw-imagegen:open-claim';
+  var URL = 'wb-extension://agent-imagegen/window.html';
+  var EXT = 'agent-imagegen';
+  var CLAIM_KEY = 'agent-imagegen:open-claim';
   var msg = document.getElementById('msg');
   var again = document.getElementById('again');
   var errBox = document.getElementById('err');
@@ -82,7 +82,7 @@
     if (r && r.windowId != null) {
       try { localStorage.setItem(CLAIM_KEY, String(Date.now())); } catch (_) {}
     }
-    msg.textContent = '已打开生图参数浮窗，可切回对话继续使用。';
+    msg.textContent = '已打开 Agent Imagegen 浮窗，可切回对话继续使用。';
     again.textContent = '切到面板';
     again.style.display = '';
     again.onclick = focusOrOpen;
@@ -102,7 +102,7 @@
     try {
       var p = wb.windows.open({
         url: URL,
-        title: '生图参数',
+        title: 'Agent Imagegen',
         width: 420,
         height: 620,
         minWidth: 320,
@@ -123,15 +123,15 @@
   function focusOrOpen() {
     if (busy) return;
     busy = true;
-    msg.textContent = '正在查找生图参数窗口…';
+    msg.textContent = '正在查找 Agent Imagegen 窗口…';
     errBox.textContent = '';
     again.style.display = 'none';
     listMine().then(function (rows) {
       if (rows.length) {
         return focusWindow(rows[0]).then(function (ok) {
           msg.textContent = ok
-            ? '已切到现有的生图参数窗口（只保留一个实例）。'
-            : '生图参数窗口已存在，请从任务栏切换。';
+            ? '已切到现有的 Agent Imagegen 窗口（只保留一个实例）。'
+            : 'Agent Imagegen 窗口已存在，请从任务栏切换。';
           again.textContent = '切到面板';
           again.style.display = '';
           again.onclick = focusOrOpen;

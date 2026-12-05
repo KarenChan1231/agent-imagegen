@@ -1,22 +1,22 @@
 /**
- * WorkBuddy port of artclaw-imagegen v0.12.0 prompt layer.
+ * WorkBuddy port of agent-imagegen v0.12.0 prompt layer.
  * The prompt text is copied verbatim from upstream index.js.
  * Host-specific adaptations (all outside promptText's wording):
  *   - the gallery-drop snippet's `$d = ...` directory is rebased to this workspace
  *   - `session=<会话id>` replaces DSH's `$env:DSH_SESSION_ID`
  *   - the CLI resolves state from params.mjs (panel-state.json > state.json)
  *     instead of DSH's Host-injected settingsOf(state, session) alone
- * Upstream: KarenChan1231/artclaw-imagegen, AGPL-3.0-or-later.
+ * Upstream: KarenChan1231/agent-imagegen, AGPL-3.0-or-later.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
-import { resolveEffective } from './params.mjs'
+import { resolveEffective, panelFile } from './params.mjs'
 
-const PENDING_DIR = process.env.ARTCLAW_PENDING_DIR || join(resolve(process.env.ARTCLAW_WORKSPACE || process.cwd()), 'artclaw-imagegen', 'pending')
+const PENDING_DIR = process.env.ARTCLAW_PENDING_DIR || join(resolve(process.env.ARTCLAW_WORKSPACE || process.cwd()), 'agent-imagegen', 'pending')
 
 /**
  * Where a freshly generated image is dropped. The panel's "下载目录" field is
- * authoritative: it is synced to artclaw-imagegen/panel-state.json by the local
+ * authoritative: it is synced to agent-imagegen/panel-state.json by the local
  * bridge, and effective.mjs merges it ahead of state.json. An explicit
  * ARTCLAW_PENDING_DIR env override still wins (operator escape hatch).
  * Only the `$d = ...` line of the prompt ever changes, so prompt parity holds.
@@ -28,7 +28,7 @@ function resolveSaveDir(state) {
   if (!raw) {
     try {
       const root = resolve(process.env.ARTCLAW_WORKSPACE || process.cwd())
-      const file = join(root, 'artclaw-imagegen', 'panel-state.json')
+      const file = panelFile(root) // resolves legacy artclaw-imagegen path too
       if (existsSync(file)) {
         const j = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
         const v = j?.patch?.saveDir
@@ -880,7 +880,7 @@ const HOST_NOTE = [
   '## WorkBuddy 宿主附注（不改变以上策略与流程）',
   '',
   '- **「把下面四行原样给他」怎么理解**：四行的结构、「阶段 / 素材 / 预估 / 请选」这四个标签、以及「请选」那行的文案原样保留。「阶段」里的工具名必须是这一轮 `mori_get_smart_tool` 现读出来的，不是模板里的示例；「素材」按每个候选的 `inputs` 里 `required && type === \'image\'` 的槽位逐项标 ✓/✗，缺的写清怎么补；「预估」按本次任务**真实的阶段数与量级**给对。这四行都必须是真查出来的，模板里是占位符，没有可照抄的答案。',
-  '- 上面「控制条会在两秒内把它显示成缩略图」是 DSH 的宿主能力。本移植的面板只读本地快照，`artclaw-imagegen/pending/` 的投递文件**只落盘**；画廊缩略图要等 MCP 侧生成完成、点面板顶部「刷新快照」后才会出现。**逐张贴图照做，但不要承诺面板两秒内可见**。',
+  '- 上面「控制条会在两秒内把它显示成缩略图」是 DSH 的宿主能力。本移植的面板只读本地快照，`agent-imagegen/pending/` 的投递文件**只落盘**；画廊缩略图要等 MCP 侧生成完成、点面板顶部「刷新快照」后才会出现。**逐张贴图照做，但不要承诺面板两秒内可见**。',
   '- 上面「插件在生成完成后会自动把原图存到本地」同样是 DSH 的宿主能力；**本移植不会自动落盘**。需要交付原件时直接用 `mori_read_image` 的 `mode:"original"` 主动导出，或按面板下载目录取回，不要花时间核对是否已有自动落盘文件。',
   '- 参数与 MCP 就绪状态来自本地文件 / `--ready`，不会在用户拨动面板的瞬间推送；下一次生图前重新读取即为最新值。',
 ].join('\n')

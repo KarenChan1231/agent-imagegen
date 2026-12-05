@@ -38,7 +38,7 @@ test('README 的「首次安装后的回复」与包内说明同口径', () => {
 })
 
 test('hook 模板走自适应 launcher，不写死 node 版本路径', () => {
-  const tpl = JSON.parse(read('skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json'))
+  const tpl = JSON.parse(read('skills/agent-imagegen/assets/hooks/UserPromptSubmit.settings.json'))
   const group = tpl.hooks.UserPromptSubmit[0]
   assert.equal(group.matcher, '*')
   const h = group.hooks[0]
@@ -49,7 +49,7 @@ test('hook 模板走自适应 launcher，不写死 node 版本路径', () => {
   assert.doesNotMatch(h.command, /\.mjs/)
   assert.equal(h.timeout, 15)
 
-  const cmd = read('skills/artclaw-imagegen/scripts/inject-prompt.cmd')
+  const cmd = read('skills/agent-imagegen/scripts/inject-prompt.cmd')
   assert.ok(cmd.includes('\\current'), 'launcher must read the current-node pointer')
   assert.match(cmd, /inject-prompt\.mjs/)
   assert.match(cmd, /where node/)
@@ -58,7 +58,7 @@ test('hook 模板走自适应 launcher，不写死 node 版本路径', () => {
 
 test('两份 bridge-service.json 指向同一个工作区', () => {
   const a = JSON.parse(read('extension/bridge-service.json'))
-  const b = JSON.parse(read('skills/artclaw-imagegen/assets/extension/bridge-service.json'))
+  const b = JSON.parse(read('skills/agent-imagegen/assets/extension/bridge-service.json'))
   assert.ok(a.workspace && b.workspace)
   assert.equal(a.workspace, b.workspace)
 })

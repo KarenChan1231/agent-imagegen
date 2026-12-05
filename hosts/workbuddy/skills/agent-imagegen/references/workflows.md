@@ -64,7 +64,7 @@
 
 每出一张图：取回并贴进对话 → 写投递文件 → 继续轮询。文件路径：
 
-`<工作区>/artclaw-imagegen/pending/<jobId>-<index>.json`
+`<工作区>/agent-imagegen/pending/<jobId>-<index>.json`
 
 内容（UTF-8 无 BOM）：
 

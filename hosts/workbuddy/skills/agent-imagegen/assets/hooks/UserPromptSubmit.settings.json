@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cmd /c \"%USERPROFILE%\\.workbuddy\\skills\\artclaw-imagegen\\scripts\\inject-prompt.cmd\"",
+            "command": "cmd /c \"%USERPROFILE%\\.workbuddy\\skills\\agent-imagegen\\scripts\\inject-prompt.cmd\"",
             "timeout": 15,
             "description": "ArtClaw 生图控制条：每轮自动注入面板策略与参数。launcher 在运行时解析 WorkBuddy 当前自带的 node.exe，宿主升级 node 版本不会让注入失效。",
             "_note": "合并进 ~/.workbuddy/settings.json 时只合并 hooks.UserPromptSubmit 这一个数组；建议把 %USERPROFILE% 展开成绝对路径，避免 hook runner 不展开环境变量。策略为「关闭」时本 hook 输出空、不阻塞用户消息。"

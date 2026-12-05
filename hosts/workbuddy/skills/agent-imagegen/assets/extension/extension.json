@@ -1,12 +1,12 @@
 {
-  "id": "artclaw-imagegen",
-  "name": "生图控制条",
+  "id": "agent-imagegen",
+  "name": "Agent Imagegen",
   "version": "0.12.0",
-  "description": "artclaw-imagegen v0.12.0 的 WorkBuddy 常驻悬浮视图。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
+  "description": "Agent Imagegen（agent-imagegen）v0.12.0 的 WorkBuddy 常驻悬浮生图控制条。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
 
   "ui": {
     "entry": {
-      "title": "生图控制条",
+      "title": "Agent Imagegen",
       "icon": "./assets/icon.svg",
       "url": "./launcher.html",
       "placement": "sidebar",
@@ -14,8 +14,8 @@
     },
     "views": [
       {
-        "id": "artclaw-imagegen.floating",
-        "title": "生图控制条",
+        "id": "agent-imagegen.floating",
+        "title": "Agent Imagegen",
         "region": "aside",
         "presentation": "overlay",
         "keepAlive": true,

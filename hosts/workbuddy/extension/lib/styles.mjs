@@ -146,11 +146,11 @@ function cacheKey(styleId) {
 
 /**
  * @param {{root: string, call?: Function, ttlMs?: number}} options
- *   root   - workspace root; caches live in <root>/artclaw-imagegen/style-cache/
+ *   root   - workspace root; caches live in <root>/agent-imagegen/style-cache/
  *   call   - (tool, args) => value, injectable so tests never touch the network
  */
 export function createStyleCatalog({ root, call = defaultCall, ttlMs = STYLE_TTL_MS } = {}) {
-  const base = join(resolve(root), 'artclaw-imagegen', 'style-cache')
+  const base = join(resolve(root), 'agent-imagegen', 'style-cache')
   const catalogFile = join(base, 'catalog.json')
   const coversDir = join(base, 'covers')
   mkdirSync(coversDir, { recursive: true })

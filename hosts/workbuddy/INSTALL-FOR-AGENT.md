@@ -1,4 +1,4 @@
-# 给 agent：安装 WorkBuddy 版 artclaw-imagegen
+# 给 agent：安装 WorkBuddy 版 agent-imagegen
 
 > 这份文件在发行包 `hosts/workbuddy/` 下。用户说「装这个包」时，先读完再动手。
 > 用户向的说明在 [README.md](README.md)，发版维护在 [GUIDE.md](GUIDE.md)。
@@ -12,7 +12,7 @@
 ## 1. 前提
 
 - WorkBuddy 桌面版已装；Node 由宿主自带，hook 会在运行时解析**当前**版本，不要把 `binaries/node/versions/<版本号>/node.exe` 写死进任何配置。
-- 从同一版本发行页取 `artclaw-imagegen-workbuddy-<version>.zip` 与 `latest-workbuddy.json`，先核对 sha256 与字节数再解压。
+- 从同一版本发行页取 `agent-imagegen-workbuddy-<version>.zip` 与 `latest-workbuddy.json`，先核对 sha256 与字节数再解压。
 - 包内顶层是 `hosts/workbuddy/`，含 `extension/`、`skills/`、`scripts/`、`tests/` 与文档。
 - MCP 已接好（用户确认过就不要再问一遍）。
 
@@ -20,13 +20,13 @@
 
 | 包内 | 目标 |
 |---|---|
-| `extension/` | `<WorkBuddy 安装目录>/resources/app.asar.unpacked/resources/extensions/artclaw-imagegen/` |
-| `skills/artclaw-imagegen/` | `~/.workbuddy/skills/artclaw-imagegen/`（**用户级**，不是项目级） |
-| `skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json` | 合并进 `~/.workbuddy/settings.json` |
+| `extension/` | `<WorkBuddy 安装目录>/resources/app.asar.unpacked/resources/extensions/agent-imagegen/` |
+| `skills/agent-imagegen/` | `~/.workbuddy/skills/agent-imagegen/`（**用户级**，不是项目级） |
+| `skills/agent-imagegen/assets/hooks/UserPromptSubmit.settings.json` | 合并进 `~/.workbuddy/settings.json` |
 
 Windows 扩展目录有两代布局，**按实际存在的一层找，不要写死版本号**：
-- 版本化安装（当前）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\versions\<版本>\resources\app.asar.unpacked\resources\extensions\artclaw-imagegen\`
-- 旧布局（无 `versions` 层）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\extensions\artclaw-imagegen\`
+- 版本化安装（当前）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\versions\<版本>\resources\app.asar.unpacked\resources\extensions\agent-imagegen\`
+- 旧布局（无 `versions` 层）：`C:\Users\<user>\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\extensions\agent-imagegen\`
 
 `extension.json` 的 `service.entry` 让宿主启动时自动拉起参数桥，`distribution.json` 的 `resident: true` 保证常驻，不需要额外启动脚本。
 
@@ -35,7 +35,7 @@ Windows 扩展目录有两代布局，**按实际存在的一层找，不要写�
 只合并 `hooks.UserPromptSubmit` **这一个数组**；其它 hook、其它顶层键（含 `enabledPlugins`）原样保留。模板里的 `command` 是：
 
 ```
-cmd /c "%USERPROFILE%\.workbuddy\skills\artclaw-imagegen\scripts\inject-prompt.cmd"
+cmd /c "%USERPROFILE%\.workbuddy\skills\agent-imagegen\scripts\inject-prompt.cmd"
 ```
 
 把 `%USERPROFILE%` 用 `os.homedir()` 展开成绝对路径，避免宿主 hook runner 不展开环境变量；并清掉旧的 ArtClaw hook（旧版写死 `.../node/versions/22.22.2-6/node.exe`，宿主升级 node 后会静默零注入）。参考片段：
@@ -44,13 +44,14 @@ cmd /c "%USERPROFILE%\.workbuddy\skills\artclaw-imagegen\scripts\inject-prompt.c
 const fs = require('fs'), os = require('os'), path = require('path')
 const home = os.homedir()
 const p = path.join(home, '.workbuddy', 'settings.json')
-const tpl = JSON.parse(fs.readFileSync('<解压目录>/hosts/workbuddy/skills/artclaw-imagegen/assets/hooks/UserPromptSubmit.settings.json', 'utf8'))
+const tpl = JSON.parse(fs.readFileSync('<解压目录>/hosts/workbuddy/skills/agent-imagegen/assets/hooks/UserPromptSubmit.settings.json', 'utf8'))
 const s = JSON.parse(fs.readFileSync(p, 'utf8'))
 const entry = tpl.hooks.UserPromptSubmit[0]
 entry.hooks = entry.hooks.map((h) => ({ ...h, command: h.command.replace(/%USERPROFILE%/g, home) }))
 delete entry.hooks[0]._note
 s.hooks = s.hooks || {}
-const kept = (s.hooks.UserPromptSubmit || []).filter((g) => !JSON.stringify(g).includes('artclaw-imagegen'))
+const kept = (s.hooks.UserPromptSubmit || []).filter((g) =>
+  !/agent-imagegen|artclaw-imagegen/.test(JSON.stringify(g)))
 s.hooks.UserPromptSubmit = [...kept, entry]
 fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8')
 ```
@@ -59,7 +60,7 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8')
 
 ## 3. 工作区：两份配置必须一致
 
-`extension/bridge-service.json` 与 `~/.workbuddy/skills/artclaw-imagegen/assets/extension/bridge-service.json` 的 `workspace` 都要指向**同一个真实存在的目录**：面板参数、上传、快照、日志都落在该目录下的 `artclaw-imagegen/`。包里默认是发版机的工作区，装到别的机器 / 工作区要**同时改这两份**，改完重启。
+`extension/bridge-service.json` 与 `~/.workbuddy/skills/agent-imagegen/assets/extension/bridge-service.json` 的 `workspace` 都要指向**同一个真实存在的目录**：面板参数、上传、快照、日志都落在该目录下的 `agent-imagegen/`。包里默认是发版机的工作区，装到别的机器 / 工作区要**同时改这两份**，改完重启。
 
 `nodeExe` 留空即可（扩展服务会自己扫描宿主自带的 node 版本目录）。
 
@@ -77,15 +78,15 @@ curl -s http://127.0.0.1:17823/update/status
 node -e "const s=require('C:/Users/<user>/.workbuddy/settings.json'.replace(/\\//g,'/'));console.log(Object.keys(s))"
 ```
 
-再发一条普通消息，看 `<workspace>/artclaw-imagegen/inject-hook.log` 最后一行：`error:null` 即注入链路通；`injected:false / bytes:0` 表示策略是「关闭」，属正常，不是故障。面板能打开、标题是「生图参数」、置顶按钮可用即可。
+再发一条普通消息，看 `<workspace>/agent-imagegen/inject-hook.log` 最后一行：`error:null` 即注入链路通；`injected:false / bytes:0` 表示策略是「关闭」，属正常，不是故障。面板能打开、入口是「Agent Imagegen」、置顶按钮可用即可。
 
-面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/artclaw-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码；面板会在更新成功和运行版本落后时明确提示重启。侧栏只保留一个面板实例：重复点开只会切到已有窗口，不会并存多个。
+面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/agent-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码；面板会在更新成功和运行版本落后时明确提示重启。侧栏只保留一个面板实例：重复点开只会切到已有窗口，不会并存多个。
 
 ## 5. 装完说这一句（只一次）
 
 安装并验收通过后，**在安装这次会话里向用户回复一次**；之后不再重复，也不要把它写进 hook / SKILL.md / 系统提示词（那是每轮都占 token 的重复噪音）。照抄下面这段，别加长、别加限制清单（限制在 `KNOWN-LIMITATIONS.md`）：
 
-> 装好了。侧栏点「生图参数」打开面板，窗口可以置顶。三档策略：**关闭**完全不介入、**自动**由我判断、**手动**严格按面板。**凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生**；artclaw 侧只有参数和渠道，没有智能工具和风格库。
+> 装好了。侧栏点「Agent Imagegen」打开面板，窗口可以置顶。三档策略：**关闭**完全不介入、**自动**由我判断、**手动**严格按面板。**凡是「我自己判断」的部分，都只在「自动」模式下、且只在 mori 平台发生**；artclaw 侧只有参数和渠道，没有智能工具和风格库。
 >
 > 1. **直接要图** —— 说「画一张…」就行，平台、模型、比例、分辨率取面板当前值。
 > 2. **改参数** —— 点开面板切平台 / 模式 / 模型 / 预算；「刷新快照」拉取画布、智能工具、风格库。

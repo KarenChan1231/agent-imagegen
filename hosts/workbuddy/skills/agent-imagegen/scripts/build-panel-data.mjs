@@ -22,7 +22,7 @@ const arg = (name) => {
 
 const SKILL_DIR = resolve(new URL('.', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 const WORKSPACE = resolve(process.env.ARTCLAW_WORKSPACE || process.cwd())
-const DEFAULT_CACHE = join(WORKSPACE, 'port-output', 'workbuddy-extension', 'artclaw-imagegen', 'cache')
+const DEFAULT_CACHE = join(WORKSPACE, 'port-output', 'workbuddy-extension', 'agent-imagegen', 'cache')
 const CACHE = resolve(arg('--cache') || DEFAULT_CACHE)
 const RAW = join(CACHE, 'raw')
 

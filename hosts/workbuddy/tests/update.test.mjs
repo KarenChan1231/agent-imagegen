@@ -108,10 +108,10 @@ test('sources 逐字钉在 @workbuddy-v<tag>：第一源不是 jsDelivr，raw �
 
 test('把 sources 写成 @main 必须自己报错', () => {
   const bad = feed('0.2.0')
-  bad.sources[1] = 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@main/releases/workbuddy/x.zip'
+  bad.sources[1] = 'https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@main/releases/workbuddy/x.zip'
   assert.throws(() => validateFeed(bad, '0.2.0'), /moving ref/)
   const badUrl = feed('0.2.0')
-  badUrl.url = 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@main/releases/workbuddy/x.zip'
+  badUrl.url = 'https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@main/releases/workbuddy/x.zip'
   assert.throws(() => validateFeed(badUrl, '0.2.0'), /moving ref/)
   const short = feed('0.2.0')
   short.sources = short.sources.slice(0, 2)
@@ -230,12 +230,12 @@ test('安装布局解析：源码树与已装扩展分别定位 pack / extension
   await mkdirSync(join(pack, 'extension'), { recursive: true })
   await writeFile(join(pack, 'extension', 'extension.json'), '{}')
   await writeFile(join(pack, 'extension', 'distribution.json'), '{}')
-  await writeFile(join(pack, 'package.json'), JSON.stringify({ name: '@local/artclaw-imagegen-workbuddy' }))
-  await mkdirSync(join(pack, 'skills', 'artclaw-imagegen'), { recursive: true })
+  await writeFile(join(pack, 'package.json'), JSON.stringify({ name: '@local/agent-imagegen-workbuddy' }))
+  await mkdirSync(join(pack, 'skills', 'agent-imagegen'), { recursive: true })
   const source = resolveInstallLayout(join(pack, 'extension'))
   assert.equal(source.extensionRoot, resolve(join(pack, 'extension')))
   assert.equal(source.packRoot, pack)
-  assert.equal(source.skillRoot, join(pack, 'skills', 'artclaw-imagegen'))
+  assert.equal(source.skillRoot, join(pack, 'skills', 'agent-imagegen'))
 
   const installed = await mkdtemp(join(tmpdir(), 'aci-wb-layout-inst-'))
   await writeFile(join(installed, 'extension.json'), '{}')
@@ -243,7 +243,7 @@ test('安装布局解析：源码树与已装扩展分别定位 pack / extension
   const target = resolveInstallLayout(installed)
   assert.equal(target.extensionRoot, installed)
   assert.notEqual(target.extensionRoot, resolve(installed, '..'))
-  assert.ok(target.skillRoot.endsWith(join('.workbuddy', 'skills', 'artclaw-imagegen')))
+  assert.ok(target.skillRoot.endsWith(join('.workbuddy', 'skills', 'agent-imagegen')))
 })
 
 test('安装映射：extension 与 skill 分开落盘，保留工作区配置并写 marker', async () => {
@@ -251,8 +251,8 @@ test('安装映射：extension 与 skill 分开落盘，保留工作区配置并
   await mkdirSync(join(pack, 'extension'), { recursive: true })
   await writeFile(join(pack, 'extension', 'extension.json'), JSON.stringify({ version: '0.2.0' }))
   await writeFile(join(pack, 'extension', 'bridge-service.json'), JSON.stringify({ workspace: 'C:/pack-default' }))
-  await mkdirSync(join(pack, 'skills', 'artclaw-imagegen'), { recursive: true })
-  await writeFile(join(pack, 'skills', 'artclaw-imagegen', 'SKILL.md'), 'new skill')
+  await mkdirSync(join(pack, 'skills', 'agent-imagegen'), { recursive: true })
+  await writeFile(join(pack, 'skills', 'agent-imagegen', 'SKILL.md'), 'new skill')
 
   const oldExt = await mkdtemp(join(tmpdir(), 'aci-wb-old-ext-'))
   await writeFile(join(oldExt, 'extension.json'), JSON.stringify({ version: '0.1.1' }))

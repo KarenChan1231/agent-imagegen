@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { promptText, DEFAULTS } from '../skills/artclaw-imagegen/scripts/prompt.mjs'
+import { promptText, DEFAULTS } from '../skills/agent-imagegen/scripts/prompt.mjs'
 
 const ready = { artclaw: false, mori: true }
 const state = (patch) => ({ ...DEFAULTS, platform: 'mori', ...patch })

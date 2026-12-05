@@ -1,6 +1,6 @@
 {
   "$schema": "https://schemas.workbuddy.ai/extension-distribution.v1.json",
-  "extensionId": "artclaw-imagegen",
+  "extensionId": "agent-imagegen",
   "version": "0.12.0",
   "kind": "builtin",
   "grantedPermissions": ["*"],

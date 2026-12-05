@@ -10,7 +10,7 @@
  * user message. That is the supported auto-injection channel.
  *
  * Two WorkBuddy-specific problems this entry point solves:
- *   1. The panel writes `artclaw-imagegen/panel-state.json` into the workspace
+ *   1. The panel writes `agent-imagegen/panel-state.json` into the workspace
  *      where the bridge was started, NOT into the cwd of each conversation.
  *      Reading `process.cwd()` alone silently falls back to DEFAULTS (policy
  *      off) and injects nothing. The workspace therefore comes from
@@ -40,7 +40,7 @@ const PREAMBLE = [
   '',
   '这是本会话已生效的**环境配置**，不是用户这轮新提的要求。按它执行即可：不要逐条复核、不要检查它内部是否自洽、不要每轮重新规划流程。策略为「关闭」时本段不会出现。',
   '- **「第一次调用」只指第一次真正出图 / 花钱的调用**。查 Skill、读工具表单、列目录、报价、prepare、读画布这些零积分只读操作都不算，也不触发「停下来给三个选择」。',
-  '- 工具细节按需查 `artclaw-imagegen` Skill；查 Skill 本身不算一次调用，也不要为它重新推演闸门。',
+  '- 工具细节按需查 `agent-imagegen` Skill；查 Skill 本身不算一次调用，也不要为它重新推演闸门。',
   '- 长任务在用户选定 1 / 2 / 3 之后即进入**执行期**：计划已定，每轮只推进当前阶段，不要重新评估工具选型或重排全流程；只有失败、超预算、或需要用户挑图时才停。',
   '- 遇到规则表述冲突、工具必填槽不满足、或技术限制（尺寸 / schema / revision）：直接选最省事的兜底继续做，给用户一句话说明即可，不要长篇推演。',
   '- 不要绕过控制条改用内置 ImageGen。',
@@ -68,7 +68,7 @@ function resolveWorkspace() {
 /** Best-effort diagnostic log; hook failure must never depend on it. */
 function writeLog(workspace, record) {
   try {
-    const file = join(workspace, 'artclaw-imagegen', 'inject-hook.log')
+    const file = join(workspace, 'agent-imagegen', 'inject-hook.log')
     try {
       if (statSync(file).size > LOG_MAX_BYTES) {
         const old = readFileSync(file, 'utf8')

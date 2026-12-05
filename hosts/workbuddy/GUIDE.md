@@ -7,7 +7,7 @@
 - 版本号写在 **`hosts/workbuddy/package.json`**（本目录自己的），同时 `installed-version.json` 要保持同版本。
 - tag：**`workbuddy-v<version>`**（annotated）。
 - feed：**仓库根 `latest-workbuddy.json`**（新文件；不碰根 `latest.json` / `latest-codex.json`）。
-- zip：**`releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip`**。
+- zip：**`releases/workbuddy/agent-imagegen-workbuddy-<version>.zip`**。
 - GitHub release：`<tag>` 上同时上传 **zip** 和 **一份 `latest-workbuddy.json`**，这样第一源（release 资产）能立刻取到 feed；不要只传 zip。
 
 **绝对不要改**：根 `package.json`、根 `latest.json`、`scripts/release.mjs`、`scripts/selftest.mjs`、`hosts/codex/**`、根目录 DSH 的 `index.js` / `client.js`。
@@ -23,12 +23,12 @@ node scripts/release-workbuddy.mjs 0.1.1      # 顺带改版本号
 脚本做四件事，纯函数、可复现（entry 按路径排序、时间戳固定、压缩级别固定）：
 
 1. 从 `hosts/workbuddy/` 收集源码（排除 `assets/cache/`、`style-cache/`、`.backup/`、`.update-*`、`node_modules/`、`*.log`），并往包里注入一份空的 `assets/cache/panel-data.js` 骨架，让面板首次打开不报错。
-2. 写出 `releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip`。
+2. 写出 `releases/workbuddy/agent-imagegen-workbuddy-<version>.zip`。
 3. 算 `sha256` 与 `size`，把 `version / url / sources / sha256 / size / publishedAt / notes` 写进根 `latest-workbuddy.json`。**三条 sources 逐字钉在 `@workbuddy-v<version>`**：
    ```
-   https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v<v>/artclaw-imagegen-workbuddy-<v>.zip
-   https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v<v>/releases/workbuddy/artclaw-imagegen-workbuddy-<v>.zip
-   https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v<v>/releases/workbuddy/artclaw-imagegen-workbuddy-<v>.zip
+   https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v<v>/agent-imagegen-workbuddy-<v>.zip
+   https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v<v>/releases/workbuddy/agent-imagegen-workbuddy-<v>.zip
+   https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v<v>/releases/workbuddy/agent-imagegen-workbuddy-<v>.zip
    ```
    第一源是 release 资产，因为 jsDelivr `@v<新tag>` 在新 tag 发布后几十秒内会 404 或返回几十字节错误页。
 4. 打印 sha256 / size / 三条源，供发布侧核对。
@@ -41,7 +41,7 @@ git commit -m "release workbuddy-v<version>"
 git tag -a workbuddy-v<version> -m "workbuddy-v<version>"
 git push && git push --tags
 gh release create workbuddy-v<version> \
-  releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip \
+  releases/workbuddy/agent-imagegen-workbuddy-<version>.zip \
   latest-workbuddy.json --title "WorkBuddy v<version>" --notes-file <notes>
 ```
 

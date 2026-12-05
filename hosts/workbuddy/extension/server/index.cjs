@@ -1,6 +1,6 @@
 'use strict'
 /**
- * WorkBuddy extension service entry for artclaw-imagegen.
+ * WorkBuddy extension service entry for agent-imagegen.
  *
  * The host forks this file (see extension.json `service` + distribution.json
  * `resident: true`) once WorkBuddy finishes starting up. It makes the local
@@ -60,7 +60,7 @@ function workspace() {
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}\n`
   try {
-    const file = path.join(workspace(), 'artclaw-imagegen', 'bridge-service.log')
+    const file = path.join(workspace(), 'agent-imagegen', 'bridge-service.log')
     mkdirSync(path.dirname(file), { recursive: true })
     appendFileSync(file, line, 'utf8')
   } catch { /* logging must never break activation */ }

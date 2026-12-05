@@ -1,13 +1,24 @@
 /**
- * WorkBuddy port of artclaw-imagegen v0.12.0 state layer.
+ * WorkBuddy port of agent-imagegen v0.12.0 state layer.
  * normalize/session logic copied verbatim from upstream index.js.
- * Persistence moved from $DSH_HOME/artclaw-imagegen/state.json to this workspace.
- * Upstream: KarenChan1231/artclaw-imagegen, AGPL-3.0-or-later.
+ * Persistence moved from $DSH_HOME/agent-imagegen/state.json to this workspace.
+ * Upstream: KarenChan1231/agent-imagegen, AGPL-3.0-or-later.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-const STATE_FILE = process.env.ARTCLAW_STATE_FILE || join(process.cwd(), 'artclaw-imagegen', 'state.json')
+/**
+ * Renamed artclaw-imagegen -> agent-imagegen. A 0.1.x install may still have
+ * its state under the old directory; read it if the new file is absent so an
+ * in-place update never silently drops the user's canvas / saveDir / sessions.
+ * Writes always go to the new path, which migrates the state on first save.
+ */
+const NEW_STATE_FILE = join(process.cwd(), 'agent-imagegen', 'state.json')
+const LEGACY_STATE_FILE = join(process.cwd(), 'artclaw-imagegen', 'state.json')
+const STATE_FILE = process.env.ARTCLAW_STATE_FILE ||
+  (existsSync(NEW_STATE_FILE) || !existsSync(LEGACY_STATE_FILE) ? NEW_STATE_FILE : LEGACY_STATE_FILE)
+/** The path writes always target (new name), even when reading the legacy file. */
+export const STATE_WRITE_FILE = process.env.ARTCLAW_STATE_FILE || NEW_STATE_FILE
 /** Full aspect-ratio pool shown in the panel; unsupported entries are greyed out. */
 const ALL_RATIOS = [
   'auto', '1:1', '3:2', '2:3', '4:3', '3:4', '5:4', '4:5',
@@ -494,7 +505,9 @@ function loadState() {
 }
 
 function saveState(state) {
-  writeJson(STATE_FILE, state)
+  // Always persist under the new name; reading may still come from the legacy
+  // file until the first write migrates it.
+  writeJson(STATE_WRITE_FILE, state)
   return state
 }
 

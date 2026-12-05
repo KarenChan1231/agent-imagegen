@@ -1,9 +1,9 @@
 /**
- * artclaw-imagegen parameter bridge + local snapshot refresher.
+ * agent-imagegen parameter bridge + local snapshot refresher.
  *
  * The floating panel runs inside a wb-extension:// window and cannot write to
  * the workspace or spawn processes directly. This loopback-only HTTP service
- * receives panel patches and persists them to artclaw-imagegen/panel-state.json,
+ * receives panel patches and persists them to agent-imagegen/panel-state.json,
  * which the agent reads through effective.mjs before every generation run.
  *
  * It also gives the panel a real "refresh snapshot" button: POST /refresh spawns
@@ -69,7 +69,7 @@ function resolveWorkspace() {
 }
 
 const WORKSPACE = resolveWorkspace()
-const OUT_DIR = join(WORKSPACE, 'artclaw-imagegen')
+const OUT_DIR = join(WORKSPACE, 'agent-imagegen')
 const OUT_FILE = join(OUT_DIR, 'panel-state.json')
 const UPLOAD_DIR = join(OUT_DIR, 'uploads')
 /**
@@ -404,7 +404,7 @@ const server = createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/uploads') {
     const files = existsSync(UPLOAD_DIR)
       ? readdirSync(UPLOAD_DIR).filter((f) => /\.(png|jpe?g|webp)$/i.test(f))
-          .map((f) => ({ file: `artclaw-imagegen/uploads/${f}`, bytes: statSync(join(UPLOAD_DIR, f)).size }))
+          .map((f) => ({ file: `agent-imagegen/uploads/${f}`, bytes: statSync(join(UPLOAD_DIR, f)).size }))
       : []
     send(res, 200, { ok: true, files })
     return

@@ -1,9 +1,9 @@
 {
   "name": "@local/artclaw-imagegen-workbuddy",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "artclaw-imagegen 的 WorkBuddy 宿主版：常驻置顶参数浮窗 + UserPromptSubmit 提示词注入 + 本地参数桥；自带审美风格单选与独立更新链路。",
+  "description": "agent-imagegen 的 WorkBuddy 宿主版：常驻置顶参数浮窗 + UserPromptSubmit 提示词注入 + 本地参数桥；自带审美风格单选与独立更新链路。",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "selftest": "node scripts/selftest.mjs",
@@ -19,6 +19,6 @@
   "author": "Karen",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/KarenChan1231/artclaw-imagegen.git"
+    "url": "git+https://github.com/KarenChan1231/agent-imagegen.git"
   }
 }

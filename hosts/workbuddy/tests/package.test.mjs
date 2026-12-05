@@ -11,6 +11,8 @@ const read = (p) => readFileSync(join(H, p), 'utf8')
 test('本版自己持有版本号，与 installed-version.json 一致', () => {
   const pkg = JSON.parse(read('package.json'))
   const marker = JSON.parse(read('installed-version.json'))
+  // Frozen for 0.1.x updaters: their defaultInstall hard-checks this exact
+  // npm name. The user-visible identity is the extension id / display name.
   assert.equal(pkg.name, '@local/artclaw-imagegen-workbuddy')
   assert.match(pkg.version, VERSION_PATTERN)
   assert.equal(marker.version, pkg.version)
@@ -77,7 +79,7 @@ test('桥：更新三个端点 + 按需封面端点 + capabilities', () => {
 })
 
 test('运行时缓存不进源码树', () => {
-  assert.equal(existsSync(join(H, 'skills/artclaw-imagegen/assets/cache')), false)
+  assert.equal(existsSync(join(H, 'skills/agent-imagegen/assets/cache')), false)
   assert.equal(existsSync(join(H, 'node_modules')), false)
   assert.match(read('.gitignore'), /assets\/cache\//)
 })

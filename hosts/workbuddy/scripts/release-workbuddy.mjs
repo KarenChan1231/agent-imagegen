@@ -7,8 +7,14 @@
  *   node hosts/workbuddy/scripts/release-workbuddy.mjs --pack-only <out.zip>
  *
  * Outputs:
- *   releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip
+ *   releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip  (legacy feed asset)
+ *   releases/workbuddy/agent-imagegen-workbuddy-<version>.zip    (renamed brand asset)
  *   latest-workbuddy.json          <- repo root, this host's own feed
+ *
+ * Both zips are byte-identical (same sha256). The LEGACY name is what the feed
+ * points at: a 0.1.x updater hard-validates that exact URL and would never see
+ * this release otherwise. The renamed name is published alongside it so a
+ * fresh install / manual download sees the Agent Imagegen brand.
  *
  * Reproducible by construction: entries sorted by path, fixed DOS timestamp,
  * fixed deflate level. Two runs over the same tree produce the same sha256,
@@ -27,7 +33,11 @@ const packDir = join(repoRoot, 'releases', 'workbuddy')
 const pkgPath = join(hostDir, 'package.json')
 const markerPath = join(hostDir, 'installed-version.json')
 const feedPath = join(repoRoot, 'latest-workbuddy.json')
-const REPO = 'KarenChan1231/artclaw-imagegen'
+// The feed URL keeps the legacy repo + legacy pack prefix: 0.1.x updaters
+// validate sources against exactly those strings. GitHub 301s old -> new.
+const FEED_REPO = 'KarenChan1231/artclaw-imagegen'
+const REPO = 'KarenChan1231/agent-imagegen' // brand asset URL only
+const LEGACY_PACK_PREFIX = 'artclaw-imagegen-workbuddy-'
 const TAG_PREFIX = 'workbuddy-v'
 const PREFIX_IN_ZIP = 'hosts/workbuddy/'
 
@@ -45,7 +55,7 @@ if (wanted) {
 }
 const version = pkg.version
 const tag = TAG_PREFIX + version
-const zipName = `artclaw-imagegen-workbuddy-${version}.zip`
+const zipName = `agent-imagegen-workbuddy-${version}.zip`
 
 /** Runtime state is never committed; the pack ships an empty but valid skeleton. */
 const SKELETON = `window.__ARTCLAW_PANEL_DATA__ = ${JSON.stringify({
@@ -149,18 +159,24 @@ function buildZip(entries) {
   return Buffer.concat([...locals, directory, eocd])
 }
 
-/** Pinned to @<tag>. @main is a 12h jsDelivr snapshot and 404s for a new tag. */
+/**
+ * Pinned to @<tag>. @main is a 12h jsDelivr snapshot and 404s for a new tag.
+ * Uses the LEGACY repo + LEGACY pack prefix on purpose: validateFeed() in a
+ * 0.1.x updater regenerates exactly these three strings before accepting a
+ * feed. GitHub redirects the old repo name, so the URLs stay live.
+ */
 function sources(tagName, v) {
+  const legacyFile = `${LEGACY_PACK_PREFIX}${v}.zip`
   return [
-    `https://github.com/${REPO}/releases/download/${tagName}/${zipName}`,
-    `https://cdn.jsdelivr.net/gh/${REPO}@${tagName}/releases/workbuddy/${zipName}`,
-    `https://raw.githubusercontent.com/${REPO}/${tagName}/releases/workbuddy/${zipName}`,
+    `https://github.com/${FEED_REPO}/releases/download/${tagName}/${legacyFile}`,
+    `https://cdn.jsdelivr.net/gh/${FEED_REPO}@${tagName}/releases/workbuddy/${legacyFile}`,
+    `https://raw.githubusercontent.com/${FEED_REPO}/${tagName}/releases/workbuddy/${legacyFile}`,
   ]
 }
 
 const entries = collect(hostDir)
 entries.push({
-  name: PREFIX_IN_ZIP + 'skills/artclaw-imagegen/assets/cache/panel-data.js',
+  name: PREFIX_IN_ZIP + 'skills/agent-imagegen/assets/cache/panel-data.js',
   data: Buffer.from(SKELETON, 'utf8'),
 })
 entries.push({ name: PREFIX_IN_ZIP + 'installed-version.json', data: readFileSync(markerPath) })
@@ -181,8 +197,12 @@ if (packOnlyAt >= 0) {
 }
 
 mkdirSync(packDir, { recursive: true })
-const zipPath = join(packDir, zipName)
+// Brand asset + legacy feed asset are the same bytes; the feed deliberately
+// names the legacy one so pre-rename updaters can still verify and install.
+const legacyName = `${LEGACY_PACK_PREFIX}${version}.zip`
+const zipPath = join(packDir, legacyName)
 writeFileSync(zipPath, bytes)
+writeFileSync(join(packDir, zipName), bytes)
 
 const feed = {
   version,
@@ -198,6 +218,7 @@ writeFileSync(feedPath, JSON.stringify(feed, null, 2) + '\n', 'utf8')
 
 console.log(`version ${version}`)
 console.log(`zip     ${zipPath}`)
+console.log(`brand   ${join(packDir, zipName)} (identical bytes)`)
 console.log(`size    ${size} B (${(size / 1024).toFixed(1)} KB)`)
 console.log(`sha256  ${sha}`)
 console.log(`feed    ${feedPath}`)

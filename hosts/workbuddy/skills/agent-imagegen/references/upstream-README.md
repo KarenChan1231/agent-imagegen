@@ -1,4 +1,4 @@
-# artclaw-imagegen
+# agent-imagegen
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
@@ -21,23 +21,23 @@ test -d "$HOME/.dsh" && echo DSH      # Windows: test-path "$env:USERPROFILE\.ds
 ### 1. 取代码
 
 ```bash
-git clone https://github.com/KarenChan1231/artclaw-imagegen.git /path/to/artclaw-imagegen
+git clone https://github.com/KarenChan1231/agent-imagegen.git /path/to/agent-imagegen
 ```
 
-（没有 git 就下 Release 里的 `artclaw-imagegen-<version>.zip` 解压，效果一样。）
+（没有 git 就下 Release 里的 `agent-imagegen-<version>.zip` 解压，效果一样。）
 
 ### 2. 挂进 profile
 
 在 `<DSH_HOME>/profiles/<profile>/package.json` 的 dependencies 里加一行（Windows 路径用正斜杠）：
 
 ```json
-"@local/artclaw-imagegen": "file:/path/to/artclaw-imagegen"
+"@local/agent-imagegen": "file:/path/to/agent-imagegen"
 ```
 
 在**同一个 profile** 的 `cordis.patch.yml` 末尾加：
 
 ```yaml
-- insert: [{ id: artclaw-imagegen, name: '@local/artclaw-imagegen' }]
+- insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]
 ```
 
 ### 3. 接 MCP（插件不含 token，用户自己填）
@@ -48,7 +48,7 @@ git clone https://github.com/KarenChan1231/artclaw-imagegen.git /path/to/artclaw
 
 ```bash
 # 重启 DSH 后
-curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
+curl -s http://127.0.0.1:<port>/agent-imagegen/api/state | head -c 200
 ```
 
 返回 `403 forbidden` 也算成功——那说明路由在、只是没带宿主注入的本地头。返回 404 才是没装上。
@@ -142,7 +142,7 @@ node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算�
 同一个功能要给多个宿主时，**不需要多个仓库**——一个仓库用目录区分即可：
 
 ```
-artclaw-imagegen/
+agent-imagegen/
 ├── index.js client.js …   ← 根目录 = DSH 版（当前唯一）
 └── hosts/
     ├── codex/             ← 将来
