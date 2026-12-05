@@ -4,7 +4,7 @@
 
 ## 这个仓库是什么
 
-`artclaw-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
+`agent-imagegen` —— **DSH（DeepSeek Harness）** 的客户端插件：悬浮生图控制条，在 `artclaw` 与 `mori` 两个平台间按会话切换。
 仓库根目录是 **DSH 版**（主线，功能最全）。Codex 版在 `hosts/codex/`（独立打包独立发版，`codex-v<version>` / `latest-codex.json`），WorkBuddy 版在 `hosts/workbuddy/`（同样独立，`workbuddy-v<version>` / `latest-workbuddy.json`），两者都不与根目录共享代码或版本号。其它宿主还没有。
 
 ## 装之前的硬判定
@@ -22,26 +22,26 @@
 ## 装
 
 ```bash
-git clone https://github.com/KarenChan1231/artclaw-imagegen.git <DEST>
+git clone https://github.com/KarenChan1231/agent-imagegen.git <DEST>
 ```
 
 `<DSH_HOME>/profiles/<profile>/package.json` 加依赖：
 
 ```json
-"@local/artclaw-imagegen": "file:<DEST>"
+"@local/agent-imagegen": "file:<DEST>"
 ```
 
 同一个 profile 的 `cordis.patch.yml` 追加：
 
 ```yaml
-- insert: [{ id: artclaw-imagegen, name: '@local/artclaw-imagegen' }]
+- insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]
 ```
 
 重启 DSH（Host 半边是从磁盘加载的，必须新进程）。
 
 ## 验
 
-`<GUI>/artclaw-imagegen/api/state` → `403` 说明路由在（缺宿主注入的本地头，正常）；`404` 说明没装上。
+`<GUI>/agent-imagegen/api/state` → `403` 说明路由在（缺宿主注入的本地头，正常）；`404` 说明没装上。
 
 ## 装完说这一句
 

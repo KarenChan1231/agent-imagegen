@@ -5,8 +5,8 @@
  *   node scripts/release.mjs 0.12.2     # 顺手改版本号
  *
  * 产物写两份：
- *   ../dist/artclaw-imagegen-<version>.zip   本地留档
- *   releases/artclaw-imagegen-<version>.zip  进仓库，给 jsDelivr
+ *   ../dist/agent-imagegen-<version>.zip   本地留档
+ *   releases/agent-imagegen-<version>.zip  进仓库，给 jsDelivr
  *   latest.json                              version / url / sha256 / size / notes / publishedAt
  *
  * 为什么要有 releases/：jsDelivr 只能镜像 git 里真实存在的文件。三条源各有各的死法
@@ -76,7 +76,7 @@ const jsdelivrFeed = `https://cdn.jsdelivr.net/gh/${repo}@latest`
 
 mkdirSync(distDir, { recursive: true })
 mkdirSync(packDir, { recursive: true })
-const zipName = `artclaw-imagegen-${version}.zip`
+const zipName = `agent-imagegen-${version}.zip`
 const zipPath = join(distDir, zipName)
 
 // 打包自己写，不用 Compress-Archive：.NET 那个会把每个文件的 mtime 写进 zip，

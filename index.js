@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url'
 
 export const inject = ['webServer', 'connection', 'systemPrompt']
 
-const ROUTE_PREFIX = '/artclaw-imagegen/api'
+const ROUTE_PREFIX = '/agent-imagegen/api'
 const LOCAL_HEADER = 'x-artclaw-local'
 
 /* ------------------------------------------------------------------ updates
@@ -71,7 +71,7 @@ const LOCAL_HEADER = 'x-artclaw-local'
  * branch: a branch snapshot is the tree from before the release, so `@main` would
  * 404 for every freshly published pack. A tag path is immutable and cache-safe.
  */
-const REPO = 'KarenChan1231/artclaw-imagegen'
+const REPO = 'KarenChan1231/agent-imagegen'
 const GITHUB_API = `https://api.github.com/repos/${REPO}/releases/latest`
 // `/releases/latest` answers with the most recently *published* release, whichever
 // host line it belongs to: once the Codex or WorkBuddy line ships, it points at
@@ -85,7 +85,7 @@ const UPDATE_FEEDS = [
   `https://cdn.jsdelivr.net/gh/${REPO}@main/latest.json`,
   `https://raw.githubusercontent.com/${REPO}/main/latest.json`,
 ]
-/** The immutable feed for one tag, e.g. `…/gh/KarenChan1231/artclaw-imagegen@v0.12.7/latest.json`. */
+/** The immutable feed for one tag, e.g. `…/gh/KarenChan1231/agent-imagegen@v0.12.7/latest.json`. */
 function tagFeedUrl(tag) {
   return `https://cdn.jsdelivr.net/gh/${REPO}@${String(tag || '').trim()}/latest.json`
 }
@@ -943,7 +943,7 @@ function resolveSaveDir(ctx, state, sessionId) {
   }
   if (ownPath !== '' && !isDefault) return { dir: ownPath, source: 'workspace' }
   if (fallback !== '') return { dir: fallback, source: 'default' }
-  const guess = join(homedir(), 'Pictures', 'artclaw-imagegen')
+  const guess = join(homedir(), 'Pictures', 'agent-imagegen')
   return { dir: ownPath || guess, source: ownPath ? 'workspace' : 'home' }
 }
 
@@ -961,7 +961,7 @@ function pickFolder(initial) {
     'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
     'Add-Type -AssemblyName System.Drawing | Out-Null',
     '$top = New-Object System.Windows.Forms.Form',
-    "$top.Text='artclaw-imagegen'",
+    "$top.Text='agent-imagegen'",
     '$top.TopMost = $true',
     '$top.ShowInTaskbar = $false',
     "$top.FormBorderStyle='None'",
@@ -1333,7 +1333,7 @@ async function fetchFeed(fresh) {
   // to 60/hour per IP, so a 403 is expected on a busy day and simply falls through.
   const api = await timedJson(
     GITHUB_API,
-    { accept: 'application/vnd.github+json', 'user-agent': 'artclaw-imagegen' },
+    { accept: 'application/vnd.github+json', 'user-agent': 'agent-imagegen' },
     8000,
   )
   const tag = api.ok ? String((api.value && api.value.tag_name) || '').trim() : ''
@@ -1352,7 +1352,7 @@ async function fetchFeed(fresh) {
   if (dshTag === '') {
     const list = await timedJson(
       GITHUB_API_LIST,
-      { accept: 'application/vnd.github+json', 'user-agent': 'artclaw-imagegen' },
+      { accept: 'application/vnd.github+json', 'user-agent': 'agent-imagegen' },
       8000,
     )
     if (!list.ok) {
@@ -1512,8 +1512,8 @@ async function applyUpdate(info) {
   const staging = mkdtempSync(join(SELF_DIR, '.update-'))
   try {
     const names = unzipTo(buffer, staging)
-    const root = names.some((name) => name.startsWith('artclaw-imagegen/'))
-      ? join(staging, 'artclaw-imagegen')
+    const root = names.some((name) => name.startsWith('agent-imagegen/'))
+      ? join(staging, 'agent-imagegen')
       : staging
     const backup = join(SELF_DIR, '.backup', current)
     mkdirSync(backup, { recursive: true })
@@ -1589,7 +1589,7 @@ function homeDir() {
 }
 
 function dataDir() {
-  return join(homeDir(), 'artclaw-imagegen')
+  return join(homeDir(), 'agent-imagegen')
 }
 
 function statePath() {
@@ -1972,7 +1972,7 @@ function channelLabel(mode) {
 function dropSnippet(jobId, index) {
   return [
     '```powershell',
-    `$d = Join-Path $env:DSH_HOME 'artclaw-imagegen\\pending'`,
+    `$d = Join-Path $env:DSH_HOME 'agent-imagegen\\pending'`,
     `New-Item -ItemType Directory -Force -Path $d | Out-Null`,
     `$j = @{ jobId='${jobId}'; index=${index}; count=<张数>; cost=<actualCost>; file='<该图本地路径>'; session=$env:DSH_SESSION_ID } | ConvertTo-Json -Compress`,
     `[IO.File]::WriteAllText((Join-Path $d '${jobId}-${index}.json'), $j, [Text.UTF8Encoding]::new($false))`,
@@ -3331,7 +3331,7 @@ export function apply(ctx, config) {
 
   ctx.effect(
     () => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }),
-    'artclaw-imagegen routes',
+    'agent-imagegen routes',
   )
 
   ctx.effect(() => {
@@ -3339,7 +3339,7 @@ export function apply(ctx, config) {
     if (typeof timer.unref === 'function') timer.unref()
     drainPending()
     return () => clearInterval(timer)
-  }, 'artclaw-imagegen gallery drain')
+  }, 'agent-imagegen gallery drain')
 
   // How many agents managed to register their own section. Stays 0 only when the
   // scope API is missing for every agent, which is exactly when the fallback above
@@ -3353,11 +3353,11 @@ export function apply(ctx, config) {
   // speaks while no agent has registered its own — a fallback for total failure.
   ctx.effect(
     () => ctx.systemPrompt.section({
-      name: 'artclaw-imagegen',
+      name: 'agent-imagegen',
       order: 900,
       text: () => (scopedSections > 0 ? '' : promptText(normalize({}, state), mcpReady())),
     }),
-    'artclaw-imagegen prompt section (fallback)',
+    'agent-imagegen prompt section (fallback)',
   )
 
   // Every agent gets its own section in its own scope, which shadows the global
@@ -3377,7 +3377,7 @@ export function apply(ctx, config) {
           ?? (typeof scoped.get === 'function' ? scoped.get('systemPrompt') : null)
         if (!service || typeof service.section !== 'function') return () => {}
         return service.section({
-          name: 'artclaw-imagegen',
+          name: 'agent-imagegen',
           order: 900,
           text: () => {
             // Assembling the prompt is the moment this conversation's canvas is
@@ -3390,7 +3390,7 @@ export function apply(ctx, config) {
             return promptText(stored ? settingsOf(state, session) : effective, mcpReady())
           },
         })
-      }, 'artclaw-imagegen prompt section')
+      }, 'agent-imagegen prompt section')
       scopedSections += 1
     } catch {
       // `agent/created` is serial and awaited: a throw here would fail the whole

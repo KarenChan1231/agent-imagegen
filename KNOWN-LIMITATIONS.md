@@ -55,7 +55,7 @@ mori 的 MCP 现在是 37 个工具（2026-12-04 `tools/list` 实测；它随平
 
 搜索是按**名字 + 一句说明**在本地过滤的：77 个风格里区分"复古未来主义"和"复古未来主义 2"仍要靠说明文字，缩略图只回答"长什么样"，不回答"和隔壁那条差在哪"。
 
-**缩略图 v0.12.1 已接（悬停预览）**：列表接口每行只有 `referenceCount`，asset id 在 `mori_get_library_style` 里（`coverAssetId` / `referenceIds[]`），所以 `GET /style/preview?style=<id>` 由 Host 解析封面 → `mori_read_library_image` 取 ≤1024px 字节 → 缓存到 `$DSH_HOME/artclaw-imagegen/previews/style-<asset>.jpg`，之后同一张直接吐盘。面板只在这一行被 hover 时请求，所以打开 77 条的下拉不会变成 77 次取图。没有封面 / 取图失败 / 无凭据都静默到"没有缩略图"，不会让下拉报错。
+**缩略图 v0.12.1 已接（悬停预览）**：列表接口每行只有 `referenceCount`，asset id 在 `mori_get_library_style` 里（`coverAssetId` / `referenceIds[]`），所以 `GET /style/preview?style=<id>` 由 Host 解析封面 → `mori_read_library_image` 取 ≤1024px 字节 → 缓存到 `$DSH_HOME/agent-imagegen/previews/style-<asset>.jpg`，之后同一张直接吐盘。面板只在这一行被 hover 时请求，所以打开 77 条的下拉不会变成 77 次取图。没有封面 / 取图失败 / 无凭据都静默到"没有缩略图"，不会让下拉报错。
 
 ### 4. 「最近生成」有时漏图 —— v0.11.0 已修，剩余风险见下
 
@@ -134,7 +134,7 @@ mori 的 MCP 现在是 37 个工具（2026-12-04 `tools/list` 实测；它随平
 
 DSH 版把参数按会话存在 `state.sessions[<会话 id>]`，所以「这条对话用 mori、那条用 artclaw」是成立的。另外两版都只有**一份全局参数**：
 
-- **Codex**：`bridge` 里 `state` / `set` 固定写 `GLOBAL_PROFILE`（`skills/artclaw-imagegen/scripts/bridge.mjs:102`），虽然同处试过用 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 当会话键（`:94`），但参数这条路没走它。
+- **Codex**：`bridge` 里 `state` / `set` 固定写 `GLOBAL_PROFILE`（`skills/agent-imagegen/scripts/bridge.mjs:102`），虽然同处试过用 `CODEX_THREAD_ID` / `CODEX_SESSION_ID` 当会话键（`:94`），但参数这条路没走它。
 - **WorkBuddy**：宿主给不出「稳定且跨进程可用」的会话标识，参数桥只有一份 `panel-state.json`，用户级 `UserPromptSubmit` hook 对**所有对话、所有工作区**生效。
 
 后果：**切换平台会改变之后所有的线程/对话**。把平台切到 mori，正在并行跑的另一个线程或另一条对话，下一张图也会走 mori；反过来也一样。多任务并行时请一次只跑一个平台的活，或开跑前先切好。

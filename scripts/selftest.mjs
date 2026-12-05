@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Self-test for artclaw-imagegen — no browser, no DSH, no network.
+ * Self-test for agent-imagegen — no browser, no DSH, no network.
  *
  * Everything here runs on a machine that has never seen the platform: the
  * plugin's data directory is redirected to a throw-away folder with no
@@ -135,7 +135,7 @@ for (const file of ['index.js', 'client.js']) {
 // `dsh.client` block installs a plugin that never loads a panel.
 // ---------------------------------------------------------------------------
 await check('package.json: identity and exports', () => {
-  assertEqual(pkg.name, '@local/artclaw-imagegen', 'name')
+  assertEqual(pkg.name, '@local/agent-imagegen', 'name')
   assert(/^\d+\.\d+\.\d+/.test(pkg.version), `version is not semver: ${pkg.version}`)
   assertEqual(pkg.type, 'module', 'type')
   assertEqual(pkg.exports?.['.'], './index.js', 'exports["."]')
@@ -181,7 +181,7 @@ await check('feed: the first source is the release asset and names this version'
   // Whichever host comes first, the URL is pinned to the *tag* (@v<version>), never
   // a branch: a branch ref is cached, and a snapshot taken before the release does
   // not contain this zip at all.
-  const want = `https://github.com/${slug}/releases/download/v${version}/artclaw-imagegen-${version}.zip`
+  const want = `https://github.com/${slug}/releases/download/v${version}/agent-imagegen-${version}.zip`
   const sources = Array.isArray(latest.sources) ? latest.sources.map((url) => String(url)) : []
   assert(
     sources.length >= 3,
@@ -308,8 +308,8 @@ await check('feed: discovery asks the release API first, then the immutable tag 
 
   const tag = __test.tagFeedUrl
   assert(typeof tag === 'function', 'index.js no longer exports tagFeedUrl through __test')
-  assertEqual(tag('v0.12.7'), 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.12.7/latest.json', 'the tag path is built from the API tag')
-  assertEqual(tag(' v9.9.9 '), 'https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v9.9.9/latest.json', 'stray whitespace in tag_name is trimmed')
+  assertEqual(tag('v0.12.7'), 'https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.12.7/latest.json', 'the tag path is built from the API tag')
+  assertEqual(tag(' v9.9.9 '), 'https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v9.9.9/latest.json', 'stray whitespace in tag_name is trimmed')
   assert(
     String(__test.GITHUB_API || '').endsWith('/releases/latest'),
     `GITHUB_API is ${__test.GITHUB_API} — it must be the releases/latest endpoint that carries tag_name`,
@@ -467,7 +467,7 @@ const distDir = resolve(root, '..', 'dist')
 // releases/ is the one git carries and jsDelivr serves. Either can be clobbered on
 // its own (a concurrent build truncates the dist copy first, then writes), so the
 // checks below look at whatever is there and say so when the two disagree.
-const PACK_NAME = /^artclaw-imagegen-(\d+)\.(\d+)\.(\d+)\.zip$/
+const PACK_NAME = /^agent-imagegen-(\d+)\.(\d+)\.(\d+)\.zip$/
 function packsIn(dir) {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
@@ -491,7 +491,7 @@ const zipPath = newest
     })()
   : ''
 
-const NO_PACK = 'no artclaw-imagegen-x.y.z.zip in ' + distDir + " or " + join(root, 'releases') + ' — build one with node scripts/release.mjs <version>'
+const NO_PACK = 'no agent-imagegen-x.y.z.zip in ' + distDir + " or " + join(root, 'releases') + ' — build one with node scripts/release.mjs <version>'
 
 // The two copies of one version must be the same file. A truncated dist (a build
 // killed mid-write, or two builds racing on one machine) is invisible until
@@ -752,7 +752,7 @@ await check('state: a disk round-trip keeps every conversation override', () => 
   assertEqual(Object.keys(back.sessions ?? {}), ['s-1'], 'the session survived the read')
   assertEqual(settingsOf(back, 's-1').policy, 'manual', 'the switch survived the read')
   assertEqual(settingsOf(back, 's-1').canvasId, 'board-1', 'the board survived the read')
-  rmSync(join(scratch, 'artclaw-imagegen', 'state.json'), { force: true })
+  rmSync(join(scratch, 'agent-imagegen', 'state.json'), { force: true })
   return '1 session'
 })
 
@@ -828,7 +828,7 @@ async function callOn(route, method, payload = {}, options = {}) {
   const res = fakeRes()
   const body = Buffer.from(JSON.stringify(payload ?? {}), 'utf8')
   const req = Readable.from(body.length ? [body] : [])
-  req.url = `/artclaw-imagegen/api/${method}${options.query ?? ''}`
+  req.url = `/agent-imagegen/api/${method}${options.query ?? ''}`
   req.method = options.method ?? 'POST'
   req.headers = { 'content-type': 'application/json', host: '127.0.0.1', 'content-length': String(body.length) }
   if (options.local !== false) req.headers['x-artclaw-local'] = '1'
@@ -845,7 +845,7 @@ async function callOn(route, method, payload = {}, options = {}) {
 
 function routeOf(index = 0) {
   const route = routes[index]
-  if (!route || route.path !== '/artclaw-imagegen/api') throw new Error('the /artclaw-imagegen/api route was never registered')
+  if (!route || route.path !== '/agent-imagegen/api') throw new Error('the /agent-imagegen/api route was never registered')
   return route
 }
 
@@ -1027,7 +1027,7 @@ await check('prompt: assembling it remembers the canvas handed to the agent', as
   await call('set', { session: id, patch: { platform: 'mori', policy: 'manual', canvasId: 'canvas-remembered' } })
   const text = sectionTextFor(id)
   assert(text.includes('canvas-remembered'), 'the prompt must name the pinned canvas')
-  const disk = readJson(join(scratch, 'artclaw-imagegen', 'state.json'))
+  const disk = readJson(join(scratch, 'agent-imagegen', 'state.json'))
   assertEqual(disk.sessions[id]?.agentCanvasId, 'canvas-remembered', 'the host must remember it for the poll')
   return 'remembered'
 })

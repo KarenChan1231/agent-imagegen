@@ -65,7 +65,7 @@
 ## 七、目录与版本约定
 
 ```
-artclaw-imagegen/
+agent-imagegen/
 ├── index.js client.js …        ← DSH 版（主线）
 ├── hosts/
 │   └── codex/                  ← Codex 版（独立打包、独立发版）

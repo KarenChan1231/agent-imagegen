@@ -1,4 +1,4 @@
-# Image strip
+# Agent Imagegen
 
 One pill under the composer. Hover it (or click) to open the panel, set a platform and its parameters, then ask for the image in the conversation — results come back into the chat and into "Recent".
 

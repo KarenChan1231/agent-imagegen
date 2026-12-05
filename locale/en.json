@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Image strip",
-    "description": "One strip under the composer that switches between artclaw and mori and presets each platform's native model, ratio, resolution, quality, channel and batch size.",
+    "title": "Agent Imagegen",
+    "description": "A floating image strip above the composer: it switches between the artclaw and mori generation platforms per conversation, presets each one's native model, ratio, resolution, quality, channel and batch size, and wires quoting, smart tools, returned images and local saving into the chat.",
     "detail": "docs/DETAIL.md"
   }
 }

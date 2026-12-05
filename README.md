@@ -1,4 +1,4 @@
-# artclaw-imagegen
+# Agent Imagegen
 
 **这是 DSH（DeepSeek Harness）插件。** 一条悬浮的生图控制条，在 `artclaw` 与 `mori` 两个生图平台之间按会话切换，把参数、报价、任务、返图、本地落盘接进对话。
 
@@ -22,23 +22,23 @@ test -d "$HOME/.workbuddy" && echo WorkBuddy  # Windows: test-path "$env:USERPRO
 ### 1. 取代码
 
 ```bash
-git clone https://github.com/KarenChan1231/artclaw-imagegen.git /path/to/artclaw-imagegen
+git clone https://github.com/KarenChan1231/agent-imagegen.git /path/to/agent-imagegen
 ```
 
-（没有 git 就下 Release 里的 `artclaw-imagegen-<version>.zip` 解压，效果一样。）
+（没有 git 就下 Release 里的 `agent-imagegen-<version>.zip` 解压，效果一样。）
 
 ### 2. 挂进 profile
 
 在 `<DSH_HOME>/profiles/<profile>/package.json` 的 dependencies 里加一行（Windows 路径用正斜杠）：
 
 ```json
-"@local/artclaw-imagegen": "file:/path/to/artclaw-imagegen"
+"@local/agent-imagegen": "file:/path/to/agent-imagegen"
 ```
 
 在**同一个 profile** 的 `cordis.patch.yml` 末尾加：
 
 ```yaml
-- insert: [{ id: artclaw-imagegen, name: '@local/artclaw-imagegen' }]
+- insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]
 ```
 
 ### 3. 接 MCP（插件不含 token，用户自己填）
@@ -49,7 +49,7 @@ git clone https://github.com/KarenChan1231/artclaw-imagegen.git /path/to/artclaw
 
 ```bash
 # 重启 DSH 后
-curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
+curl -s http://127.0.0.1:<port>/agent-imagegen/api/state | head -c 200
 ```
 
 返回 `403 forbidden` 也算成功——那说明路由在、只是没带宿主注入的本地头。返回 404 才是没装上。
@@ -127,7 +127,7 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 
 **发现版本要走两段，镜像只兜底**：先问 `api.github.com/.../releases/latest` 拿 `tag_name`（它最清楚发了哪一版；jsDelivr 的 `@latest` 实测曾滞后三个版本，把 0.12.4 当成最新，于是面板既不显示"有新版本"也不显示失败），再取那一版自己的 `@v<tag>/latest.json`（不可变路径，带 sha 与镜像列表）；最后才把 `@latest` / `@main` / raw 三个源全试一遍，**取版本号最大的那个**而不是第一个成功的——一个滞后的镜像返回 200 不该盖掉后面的新版本。`detail` 里逐源记 `host: version (ms)`，失败时面板会明说「检查更新失败 · network」并给「重试」，悬停能看到每个源各自的返回。检查和安装都带 `fresh`，不吃 6 小时缓存。
 
-安装包托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上：`.../gh/<owner>/<repo>@v<版本>/releases/artclaw-imagegen-<版本>.zip`。不能用分支引用——`@main` 的快照是发布前的树，新包在里面不存在，点更新会 404；tag 路径不可变，也没有缓存滞后。
+安装包托管在仓库的 `releases/` 目录，`latest.json` 的 `url` 钉在**版本 tag** 上：`.../gh/<owner>/<repo>@v<版本>/releases/agent-imagegen-<版本>.zip`。不能用分支引用——`@main` 的快照是发布前的树，新包在里面不存在，点更新会 404；tag 路径不可变，也没有缓存滞后。
 
 发版清单（四步，缺一步用户都收不到）：
 
@@ -135,7 +135,7 @@ curl -s http://127.0.0.1:<port>/artclaw-imagegen/api/state | head -c 200
 2. `git add -A && git commit -m "release v<version>"`。
 3. `git tag -a v<version> -m "v<version>"` —— **脚本不会替你打 tag**。
 4. `git push` **和** `git push origin v<version>` —— commit 推送不等于 tag 推送；tag 不推，`@latest` 不移动，用户会安静地看到上一版的 feed。
-5. `gh release create v<version> releases/artclaw-imagegen-<version>.zip` —— **这一步不能省**：`sources` 第一条是 `/releases/download/` 资产，没有资产它就是永久 404，而无代理的用户只有这一条能下。
+5. `gh release create v<version> releases/agent-imagegen-<version>.zip` —— **这一步不能省**：`sources` 第一条是 `/releases/download/` 资产，没有资产它就是永久 404，而无代理的用户只有这一条能下。
 
 ## 自测
 
@@ -157,14 +157,14 @@ node scripts/selftest.mjs --strict   # dist/ 里的包落后于工作树也算�
 同一个功能要给多个宿主时，**不需要多个仓库**——一个仓库用目录区分即可：
 
 ```
-artclaw-imagegen/
+agent-imagegen/
 ├── index.js client.js …   ← 根目录 = DSH 版（主线，功能最全）
 └── hosts/
     ├── codex/             ← Codex 版（Skill + hook + MCP，独立打包独立发版）
     └── workbuddy/         ← WorkBuddy 版（原生扩展 + 参数桥 + Skill，独立打包独立发版）
 ```
 
-**Codex 版就在本仓库的 [`hosts/codex/`](hosts/codex/)**：插件 ID `artclaw-imagegen@artclaw-local`，自带悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子；它**独立打包、独立发版**（`codex-v<version>` tag、`releases/codex/` 下的 zip、`latest-codex.json` feed），与 DSH 版不共享代码也不共享版本号。装法见 [`hosts/codex/README.md`](hosts/codex/README.md)——**本文下面「装」的步骤对 Codex 不适用**。
+**Codex 版就在本仓库的 [`hosts/codex/`](hosts/codex/)**：插件 ID `agent-imagegen@artclaw-local`，自带悬浮胶囊、Skill、`artclaw-controls` MCP 与两条钩子；它**独立打包、独立发版**（`codex-v<version>` tag、`releases/codex/` 下的 zip、`latest-codex.json` feed），与 DSH 版不共享代码也不共享版本号。装法见 [`hosts/codex/README.md`](hosts/codex/README.md)——**本文下面「装」的步骤对 Codex 不适用**。
 
 **WorkBuddy 版在 [`hosts/workbuddy/`](hosts/workbuddy/)**：宿主原生扩展（`extension/`）+ 参数桥服务 + Skill，`workbuddy-v<version>` tag、`releases/workbuddy/` 下的 zip、根目录 `latest-workbuddy.json` feed。它把 DSH 的口径对齐了过来：三档策略、长任务闸门、智能工具流程、审美风格**单选 1 个**、更新链路四条契约，但它**不复制** `index.js` / `client.js`，也不使用任何 cordis 服务名。装法见 [`hosts/workbuddy/README.md`](hosts/workbuddy/README.md)。
 

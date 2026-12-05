@@ -9,7 +9,7 @@
  *    image shows up immediately instead of after the whole batch.
  */
 window.__ModuleLoader__.load({
-  id: '@local/artclaw-imagegen',
+  id: '@local/agent-imagegen',
 
   factory(require) {
     const React = require('react')
@@ -70,7 +70,7 @@ window.__ModuleLoader__.load({
       createPortal = null
     }
 
-    const NS = 'artclaw-imagegen'
+    const NS = 'agent-imagegen'
 
     const DICT_ZH = {
       'bar.label': 'artclaw 生图',
@@ -867,16 +867,16 @@ window.__ModuleLoader__.load({
 
     function endpoint(method) {
       try {
-        return new URL(`artclaw-imagegen/api/${method}`, BASE).href
+        return new URL(`agent-imagegen/api/${method}`, BASE).href
       } catch {
-        return `artclaw-imagegen/api/${method}`
+        return `agent-imagegen/api/${method}`
       }
     }
 
     function imageSrc(file) {
       if (typeof file !== 'string' || file === '') return ''
       try {
-        const url = new URL('artclaw-imagegen/api/img', BASE)
+        const url = new URL('agent-imagegen/api/img', BASE)
         url.searchParams.set('f', file)
         return url.href
       } catch {
@@ -888,7 +888,7 @@ window.__ModuleLoader__.load({
       if (typeof assetId !== 'string' || assetId === '') return ''
       if (typeof canvasId !== 'string' || canvasId === '') return ''
       try {
-        const url = new URL('artclaw-imagegen/api/preview', BASE)
+        const url = new URL('agent-imagegen/api/preview', BASE)
         url.searchParams.set('canvas', canvasId)
         url.searchParams.set('asset', assetId)
         return url.href
@@ -903,7 +903,7 @@ window.__ModuleLoader__.load({
     function stylePreviewSrc(styleId) {
       if (typeof styleId !== 'string' || styleId === '') return ''
       try {
-        const url = new URL('artclaw-imagegen/api/style/preview', BASE)
+        const url = new URL('agent-imagegen/api/style/preview', BASE)
         url.searchParams.set('style', styleId)
         return url.href
       } catch {
@@ -1202,7 +1202,7 @@ window.__ModuleLoader__.load({
       const [toolCat, setToolCat] = useState('')
       const [toolFav, setToolFav] = useState(() => {
         try {
-          const raw = window.localStorage.getItem('artclaw-imagegen/fav-tools')
+          const raw = window.localStorage.getItem('agent-imagegen/fav-tools')
           const list = raw ? JSON.parse(raw) : []
           return Array.isArray(list) ? list.filter((id) => typeof id === 'string' && id !== '') : []
         } catch {
@@ -1213,7 +1213,7 @@ window.__ModuleLoader__.load({
         setToolFav((current) => {
           const next = current.includes(id) ? current.filter((row) => row !== id) : current.concat(id)
           try {
-            window.localStorage.setItem('artclaw-imagegen/fav-tools', JSON.stringify(next))
+            window.localStorage.setItem('agent-imagegen/fav-tools', JSON.stringify(next))
           } catch {
             /* storage is best-effort */
           }
@@ -3576,11 +3576,11 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => {
           const style = document.createElement('style')
-          style.setAttribute('data-artclaw-imagegen', '')
+          style.setAttribute('data-agent-imagegen', '')
           style.textContent = CSS
           document.head.appendChild(style)
           return () => style.remove()
-        }, 'artclaw-imagegen styles')
+        }, 'agent-imagegen styles')
 
         ctx.effect(() => {
           const locale = ctx.get('locale')
@@ -3605,7 +3605,7 @@ window.__ModuleLoader__.load({
               }
             }
           }
-        }, 'artclaw-imagegen locale')
+        }, 'agent-imagegen locale')
 
         ctx.effect(() => {
           const theme = ctx.get('theme')
@@ -3634,7 +3634,7 @@ window.__ModuleLoader__.load({
               /* ignore */
             }
           }
-        }, 'artclaw-imagegen theme')
+        }, 'agent-imagegen theme')
 
         // Hand one composed sentence to the shell; the wording is the panel's
         // business (i18n lives here), the transport is the host's.
@@ -3711,14 +3711,14 @@ window.__ModuleLoader__.load({
         }
 
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register(
-          { name: 'conversation.composer.dock', id: 'artclaw-imagegen', order: 3, locale: NS },
+          { name: 'conversation.composer.dock', id: 'agent-imagegen', order: 3, locale: NS },
           (slotProps) => h(ArtclawBar, { ...(slotProps || {}), onHandoff: handoff }),
         ))
 
         // Root-scoped surface so the strip is reachable on the hero screen too,
         // before any session (and therefore any composer dock) exists.
         ctx.slots.inject('shell.overlay', () => ctx.slots.register(
-          { name: 'shell.overlay', id: 'artclaw-imagegen-hero', order: 60, locale: NS },
+          { name: 'shell.overlay', id: 'agent-imagegen-hero', order: 60, locale: NS },
           HeroMount,
         ))
       },

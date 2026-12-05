@@ -1,14 +1,14 @@
 {
-  "version": "0.15.1",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.1/artclaw-imagegen-0.15.1.zip",
+  "version": "0.16.0",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.0/agent-imagegen-0.16.0.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/v0.15.1/artclaw-imagegen-0.15.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@v0.15.1/releases/artclaw-imagegen-0.15.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/v0.15.1/releases/artclaw-imagegen-0.15.1.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.0/agent-imagegen-0.16.0.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.16.0/releases/agent-imagegen-0.16.0.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.16.0/releases/agent-imagegen-0.16.0.zip"
   ],
-  "sha256": "c78abfcfc4ec07741e88f41ff6447ea7210a17c2647b3ba01ab3aa3249c0b4b4",
-  "size": 144224,
-  "publishedAt": "2026-12-04T15:49:20.331Z",
-  "notes": "智能工具和审美风格都改成**默认不用**，而不是\"有就该用\"。\n\n三处措辞换向：\n\n- 智能工具小标题从「**命中就该用**」改成「**它更省事时才用，不是默认走这条路**」，并把它自己的代价摆到最前面（模型/比例/分辨率/张数在 `prepare` 时锁死、带识别的多一步付费与等待、你的描述会被它的 prompt 骨架改写），第一句就是「**先自问：普通生成能不能做？能就别动工具**」。一次任务一个工具都不用，写明是正常结果。\n- 工具索引表的标题从「22 个工具怎么选」改成「**22 个工具各自要什么（查表用的，不是任务清单）**」，末尾加一句「别拿它当任务清单对着找活干」。\n- 风格规则第一条从「按图算」扩成「**按图算；不带是常态**」，补上「**说不出名字的观感就不带**——多数任务整轮不带风格，这不是没判断力」。\n\n侧边说明（中英）同步补一句：不用风格、也不用智能工具，是常态。",
+  "sha256": "c9303f9b231ea38e0e4afe09258ed18f78c25eddc3bf9a0306ae41bf44a47a6f",
+  "size": 144378,
+  "publishedAt": "2026-12-05T06:55:11.204Z",
+  "notes": "插件改名为 **Agent Imagegen**（`agent-imagegen`），不再叫 artclaw-imagegen。\n\n名字原来把平台名焊进了插件名，但它内部支持两个 MCP（`artclaw` 与 `mori`），以后还可能更多；而近期的开发几乎都在 mori 上。所以插件名只描述它做什么，不描述它连谁。\n\n## 这次改名动到了什么\n\n- 包名：`@local/artclaw-imagegen` → `@local/agent-imagegen`\n- 插件 id / cordis patch：`artclaw-imagegen` → `agent-imagegen`\n- 路由前缀：`/artclaw-imagegen/api` → `/agent-imagegen/api`\n- 状态与暂存目录：`~/.dsh/artclaw-imagegen/` → `~/.dsh/agent-imagegen/`\n- Agent 产出目录、GitHub 仓库、README 与 docs 里的全部自指\n- 显示名：`生图控制条` / `Image strip` → 统一为 `Agent Imagegen`（描述仍说明它是一条悬浮生图控制条，否则光看名字不知道是什么）\n- 发行包：`agent-imagegen-<version>.zip`\n\nCSS 类名前缀 `aci-` 保留不动 —— 那是内部选择器，不是插件标识，改它只会把 583 行样式和 DOM 一起搅动，收益为零。\n\n## 升级到 0.16.0 需要改两处（否则插件直接消失）\n\n已经装过旧版的话，profile 里的两个标识变了：\n\n`<DSH_HOME>/profiles/<profile>/package.json`：\n\n```json\n\"@local/agent-imagegen\": \"file:<新路径>/agent-imagegen\"\n```\n\n同一个 profile 的 `cordis.patch.yml`：\n\n```yaml\n- insert: [{ id: agent-imagegen, name: '@local/agent-imagegen' }]\n```\n\n改完重启 DSH。旧的 `~/.dsh/artclaw-imagegen/state.json`（会话 id、下载目录）不会自动迁移 —— 想保留就手动改目录名，不保留就让它重新生成。\n\n## 功能\n\n与 0.15.1 行为完全一致，没有功能改动。这次只有名字。\n\n（`hosts/codex/` 与 `hosts/workbuddy/` 仍然是 `artclaw-imagegen` 的名字，各自独立发版，不在本次改动范围内。）",
   "minDsh": ""
 }

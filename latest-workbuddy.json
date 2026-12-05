@@ -1,11 +1,11 @@
 {
   "version": "0.1.5",
   "tag": "workbuddy-v0.1.5",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip"
   ],
   "sha256": "a379563bee11ab42cc7f5756c85b2e98607d3ed6ce4db316baa17ae1b11f46e5",
   "size": 351721,

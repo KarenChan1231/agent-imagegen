@@ -1,10 +1,10 @@
 {
   "version": "0.7.3",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip"
   ],
   "sha256": "7ce70027ac64a65b376102a9f3129d4a213d35cd48cc446419ff578e639e6f6d",
   "size": 723902,
