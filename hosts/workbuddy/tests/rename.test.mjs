@@ -34,13 +34,11 @@ test('新身份：插件 id / 显示名是 agent-imagegen，npm 包名冻结为�
   assert.equal(JSON.parse(read('skills/agent-imagegen/assets/extension/extension.json')).name, 'Agent Imagegen')
 })
 
-test('skill 目录已改名，旧路径只留 hook 转发 shim', () => {
+test('skill 目录只剩新名，包内没有旧目录', () => {
   assert.ok(existsSync(join(H, 'skills', 'agent-imagegen', 'SKILL.md')))
-  const shim = join(H, 'skills', 'artclaw-imagegen', 'scripts', 'inject-prompt.cmd')
-  assert.ok(existsSync(shim), '旧 skill 路径必须有 hook shim')
-  assert.match(readFileSync(shim, 'utf8'), /agent-imagegen/)
-  // The shim must not drag a second copy of the whole skill into the pack.
-  assert.ok(!existsSync(join(H, 'skills', 'artclaw-imagegen', 'SKILL.md')))
+  // 0.2.1 removed the forwarding shim: the pack must not carry a second skill
+  // directory under the old name, not even a single file.
+  assert.ok(!existsSync(join(H, 'skills', 'artclaw-imagegen')), '旧 skill 目录必须整棵移除')
 })
 
 test('hook 模板指向新路径，安装过滤同时清新旧名', () => {
@@ -84,10 +82,10 @@ test('发布脚本同时产出新旧两个 zip 名，字节相同', () => {
   assert.ok(feed.sources.every((u) => u.includes('artclaw-imagegen-workbuddy-0.2.0.zip')))
 })
 
-test('安装器写入旧 hook shim，保证原地更新后注入不中断', () => {
+test('安装器不再写入旧 hook 转发 shim', () => {
   const src = read('extension/lib/update.mjs')
-  assert.match(src, /artclaw-imagegen', 'scripts', 'inject-prompt\.cmd'/)
-  assert.match(src, /copyFileSync\(legacyShim/)
+  assert.doesNotMatch(src, /legacyShim/)
+  assert.doesNotMatch(src, /'skills', 'artclaw-imagegen'/)
 })
 
 test('状态与面板参数读旧目录回退', () => {

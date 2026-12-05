@@ -1,14 +1,14 @@
 {
-  "version": "0.2.0",
-  "tag": "workbuddy-v0.2.0",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.0/artclaw-imagegen-workbuddy-0.2.0.zip",
+  "version": "0.2.1",
+  "tag": "workbuddy-v0.2.1",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.1/artclaw-imagegen-workbuddy-0.2.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.0/artclaw-imagegen-workbuddy-0.2.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.2.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.2.0/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.0.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.1/artclaw-imagegen-workbuddy-0.2.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.2.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.2.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.1.zip"
   ],
-  "sha256": "fbaad7cc98d6823ab27a9ce1df4749208f1ab7315757e20277cba936f934959f",
-  "size": 347194,
-  "publishedAt": "2026-12-05T07:24:13.861Z",
-  "notes": "WorkBuddy v0.2.0：随 DSH 主线更名为 Agent Imagegen（agent-imagegen）——extension id、显示名、skill 目录、仓库 URL 全改新名；npm 包名 / feed 三源 / zip 资产名 / workbuddy-v tag 冻结为 0.1.x 更新兼容契约；磁盘状态读旧目录回退、旧 hook 路径转发 shim，本机已装参数与注入不中断；新增 9 条改名断言，自测 61/61。"
+  "sha256": "5ddf56e296f39150a6d1f5b831bf9076bac87f87997bd893c710060fb2942603",
+  "size": 346652,
+  "publishedAt": "2026-12-05T07:38:19.543Z",
+  "notes": "WorkBuddy v0.2.1：`skills/artclaw-imagegen/` 整棵移除、包里不再带 hook 转发 shim —— 旧名兼容从四处减到三处（npm 包名 / feed 三源与 zip 名 / 状态回退保持不变）。0.1.x 就地升级的用户重跑一次安装步骤把 hook 重写到 agent-imagegen；不重跑则旧 hook 找不到脚本、提示词注入静默停止。自测 61/61，其中两条断言改为「包内没有旧 skill 目录」「安装器不再写 shim」。"
 }

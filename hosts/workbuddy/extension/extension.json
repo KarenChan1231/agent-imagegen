@@ -1,7 +1,7 @@
 {
   "id": "agent-imagegen",
   "name": "Agent Imagegen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agent Imagegen（agent-imagegen）WorkBuddy 宿主版的常驻悬浮生图控制条。面板由 Agent 通过 MCP 刷新的本地快照驱动，不直接扣积分。",
   "ui": {
     "entry": {

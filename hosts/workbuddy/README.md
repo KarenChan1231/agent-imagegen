@@ -17,7 +17,7 @@
 
 - **npm 包名**仍是 `@local/artclaw-imagegen-workbuddy`——0.1.x 更新器的 `defaultInstall` 硬校验这个字符串。用户可见身份由 extension id（`agent-imagegen`）与显示名（Agent Imagegen）承担。
 - **feed 三源与 zip 资产名**仍是 `KarenChan1231/artclaw-imagegen` + `artclaw-imagegen-workbuddy-<v>.zip`——旧版更新器硬校验这三个字符串，GitHub 会把旧仓库 301 到新仓库。同一版本也发布字节相同的 `agent-imagegen-workbuddy-<v>.zip` 供新装/手动下载。
-- **hook 旧路径** `~/.workbuddy/skills/artclaw-imagegen/scripts/inject-prompt.cmd` 留一个转发 shim；`~/.workbuddy/settings.json` 里写死旧路径的 hook 不必手改也能继续注入。
+- **hook 旧路径不再保留**（0.2.1 起）：`~/.workbuddy/skills/artclaw-imagegen/` 整棵目录已移除，包里也不再带转发 shim。0.1.x 就地升级的用户重跑一次下面「装法」里的安装步骤，hook 会被重写到 `agent-imagegen` 新路径；不重跑的话旧 hook 找不到脚本，提示词注入会静默停止。
 - **状态与面板参数**：新代码优先读 `agent-imagegen/`，文件不存在时回退读旧的 `artclaw-imagegen/`，首次写入迁到新路径。本机已选的画布、下载目录、风格不会因改名丢失。
 - **协议标识不动**：MCP 平台名 `artclaw` / `mori`、`mcp__ArtClaw__*`、`aci-` CSS 前缀、bridge token 与端口都不是插件身份，保持原样。
 

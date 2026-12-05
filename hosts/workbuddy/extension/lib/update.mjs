@@ -302,15 +302,11 @@ export function installPack(packRoot, layout, version) {
   const savedSkill = readBridgeConfig(layout.skillRoot)
   if (!copyTree(ext, layout.extensionRoot)) throw new Error('pack missing extension/')
   if (existsSync(skill)) copyTree(skill, layout.skillRoot)
-  // Rename bridge: a 0.1.x settings.json pins the hook to the OLD skill path.
-  // Drop a one-file forwarding shim there so prompt injection survives the
-  // in-place update without asking the user to rewrite their hook by hand.
-  const legacyShim = join(packRoot, 'skills', 'artclaw-imagegen', 'scripts', 'inject-prompt.cmd')
-  if (existsSync(legacyShim) && layout.skillRoot) {
-    const legacyDir = join(resolve(layout.skillRoot, '..'), 'artclaw-imagegen', 'scripts')
-    mkdirSync(legacyDir, { recursive: true })
-    copyFileSync(legacyShim, join(legacyDir, 'inject-prompt.cmd'))
-  }
+  // No compatibility shim since 0.2.1: the old skills/artclaw-imagegen/ tree is
+  // gone from the pack, so an in-place update no longer plants a forwarding
+  // launcher under the legacy path. A 0.1.x settings.json that still pins the
+  // hook to that path has to be rewritten once by install.ps1; until then the
+  // old hook finds no script and prompt injection stays off.
   writeBridgeConfig(layout.extensionRoot, savedExt)
   writeBridgeConfig(layout.skillRoot, savedSkill)
   mkdirSync(layout.extensionRoot, { recursive: true })
