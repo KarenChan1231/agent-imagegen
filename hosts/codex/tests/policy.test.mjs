@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {policyText,UPSTREAM} from '../skills/artclaw-imagegen/scripts/lib/policy.mjs'
-import {normalize} from '../skills/artclaw-imagegen/scripts/lib/host.mjs'
-import {moriSettings} from '../skills/artclaw-imagegen/scripts/lib/providers.mjs'
+import {policyText,UPSTREAM} from '../skills/agent-imagegen/scripts/lib/policy.mjs'
+import {normalize} from '../skills/agent-imagegen/scripts/lib/host.mjs'
+import {moriSettings} from '../skills/agent-imagegen/scripts/lib/providers.mjs'
 import {hookOutput} from '../hooks/prompt.mjs'
 
 const base={platform:'artclaw',policy:'manual',model:'gemini-3.1-flash-image',ratio:'9:16',resolution:'4k',mode:'speed',quality:'high',count:2,maxEstimatedCost:77}
@@ -30,8 +30,10 @@ test('两平台的运行时指令包含相应协议，且面板改动从不构�
     assert.match(mori,/mori-run:<canvasId>:<runId>/)
     assert.match(mori,/一次只能用 1 个风格/)
     if(policy==='auto'){
-      assert.match(mori,/哑光磨砂质感.*复古胶片颗粒/)
+      assert.match(mori,/libraryStyleOverride: null/)
       assert.match(mori,/mori_list_library_styles.*真实 ID/)
+      assert.match(mori,/mori_list_smart_tools.*mori_get_smart_tool[\s\S]*长任务在第一次付费动作前/)
+      assert.doesNotMatch(mori,/产品外观发散|阶段：①|命中就该用|run 才付费/)
     }else{
       assert.match(mori,/手动模式只用面板选择.*面板未选时使用平台默认观感/)
       assert.doesNotMatch(mori,/mori_list_library_styles/)
@@ -43,7 +45,7 @@ test('两平台的运行时指令包含相应协议，且面板改动从不构�
   }
   assert.equal(UPSTREAM.version,'0.10.0')
   const styled=policyText({...base,platform:'mori',libraryStyleIds:['style-example']},{artclaw:true,mori:true})
-  assert.match(styled,/style-example.*只使用面板选择/);assert.match(styled,/顶层 libraryStyleIds/);assert.match(styled,/不偷偷去掉风格/)
+  assert.match(styled,/style-example/);assert.match(styled,/手动模式只用面板选择/);assert.match(styled,/顶层 libraryStyleIds/);assert.match(styled,/不偷偷去掉风格/)
 })
 test('全局平台切换保留各自原生参数，质量档按 Mori 模型约束',()=>{
   let state=normalize({platform:'mori'},base)

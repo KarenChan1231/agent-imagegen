@@ -4,7 +4,7 @@
     "artclaw-controls": {
       "type": "stdio",
       "command": "node",
-      "args": ["${PLUGIN_ROOT}/skills/artclaw-imagegen/scripts/mcp-server.mjs"],
+      "args": ["${PLUGIN_ROOT}/skills/agent-imagegen/scripts/mcp-server.mjs"],
       "cwd": "${PLUGIN_ROOT}"
     }
   }

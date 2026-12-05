@@ -2,7 +2,7 @@ ArtClaw / Mori Codex adaptation 0.6.0
 
 This local adaptation derives model capabilities, control-strip behavior and
 prompt policy from the user-provided DSH ArtClaw Imagegen plugin and:
-https://github.com/KarenChan1231/artclaw-imagegen
+https://github.com/KarenChan1231/agent-imagegen
 DSH version 0.10.0, commit 630098329187dbfcdecae14274f4d24067ef06fc.
 Native UI and aesthetic styles updated against DSH 0.12.9,
 commit 59e04e73018aa31f82e21712d1b206db5772bec5.

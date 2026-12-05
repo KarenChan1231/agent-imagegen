@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { spawn, execFile } from 'node:child_process'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { promisify } from 'node:util'
-import { writeJson } from '../skills/artclaw-imagegen/scripts/lib/storage.mjs'
+import { writeJson } from '../skills/agent-imagegen/scripts/lib/storage.mjs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 test('并行打开复用一个后台和唯一全局参数，不再创建聊天方案', { timeout: 15000 }, async () => {
   const data = mkdtempSync(join(tmpdir(), 'artclaw-bridge-'))
   const run = session => new Promise((resolveDone, reject) => {
-    const child = spawn(process.execPath, [resolve('skills/artclaw-imagegen/scripts/bridge.mjs'), 'open', '--session', session, '--mcp-ready'], {
+    const child = spawn(process.execPath, [resolve('skills/agent-imagegen/scripts/bridge.mjs'), 'open', '--session', session, '--mcp-ready'], {
       windowsHide: true, env: { ...process.env, ARTCLAW_CODEX_DATA: data },
     })
     let stdout = ''
@@ -33,7 +33,7 @@ test('并行打开复用一个后台和唯一全局参数，不再创建聊天�
 test('重启后恢复全局参数和余额校准时间', { timeout: 15000 }, async () => {
   const data = mkdtempSync(join(tmpdir(), 'artclaw-restart-'))
   const run = (command, input = {}) => new Promise((resolveDone, reject) => {
-    const child = spawn(process.execPath, [resolve('skills/artclaw-imagegen/scripts/bridge.mjs'), command, '--session', 'persistent-chat', '--payload-b64', Buffer.from(JSON.stringify(input)).toString('base64')], {
+    const child = spawn(process.execPath, [resolve('skills/agent-imagegen/scripts/bridge.mjs'), command, '--session', 'persistent-chat', '--payload-b64', Buffer.from(JSON.stringify(input)).toString('base64')], {
       windowsHide: true, env: { ...process.env, ARTCLAW_CODEX_DATA: data },
     })
     let stdout = ''
@@ -63,7 +63,7 @@ test('精简读参只读本地文件，不启动后台、不登记聊天，也�
   const data = mkdtempSync(join(tmpdir(), 'artclaw-compact-'))
   const state = { policy: 'manual', model: 'gemini-3.1-flash-image', mode: 'speed', ratio: '1:1', resolution: '1k', count: 1, maxEstimatedCost: 200, sessions: { 'other-thread': { privateMarker: 'must-stay-local' } } }
   writeJson(join(data, 'state.json'), state)
-  const run = async () => (await promisify(execFile)(process.execPath, [resolve('skills/artclaw-imagegen/scripts/bridge.mjs'), 'context', '--compact', '--mcp-ready', '--session', 'compact-thread'], { windowsHide: true, env: { ...process.env, ARTCLAW_CODEX_DATA: data } })).stdout
+  const run = async () => (await promisify(execFile)(process.execPath, [resolve('skills/agent-imagegen/scripts/bridge.mjs'), 'context', '--compact', '--mcp-ready', '--session', 'compact-thread'], { windowsHide: true, env: { ...process.env, ARTCLAW_CODEX_DATA: data } })).stdout
   const first = await run()
   const value = JSON.parse(first)
   assert.equal(value.state.ratio, '1:1')

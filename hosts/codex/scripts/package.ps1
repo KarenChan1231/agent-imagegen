@@ -1,13 +1,13 @@
-﻿param([string]$OutputFile)
+param([string]$OutputFile)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $projectRoot 'dist'
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
-if (-not $OutputFile) { $version = (Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json).version; $OutputFile = Join-Path $dist "artclaw-imagegen-codex-$version.zip" }
+if (-not $OutputFile) { $version = (Get-Content -LiteralPath (Join-Path $projectRoot 'package.json') -Raw | ConvertFrom-Json).version; $OutputFile = Join-Path $dist "agent-imagegen-codex-$version.zip" }
 if (Test-Path -LiteralPath $OutputFile) { throw "文件已存在，未覆盖：$OutputFile" }
 $staging = Join-Path $dist ('package-' + [guid]::NewGuid().ToString('N'))
-$bundle = Join-Path $staging 'artclaw-imagegen'
-New-Item -ItemType Directory -Path (Join-Path $bundle 'skills\artclaw-imagegen') -Force | Out-Null
+$bundle = Join-Path $staging 'agent-imagegen'
+New-Item -ItemType Directory -Path (Join-Path $bundle 'skills\agent-imagegen') -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $bundle 'scripts') -Force | Out-Null
 foreach ($entry in @('.codex-plugin','assets','hooks','.mcp.json','README.md','LICENSE','NOTICE')) {
     Copy-Item -LiteralPath (Join-Path $projectRoot $entry) -Destination $bundle -Recurse
@@ -16,7 +16,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination (Joi
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'local-marketplace.json') -Destination (Join-Path $bundle 'scripts')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'verify-host.mjs') -Destination (Join-Path $bundle 'scripts')
 foreach ($entry in @('SKILL.md','agents','scripts','assets','references')) {
-    Copy-Item -LiteralPath (Join-Path $projectRoot "skills\artclaw-imagegen\$entry") -Destination (Join-Path $bundle 'skills\artclaw-imagegen') -Recurse
+    Copy-Item -LiteralPath (Join-Path $projectRoot "skills\agent-imagegen\$entry") -Destination (Join-Path $bundle 'skills\agent-imagegen') -Recurse
 }
 New-Item -ItemType Directory -Path (Join-Path $bundle 'hosts\codex') -Force | Out-Null
 foreach ($file in @('README.md','GUIDE.md')) {

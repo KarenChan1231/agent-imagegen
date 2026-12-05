@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { writeJson } from '../skills/artclaw-imagegen/scripts/lib/storage.mjs'
+import { writeJson } from '../skills/agent-imagegen/scripts/lib/storage.mjs'
 
 function run(executable, args, env) {
   return new Promise((resolveDone, reject) => {
@@ -21,8 +21,8 @@ function run(executable, args, env) {
 test('原生悬浮面板：模型、胶囊摘要、积分、自动锁定和参数保存', { skip: process.platform !== 'win32', timeout: 20000 }, async () => {
   const data = mkdtempSync(join(tmpdir(), 'artclaw-native-'))
   const env = { ...process.env, ARTCLAW_CODEX_DATA: data, ARTCLAW_MORI_OFFLINE:'1' }
-  const bridge = resolve('skills/artclaw-imagegen/scripts/bridge.mjs')
-  const executable = resolve('skills/artclaw-imagegen/assets/native/ArtClawFloating.exe')
+  const bridge = resolve('skills/agent-imagegen/scripts/bridge.mjs')
+  const executable = resolve('skills/agent-imagegen/assets/native/ArtClawFloating.exe')
   try {
     writeJson(join(data, 'state.json'), { policy: 'off', model: 'gemini-3.1-flash-image', mode: 'speed', ratio: 'auto', resolution: 'auto', count: 1, maxEstimatedCost: 200, sessions: { 'legacy-profile': { policy: 'manual', ratio: '1:1' } } })
     writeJson(join(data, 'profile.json'), { profile: 'legacy-profile' })

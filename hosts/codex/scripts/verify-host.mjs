@@ -20,9 +20,9 @@ export async function verifyHost({marketplacePath,cwd=process.cwd(),installed=tr
   })
   function request(method,params){return new Promise((resolveResult,reject)=>{const id=++sequence;pending.set(id,{resolve:resolveResult,reject});child.stdin.write(JSON.stringify({id,method,params})+'\n')})}
   try {
-    await request('initialize',{clientInfo:{name:'artclaw_host_verification',version:'0.7.3'},capabilities:{experimentalApi:true}})
+    await request('initialize',{clientInfo:{name:'artclaw_host_verification',version:'0.7.5'},capabilities:{experimentalApi:true}})
     child.stdin.write(JSON.stringify({method:'initialized',params:{}})+'\n')
-    const {plugin}=await request('plugin/read',{pluginName:'artclaw-imagegen',marketplacePath:resolve(marketplacePath)})
+    const {plugin}=await request('plugin/read',{pluginName:'agent-imagegen',marketplacePath:resolve(marketplacePath)})
     const required=['sessionStart','userPromptSubmit']
     for(const event of required)if(!plugin.hooks?.some(hook=>hook.eventName===event))throw Error(`Codex did not discover ArtClaw ${event}; check package manifest compatibility`)
     if(!plugin.mcpServers?.includes('artclaw-controls'))throw Error('Codex rejected the ArtClaw MCP server configuration')

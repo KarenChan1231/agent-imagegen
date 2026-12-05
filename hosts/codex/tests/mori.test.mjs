@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {createMori,conditionMatches,formFields,validateForm} from '../skills/artclaw-imagegen/scripts/lib/mori.mjs'
-import {prepareMori,stageMori,approveMoriPipeline} from '../skills/artclaw-imagegen/scripts/lib/mori-generation.mjs'
+import {createMori,conditionMatches,formFields,validateForm} from '../skills/agent-imagegen/scripts/lib/mori.mjs'
+import {prepareMori,stageMori,approveMoriPipeline,reserveMoriAnalysis} from '../skills/agent-imagegen/scripts/lib/mori-generation.mjs'
 
 const state={platform:'mori',policy:'manual',model:'gemini-3.1-flash-image',ratio:'1:1',resolution:'2k',quality:'high',count:1,maxEstimatedCost:100,canvasId:'canvas-a'}
 const input={session:'real-thread',prompt:'A product concept'}
@@ -81,7 +81,7 @@ test('审美风格只传生成顶层，保持准备时快照，不污染报价�
   assert.equal(calls.filter(call=>call.name==='mori_list_library_styles').length,1)
   assert.deepEqual(Object.keys(calls.find(call=>call.name==='mori_quote_image').arguments),['settings'])
 })
-test('只有自动模式且面板未选时才能为本轮选择一个风格',()=>{
+test('自动模式每个请求可继承、省略或替换一个风格，手动以面板为准',()=>{
   const quote={totalPoints:1.5}
   const chosen=['matte'], automatic={...state,policy:'auto'}
   const dir=fresh(),plan=prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},automatic,quote)
@@ -89,14 +89,42 @@ test('只有自动模式且面板未选时才能为本轮选择一个风格',()=
   assert.deepEqual(stageMori(dir,submit,automatic).submitRequest.libraryStyleIds,chosen)
   assert.throws(()=>prepareMori(dir,{...input,requestId:plan.requestId,additionalLibraryStyleIds:['other']},automatic,quote),/同一 requestId/)
   assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:['matte','film-grain']},automatic,quote),/一次只能用 1 个风格/)
-  for (const mode of [state,automatic]) {
-    assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},{...mode,libraryStyleIds:['panel']},quote),/一次只能用 1 个风格/)
+  const panel={...automatic,libraryStyleIds:['panel']}
+  for (const [override, expected] of [[undefined,['panel']], [null,undefined], ['other',['other']]]) {
+    const attempt=prepareMori(dir,{...input,libraryStyleOverride:override},panel,quote)
+    const later={...panel,libraryStyleIds:['later']}
+    const first=stageMori(dir,{...submit,requestId:attempt.requestId},later).submitRequest
+    assert.deepEqual(first.libraryStyleIds,expected)
+    if(expected===undefined)assert.equal(Object.hasOwn(first,'libraryStyleIds'),false)
+    const retry=stageMori(dir,{...submit,requestId:attempt.requestId,canvas:{revision:4},revisionConflict:true},later)
+    assert.deepEqual(retry.submitRequest.libraryStyleIds,expected)
   }
+  assert.deepEqual(prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},panel,quote).libraryStyleIds,chosen)
+  assert.deepEqual(prepareMori(dir,{...input,additionalLibraryStyleIds:[]},panel,quote).libraryStyleIds,['panel'])
+  assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen,libraryStyleOverride:'second'},panel,quote),/只用一个字段/)
   assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:chosen},state,quote),/手动模式请在面板选择风格/)
+  assert.throws(()=>prepareMori(dir,{...input,libraryStyleOverride:null},{...state,libraryStyleIds:['panel']},quote),/手动模式/)
+  assert.throws(()=>prepareMori(dir,{...input,libraryStyleOverride:'other'},{...state,libraryStyleIds:['panel']},quote),/手动模式/)
+  assert.throws(()=>prepareMori(dir,{...input,libraryStyleOverride:['one','two']},panel,quote),/真实的单个 Mori 风格 ID/)
   assert.throws(()=>prepareMori(dir,{...input,additionalLibraryStyleIds:[' ']},automatic,quote),/ID 数组/)
-  assert.throws(()=>prepareMori(dir,{...input,arguments:{libraryStyleIds:chosen}},automatic,quote),/additionalLibraryStyleIds/)
+  assert.throws(()=>prepareMori(dir,{...input,arguments:{libraryStyleIds:chosen}},automatic,quote),/libraryStyleOverride/)
   const manual=prepareMori(dir,input,state,quote)
   assert.equal(stageMori(dir,{...submit,requestId:manual.requestId},state).submitRequest.libraryStyleIds,undefined)
+})
+test('Mori 付费识别先核对阶段和已批准上限，再与生成共用预算',()=>{
+  const dir=fresh(),taskId='mori-analysis-task',session=input.session
+  const analysis={session,taskId,stage:0,requestId:'analysis-test-key',maxCost:2}
+  assert.throws(()=>reserveMoriAnalysis(dir,analysis,state),/先取得用户审核/)
+  approveMoriPipeline(dir,{session,taskId,mode:'each'})
+  assert.throws(()=>reserveMoriAnalysis(dir,analysis,state),/明确批准的积分上限/)
+  assert.equal(existsSync(join(dir,'budgets.json')),false)
+  approveMoriPipeline(dir,{session,taskId,mode:'each',limit:3})
+  assert.throws(()=>reserveMoriAnalysis(dir,{...analysis,stage:1},state),/先取得用户审核/)
+  assert.throws(()=>reserveMoriAnalysis(dir,{...analysis,maxCost:4},state),/超出本轮预算/)
+  assert.equal(reserveMoriAnalysis(dir,analysis,state).committed,2)
+  assert.equal(reserveMoriAnalysis(dir,analysis,state).reused,true)
+  const plan=prepareMori(dir,{...input,taskId,stageCount:2},state,{totalPoints:1.5})
+  assert.throws(()=>stageMori(dir,{session,requestId:plan.requestId,canvas:{revision:2}},state),/超出本轮预算/)
 })
 test('旧版多风格计划不能绕过单选上限或预留预算',()=>{
   const dir=fresh(),plan=prepareMori(dir,input,state,{totalPoints:1.5})

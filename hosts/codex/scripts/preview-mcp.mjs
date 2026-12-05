@@ -7,11 +7,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const data = await mkdtemp(join(tmpdir(), 'artclaw-mcp-preview-'))
-const transport = new StdioClientTransport({ command: process.execPath, args: [resolve('skills/artclaw-imagegen/scripts/mcp-server.mjs')], env: { ...process.env, ARTCLAW_CODEX_DATA: data }, stderr: 'pipe' })
+const transport = new StdioClientTransport({ command: process.execPath, args: [resolve('skills/agent-imagegen/scripts/mcp-server.mjs')], env: { ...process.env, ARTCLAW_CODEX_DATA: data }, stderr: 'pipe' })
 const client = new Client({ name: 'artclaw-preview-host', version: '0.3.0' })
 await client.connect(transport)
 const instances = await Promise.all(['A', 'B'].map(label => client.callTool({ name: 'artclaw_panel', arguments: { label: `测试会话 ${label}` } })))
-const resource = await client.readResource({ uri: 'ui://artclaw-imagegen/capsule.html' })
+const resource = await client.readResource({ uri: 'ui://agent-imagegen/capsule.html' })
 const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>ArtClaw MCP App 开发验证</title><style>body{font:14px system-ui;background:#141821;color:#e8eefb;margin:24px}h1{font-size:18px}.grid{display:flex;gap:24px;align-items:flex-start}.chat{width:430px}iframe{border:1px solid #303a4d;border-radius:16px;width:100%;height:120px;background:#0e1320}button{background:#243655;color:inherit;border:1px solid #3b5080;border-radius:16px;padding:7px 12px;cursor:pointer}p{color:#a9b5ce}.chip{min-height:42px}</style><h1>ArtClaw MCP App · 模拟宿主验证</h1><p>此页面验证组件和协议，不代表 Codex 原生常驻按钮。</p><div class="grid">${instances.map((_instance, index) => `<section class="chat"><h2>会话 ${index ? 'B' : 'A'}</h2><div class="chip" id="chip-${index}">未关联上下文</div><iframe title="会话 ${index ? 'B' : 'A'} 胶囊" src="/capsule"></iframe><p><button id="remove-${index}">移除上下文 ${index ? 'B' : 'A'}</button></p></section>`).join('')}</div><script>
 const instances=${JSON.stringify(instances)};
 const contexts=[undefined,undefined];

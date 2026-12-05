@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { reserve, settle } from '../skills/artclaw-imagegen/scripts/lib/budgets.mjs'
+import { reserve, settle } from '../skills/agent-imagegen/scripts/lib/budgets.mjs'
 
 function ledger() { return join(mkdtempSync(join(tmpdir(), 'artclaw-budget-')), 'budgets.json') }
 const base = { session: 'chat-a', taskId: 'task-a', requestId: 'batch-a' }

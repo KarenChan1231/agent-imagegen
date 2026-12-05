@@ -4,8 +4,8 @@ import {spawn} from 'node:child_process'
 import {mkdtempSync,existsSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
-import {readSnapshot} from '../skills/artclaw-imagegen/scripts/lib/snapshot.mjs'
-import {writeJson} from '../skills/artclaw-imagegen/scripts/lib/storage.mjs'
+import {readSnapshot} from '../skills/agent-imagegen/scripts/lib/snapshot.mjs'
+import {writeJson} from '../skills/agent-imagegen/scripts/lib/storage.mjs'
 
 function invoke(directory,input){return new Promise((done,reject)=>{
   const child=spawn(process.execPath,[resolve('hooks/prompt.mjs')],{windowsHide:true,env:{...process.env,ARTCLAW_CODEX_DATA:directory,ARTCLAW_HOOK_NO_LAUNCH:'1'}})

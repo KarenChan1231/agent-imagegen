@@ -4,13 +4,14 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { createUpdater } from '../skills/artclaw-imagegen/scripts/lib/update.mjs'
+import { createUpdater } from '../skills/agent-imagegen/scripts/lib/update.mjs'
 
-const repo = 'KarenChan1231/artclaw-imagegen'
+const repo = 'KarenChan1231/agent-imagegen'
 const bytes = Buffer.from('update fixture')
 
 function feed(version) {
-  const file = 'artclaw-imagegen-codex-' + version + '.zip'
+  const prefix = version === '0.7.4' ? 'artclaw-imagegen' : 'agent-imagegen'
+  const file = prefix + '-codex-' + version + '.zip'
   const sources = [
     'https://github.com/' + repo + '/releases/download/codex-v' + version + '/' + file,
     'https://cdn.jsdelivr.net/gh/' + repo + '@codex-v' + version + '/releases/codex/' + file,
@@ -25,7 +26,7 @@ function feed(version) {
 
 async function fixture({ failure, staleOnly = false, feedConflict = false } = {}) {
   const codexRoot = await mkdtemp(join(tmpdir(), 'artclaw-update-test-'))
-  const skill = join(codexRoot, 'skills', 'artclaw-imagegen')
+  const skill = join(codexRoot, 'skills', 'agent-imagegen')
   await mkdir(skill, { recursive: true })
   const marker = join(skill, 'installed-version.json')
   const save = version => writeFile(marker, JSON.stringify({ version }))
@@ -91,7 +92,23 @@ test('镜像只有旧 feed 时提示来源错误', async () => {
   const { updater } = await fixture({ staleOnly: true })
   const result = await updater.check()
   assert.equal(result.ok, false)
+  assert.equal(result.reason, 'feed')
   assert.match(result.detail, /cdn\.jsdelivr\.net: feed version 0\.9\.9 does not match codex-v0\.10\.0/)
+})
+
+test('改名后的仓库可继续读取 0.7.4 的原发行包名',async()=>{
+  const legacy = feed('0.7.4')
+  const updater = createUpdater({
+    async request(url) {
+      assert.match(url,/KarenChan1231\/agent-imagegen/)
+      return url.startsWith('https://api.github.com/')
+        ? [{tag_name:'codex-v0.7.4'}]
+        : legacy
+    },
+  })
+  const result = await updater.check()
+  assert.equal(result.ok,true)
+  assert.deepEqual(result.sources,legacy.sources)
 })
 
 test('同发行版的分发清单校验值冲突时中止下载', async () => {

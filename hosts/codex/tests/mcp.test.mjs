@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { ContextController, modelContext } from '../skills/artclaw-imagegen/web/context-controller.mjs'
+import { ContextController, modelContext } from '../skills/agent-imagegen/web/context-controller.mjs'
 
 test('打包的 MCP 面板共用全局参数，不再提供历史和图像读取入口', async () => {
   const data = await mkdtemp(join(tmpdir(), 'artclaw-mcp-'))
   const transport = new StdioClientTransport({
-    command: process.execPath, args: ['skills/artclaw-imagegen/scripts/mcp-server.mjs'],
+    command: process.execPath, args: ['skills/agent-imagegen/scripts/mcp-server.mjs'],
     env: { ...process.env, ARTCLAW_CODEX_DATA: data }, stderr: 'pipe',
   })
   let stderr = ''

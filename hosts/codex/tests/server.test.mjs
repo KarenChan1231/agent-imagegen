@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 process.env.ARTCLAW_CODEX_DATA = mkdtempSync(join(tmpdir(), 'artclaw-server-'))
-const { startServer } = await import('../skills/artclaw-imagegen/scripts/server.mjs')
+const { startServer } = await import('../skills/agent-imagegen/scripts/server.mjs')
 let server
 before(async () => { server = await startServer() })
 after(async () => { await server.close() })
@@ -25,7 +25,7 @@ test('拒绝未认证和跨站请求，静态页可建立本地会话', async ()
   const response = await fetch(`${server.origin}/?session=chat-a`)
   assert.equal(response.status, 200)
   assert.match(response.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/)
-  assert.match(await response.text(), /artclaw 生图/)
+  assert.match(await response.text(), /<title>Agent ImageGen · Codex<\/title>/)
 })
 
 test('首次升级复制当前参数到全局，保留旧设置且不重复迁移', async () => {
@@ -184,6 +184,12 @@ test('Mori HTTP 链路不混用 ArtClaw 的字段、价格和费用账本',async
   const settled=await api('settle',{session:'mori-http-thread',taskId:smart.value.taskId,requestId:smart.value.requestId,jobId:'mori-run:canvas-test:fixture-run',status:'completed',actualCost:.8})
   assert.equal(settled.ok,true,settled.error?.message)
   assert.equal(settled.value.committed,1.3)
+  const analysis={operation:'mori-analysis',session:'mori-http-thread',taskId:'mori-http-analysis',requestId:'mori-http-analysis-01',stage:0,maxCost:.25}
+  assert.equal((await api('reserve',analysis)).ok,false)
+  assert.equal((await api('approve-pipeline',{session:analysis.session,taskId:analysis.taskId,mode:'each',stage:0,limit:1})).ok,true)
+  const reserved=await api('reserve',analysis)
+  assert.equal(reserved.ok,true,reserved.error?.message)
+  assert.equal(reserved.value.committed,.25)
   await host('set',{session:'artclaw-global',patch:{platform:'artclaw'}})
   assert.equal((await host('state',{})).value.spend.spent,artSpend)
   assert.equal((await host('state',{})).value.state.model,prior.model)

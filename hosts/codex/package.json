@@ -1,13 +1,13 @@
 {
-  "name": "artclaw-codex",
-  "version": "0.7.3",
+  "name": "agent-imagegen-codex",
+  "version": "0.7.5",
   "private": true,
   "type": "module",
   "description": "Global ArtClaw and Mori image controls, native floating capsule and Codex prompt hooks",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "start": "node skills/artclaw-imagegen/scripts/bridge.mjs float",
+    "start": "node skills/agent-imagegen/scripts/bridge.mjs float",
     "build:native": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
     "test": "node --test tests/*.test.mjs"
   },

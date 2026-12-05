@@ -29,7 +29,7 @@ try {
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} })}\n`)
   const plugins = await request('plugin/installed', { cwds: [process.cwd()] })
   const serialized = JSON.stringify(plugins)
-  console.log(JSON.stringify({ check: 'host-plugin-installed', artclawFound: serialized.includes('artclaw-imagegen@artclaw-local') }))
+  console.log(JSON.stringify({ check: 'host-plugin-installed', artclawFound: serialized.includes('agent-imagegen@artclaw-local') }))
   const inventory = await request('mcpServerStatus/list', { serverName: 'artclaw-controls', detail: 'full' })
   console.log(JSON.stringify({ check: 'host-mcp-discovery', inventory }, null, 2))
 } finally {

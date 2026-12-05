@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { prepareGeneration, submissionRequest, stageSubmission } from '../skills/artclaw-imagegen/scripts/lib/generation.mjs'
-import { readJson } from '../skills/artclaw-imagegen/scripts/lib/storage.mjs'
-import { settle } from '../skills/artclaw-imagegen/scripts/lib/budgets.mjs'
+import { prepareGeneration, submissionRequest, stageSubmission } from '../skills/agent-imagegen/scripts/lib/generation.mjs'
+import { readJson } from '../skills/agent-imagegen/scripts/lib/storage.mjs'
+import { settle } from '../skills/agent-imagegen/scripts/lib/budgets.mjs'
 
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'artclaw-requests-'))
