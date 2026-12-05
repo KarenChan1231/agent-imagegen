@@ -1,6 +1,13 @@
 /**
- * Parity check: compare the WorkBuddy prompt renderer with the read-only
- * upstream module across representative states.
+ * Parity check: compare the WorkBuddy prompt renderer with the v0.12.x
+ * read-only upstream module across representative states.
+ *
+ * SCOPE: this is a HISTORICAL 0.12.x byte-parity check. From DSH v0.15.1 on,
+ * the smart-tool / style sections were semantically synced (tool-form-first
+ * order, four-line gate, per-image styles, tool opt-in) but NOT copied
+ * verbatim — the WorkBuddy panel is single-select and the gate template uses
+ * placeholders. Do not point --upstream at 0.13+ and expect zero diffs;
+ * those semantics are covered by tests/prompt.test.mjs instead.
  *
  * Only three host-specific rewrites are tolerated, all inside the gallery-drop
  * PowerShell snippet:

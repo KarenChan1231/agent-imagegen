@@ -512,9 +512,9 @@ function promptText(state, ready = { artclaw: true, mori: false }) {
 
 function toolCueSection() {
   return [
-    '## 22 个工具怎么选（按标题匹配，id 会滚动）',
+    '## 22 个工具各自要什么（查表用的，不是任务清单）',
     '',
-    '- **从零出方向**（发散板，一格一个不同方案，选完必须裁格放大）：`产品外观发散`（3×3，要造型图 + 产品图）、`产品设计发散`（10 张造型，要 2 张参考）',
+    '- **从零出方向**：优先能接受空图槽（只吃文字方向）的工具；要图的先看它要几张、我有没有。发散板一格是一个不同方案，选完必须裁格放大。',
     '- **换角度**：`正交多视角`（要 product → 出三视图）、`视角探索者 Shot Explorer`（要 product）',
     '- **结构 / 部件**：`部件拆解与再设计工作室`（要 product，可带 7 张参考）、`产品部件拆解与再设计工作室`（builtin，字段最全：拆分依据 / 部件组合 / 手动框选 / 融合权重 / 锁定项）',
     '- **局部改造**：`局部细节融合`（product + detail + region 文字）',
@@ -526,6 +526,24 @@ function toolCueSection() {
     '- **品牌样机**：`样机工坊 Mockup Studio`（product + target）',
     '',
     '三条容易踩的：①上面前九类的比例 / 分辨率是**工具绑死的**（多为 4:5·2K 或 16:9·1K），面板参数对它无效，别去改；②社区系列吃 `designConfig` JSON——按 `defaults` 改关键项，**不要整段重写**；③发散板不是"天然一致"，选完不裁格就派生，后续会带进九格版式。',
+    '',
+    '这张表只是"要用的时候查它要什么"。**别拿它当任务清单对着找活干**——一次任务整张表都不用，是正常结果。',
+  ].join('\n')
+}
+
+/**
+ * The order fix, synced from DSH v0.15.1. Placed before the gate on purpose:
+ * reading the forms is what makes a gate answerable. Without it the agent
+ * writes the tool list first and only then discovers the images it planned
+ * around do not exist.
+ */
+function toolFormSection() {
+  return [
+    '## 出清单之前：先把候选工具的输入读完',
+    '',
+    '**硬动作**：写清单之前，必须对每个候选调 `mori_get_smart_tool`，读 `inputs` 的 `required` 与 `maxImages`，逐项对：哪张图已在画布上、哪张还缺、哪个空槽可留空。这张对照就是清单「素材：」行的来源——**抄进去，别在脑子里过一遍就算**。**跳过这步，清单就是猜的。**',
+    '',
+    '顺序：`mori_list_smart_tools` → **逐个 `mori_get_smart_tool`** → 清单与三选 → prepare → run。写在读表单之前，等于先定工具、再发现没有它要的输入。',
   ].join('\n')
 }
 
@@ -533,25 +551,42 @@ function pipelineGateSection() {
   return [
     '## 长任务开跑前：先停一次，给三个选择',
     '',
-    '满足任一即算**长任务**：要 ≥2 个阶段、要连跑 ≥2 个工具、或预估 >25 积分。**裁格放大（`mori_image_action` 的 regions / upscale）不算一个阶段**——它是取图的收尾动作，不单独触发这道闸门。**这类任务在第一次调用之前必须先停下来**，把下面三行原样给他（不是问"要不要继续"，是给选择）：',
+    '**命中任一条就停**：① 要 ≥2 个阶段 ② 要连跑 ≥2 个工具 ③ 预估 >25 积分。**三条是"或"，不是"且"**——成立一条就是长任务，别用"才几分、不到 25"把自己说服过去。**裁格放大（`mori_image_action` 的 regions / upscale）不算一个阶段**——它是取图的收尾动作，不单独触发这道闸门。**这类任务在读完候选表单之后再停下来**，把下面四行给他（不是问"要不要继续"，是给选择）：',
     '',
     '```',
-    '阶段：① 锚图（产品外观发散 3×3）② 裁格放大（image_action）③ 正交多视角 ④ CMF 实验室',
-    '预估：① 1.5 ② 0.5 ③ 1.5 ④ 1.5 → 合计约 5 积分 · 预计 6–8 分钟',
+    '阶段：（每阶段写：做什么 · 用哪个工具 · 它要求什么输入 · 我现在有没有）',
+    '素材：（每个阶段工具的必填图槽，标 ✓/✗，并写清怎么补：画布已有 / mori_import_image / 等上一阶段产出）',
+    '预估：（每阶段写：大概几分 · 合计）· 预计多久',
     '请选：1 全自动 ｜ 2 审核首张锚图 ｜ 3 审核每轮',
     '```',
     '',
-    '**预估口径**：能先 `prepare` 的就先 prepare（零积分）用它返回的 `totalPoints`；不能的直接估的按"同档模型 1 张 ≈1.5"算，并写明「粗估」。数字不必与最终一致，但阶段和量级必须给对。',
+    '**工具名必须来自这一轮现查的表单。** 模板故意不给：给了就被抄进清单，等发现素材没有时闸门已过。',
+    '',
+    '**闸门给在第一个扣积分的动作之前**：`prepare` 零积分，`analyze` 与 `run` 都扣。普通工具：读表单 → prepare 算价 → 三选 → run；带 `analysisTasks` 的：读表单 → **三选** → `analyze` → `prepare` → `run`。别为拿准价先 analyze，那是把付费挪到闸门前。',
+    '',
+    '**prepare 之前逐槽核对素材。** 平台会在 `prepare` 时拦下缺的必填图槽并报「请添加 XX」（不是静默收下空槽）；清单里的「素材：」行不是复述模板，是从每个候选工具的 `inputs` 里把 `required && type === \'image\'` 的槽位抄出来，逐个标 ✓/✗，缺的写明怎么补（画布已有 / `mori_import_image` / 等上一阶段产出）。**补不上的阶段不要写进清单**——承诺一个素材拿不到的阶段，比少给一项更糟。**先自查是为了省一轮往返**，不是因为平台不拦。',
+    '',
+    '**执行中可以换工具。** 跑起来发现不匹配，**只要交付范围、预算、审核方式没变**，可以直接换并说明换了什么、为什么；加预算或改范围才回来问。',
+    '',
+    '**预估口径**：能 prepare 就先 prepare（零积分）用返回的 `totalPoints`；带识别的闸门时**拿不到准价**（`analyze` 自己扣分且不单报），按"1 张 ≈1.5 × 张数 + 识别费"估，写明「粗估，识别费另计」。量级必须对。',
     '',
     '**这一条例外高于「流畅优先、别停下来问」。** 他选完之后：',
     '',
     '- **1 全自动**：一路跑到底，只在失败、超预算、或需要他挑图时才停。但**每个阶段落地就顺手把这一阶段的图发出来**——消息不打断执行，攒到最后一次返图，他会以为卡死了。',
-    '- **2 审核首张锚图**：跑完阶段 ①（含裁格放大）就停，把图给他点头；之后不再停。',
+    '- **2 审核首张锚图**：跑完第一阶段（出锚图那步，含裁格放大）就停，把图给他点头；之后不再停。',
     '- **3 审核每轮**：每个阶段结束都停一次，把该阶段的图和积分报出来再继续。',
     '',
-    '报成果时**发散板要编号**（"第 1 行第 2 列"这样），他要指定"用第 5 格"时你才知道裁哪一块；裁完先看一眼，明显偏移就退回用整图并在报告里说明。',
+    '报成果时**发散板要编号**（"第 1 行第 2 列"），他要指定"用第 5 格"时才知道裁哪块；裁完先看一眼，**裁偏就重新裁格**（按行列重算 0–1 坐标），**仍偏就暂停依赖这张锚图的阶段**并说明卡在哪。**不要退回整板当锚图**——整板会把九格版式带进后续，锚图链当场断。',
     '',
     '**阶段之间必做两件事**：重读 `mori_read_canvas` 拿新 `revision`（run 落图会把 revision 推 2）；确认上一阶段产出已是画布上的节点、拿到新的 `assetId` 才能当下一阶段的输入。**任一阶段失败就停**——锚图没定下来就派生，后面全是废图。',
+    '',
+    '**锚图必须真的被用上，否则不许往下走。** 发散板出来后当场裁决：',
+    '',
+    '- 挑中一格 → 裁格放大 → **这一格的 `assetId` 就是后续每一张图的参考图**（正交、CMF、场景、拆解都带它当 input）。终稿必须能指认"来自第 N 格"；说不出出处，说明发散白跑了。',
+    '- **九格都不合格** → 换措辞/换风格**重跑一次**发散（最多一次）。再花 0.5 积分，比让后面五张全跑偏便宜得多。',
+    '- 重跑仍不合格 → 把最接近的一格摆给用户挑，**不要跳过发散直接凭提示词画终稿**。那样终稿与发散无血缘关系，九宫格等于白买，用户也会问"那九格是干嘛的"。',
+    '',
+    '**开头列的交付范围是承诺，产出要逐项兑现。** 清单里的工具可以换（见上），**范围不能静默缩水**：任一项要合并、替换或跳过（例如把"暗调商业场景"并进"包装开箱"，或没做），**报告里单独一行说明**：`第 N 项：改为 X / 未做，原因 Y`。不许静默替换——用户是按那个范围点"全自动"的。',
   ].join('\n')
 }
 
@@ -564,26 +599,30 @@ function smartToolSection(policy) {
     ].join('\n')
   }
   return [
-    '## 智能工具：命中就该用',
+    '## 智能工具：它更省事时才用，不是默认走这条路',
     '',
-    'mori 的智能工具 = 预置好提示词的多步工作流。出现下列信号时优先用工具，而不是自己写一版长 prompt（省 token，且它的提示词经过调优）：',
+    'mori 的智能工具 = 预置好提示词的多步工作流。**先自问一句：普通生成（`mori_generate_image`）能不能做？能就别动工具。** 工具不是"更高级"的通道，它有明确代价：模型 / 比例 / 分辨率 / 张数在 `prepare` 时被锁死（一批工具绑死 4:5·2K）、带识别的要多一步付费与等待、你的描述会被它的 prompt 骨架改写掉一部分。**用户没要求"整套物料"，也没提多视角 / CMF / 包装 / 分镜时，默认直出。**一次任务一个工具都不用，是正常结果，不是偷懒。',
+    '',
+    '工具真正占优、且几乎只有它能做好的场景：',
     '',
     '- 要**一整套**物料（外观 + 多视角 + 场景 + CMF + 包装），或明确强调跨图一致；',
     '- 要**多视角 / 三视图 / 正交视图**；',
     '- 要 **CMF、材质分区、部件拆解、包装结构**；',
     '- 要九宫格、分镜、故事板这类**单图多分镜**（一次生成比九次更稳）。',
     '',
-    '其余情况（一两张概念图、指定风格出图）直接用 `mori_generate_image`，不要为了用工具而用。',
+    '其余情况（一两张概念图、指定风格出图）直接用 `mori_generate_image`，不要为了用工具而用。**智能工具不吃 `libraryStyleIds`**：它的模型 / 比例 / 分辨率 / 张数在 prepare 时就绑进工具自己的 `settings` 了，风格只能靠工具自己的参考图槽位表达；需要某种观感就先带风格用 `mori_generate_image` 出一张锚图，再拿它当工具的参考图。',
+    '',
+    toolFormSection(),
     '',
     pipelineGateSection(),
     '',
     toolCueSection(),
     '',
-    '流程：`mori_list_smart_tools`（id 会滚动，别记死）→ `mori_get_smart_tool`（拿 `inputs` 与 `version`）→ 填槽（图必须是画布上已有，或先 `mori_import_image` 导进来）→ `mori_prepare_smart_tool` → `mori_run_smart_tool` → 轮询 → `mori_read_image`。',
+    '流程：`mori_list_smart_tools`（id 会滚动，别记死）→ **逐个 `mori_get_smart_tool`** → 填槽（图要已在画布上，或先 `mori_import_image`）→ prepare → run → 轮询 → `mori_read_image`。',
     '',
-    '- **prepare 零积分**，只算报价并返回编译好的 prompt/settings/imagePlan：先 prepare 报总价，再决定 run。真正花钱的是 run。',
+    '- **prepare 零积分**，只算报价并返回编译好的 prompt/settings/imagePlan：先 prepare 报总价，再决定 run。真正花钱的是 `run`，**以及带识别工具的那次 `mori_analyze_smart_tool`**（它调视觉模型，同样扣积分）。',
     '- prepare **不收** `clientRequestId`；`expectedVersion` 是**工具 version**，不是画布 revision；同参数重复 prepare 会拿回同一个 `preparationId`。',
-    '- **带识别的工具要先识别**：`CMF 材质实验室`、`正交多视角`、`包装设计工作室`、`部件拆解与再设计`、`工业设计概念室`、`AI 产品原型设计师` 都带 `analysisTasks`，先 `mori_analyze_smart_tool` 把结果填进 `designConfig` / `cmfConfig` 的 `analysis` 槽，否则 prepare 报「工具识别尚未完成，不能填入替代分析」。',
+    '- **带识别的工具要先识别**：`CMF 材质实验室`、`正交多视角`、`包装设计工作室`、`部件拆解与再设计`、`工业设计概念室`、`AI 产品原型设计师` 都带 `analysisTasks`，先 `mori_analyze_smart_tool` 把结果填进 `designConfig` / `cmfConfig` 的 `analysis` 槽，否则 prepare 报「工具识别尚未完成，不能填入替代分析」。（识别扣积分，排在闸门之后。）',
     '- **改过 config 就要重新 prepare**：`preparationId` 跟参数绑定，改了任何槽位都不要复用旧 id。',
     '- `maxPoints` 是**这一阶段这次 run** 的报价，不是整个任务的总价；多阶段时逐次给当阶段的总积分。',
     '- run 的幂等域是「`clientRequestId` + 画布」；撞了报「请求标识已用于另一项创作」，换新串而不是重试。',
@@ -617,17 +656,20 @@ function clampHistoryStyleIds(value) {
 
 /**
  * How the agent may touch the account's aesthetic library on its own.
- * Aligned with DSH mainline v0.13.3 / v0.13.4. An empty pick means "you may
- * choose" ONLY in auto mode — manual stays a hard gate. Two absolute rules
- * hold in every mode: never invent an id, never build a style of your own.
+ * Semantics synced from DSH mainline v0.15.1: a style is per-image, and
+ * carrying none is the normal case. An empty pick means "you may choose" ONLY
+ * in auto mode — manual stays a hard gate. Two absolute rules hold in every
+ * mode: never invent an id, never build a style of your own. The WorkBuddy
+ * panel is single-select, so only one id is ever passed even though the wire
+ * accepts three.
  */
 function styleRules() {
   return [
-    '1. **什么时候挑**：只有这一轮的图明确属于某一种能说出名字的观感（"暗调产品渲染""白色产品渲染""新中式""像素风"这类）才挑；说不出名字就别挑，用平台默认观感。一两张随手的概念图通常不需要。',
+    '1. **风格是按图算的，不是按任务算的；不带是常态。** 挑之前先看清这一轮要出哪几张图、各自干什么用：**要求中性**的图（形态/结构比较、白底三视图、CMF 本色对照、色卡）**这一次就不带**——一张图统一了氛围，九格发散就只剩"同一种灯光下的九种外形"，CMF 也看不出材质本色；**要求观感**的图（场景渲染、包装平铺、海报、氛围主视觉）才带。判断只来自"这张图的用途"，不能来自"我觉得哪个好看"。**说不出名字的观感就不带**——多数任务整轮不带风格，这不是没判断力。说不出用途差异时，整轮用同一个值，别为每张找不同理由。',
     '2. **怎么挑**：先 `mori_list_library_styles` 读账号的风格库（只读、零积分）。每行只有 `id` / `name` / `description` / `version` / `status` / `scope` / `referenceCount`，**没有封面图、没有 asset id**，按名字和那一句说明判断；看不清就先 `mori_get_library_style` 看它的 features。',
-    '3. **怎么传**：只传列表里**真实存在**的 `id`，**只能 1 个**，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。平台协议上收 3 个，但两个以上会互相打架，产品上只给一个：面板选了就用那一个，**不要替换、也不要再补第二个**。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
+    '3. **怎么传**：只传列表里**真实存在**的 `id`，**每次调用最多 1 个**，放在 `libraryStyleIds`（在 settings 外面；`mori_quote_image` 只收 settings，不要给它带）。平台协议上收 3 个，但两个以上会互相打架，产品上只给一个：面板选的那个是**默认值**，不是命令——多数图照它走；按第 1 条判定该中性的图，**这次调用索性不传这个字段**（不是换成别的风格，是不带）。绝不编造 id，绝不传占位值。报「请授权审美风格与智能工具库」就是账号没开 `mori:library`，如实说，不要偷偷去掉风格重试。',
     '4. **用户明说了偏好**（"要暗调""要莫兰迪色""像无印良品那种"）时，按他的说法去库里找最接近的；库里没有就直说没有，不要硬凑一个近似的糊过去。',
-    '5. **要交代**：报告里写清用了哪个风格（名字 + id）以及为什么选它。他说"不要风格"就立刻去掉重新提交。',
+    '5. **要交代，而且逐张交代**：交付时每张图后面写清「风格：默认「X」／未用（形态比较）／换成「Y」（场景氛围）」。只写"用了 X"而实际有几张没用，等于让他以为全程统一。他说"不要风格"就立刻去掉重新提交。',
     '6. **绝不自己建风格**：`mori_extract_style` / `mori_style_action` 这条链路本移植没有接，它会花积分跑异步分析、往用户的风格库里写东西，而平台没有 `delete_style`。要跨图一致就靠同一张锚图 + 复述同一段形态/结构/CMF 描述。他要求"把这个存成风格"时，告诉他现在只能在 mori 网页上做。',
   ].join('\n')
 }
@@ -679,8 +721,14 @@ function moriPrompt(state, policy, banned) {
   const styleLine = styleIds.length
     ? [
         `**审美风格库已选 1 个：** \`${styleIds[0]}\`。`,
-        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: ["${styleIds[0]}"]\`（只能 1 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
-        '这是面板的选择，直接用，不要替换成别的，也不要再加第二个——多个风格会互相打架。',
+        `调用 \`mori_generate_image\` 时带上 \`libraryStyleIds: ["${styleIds[0]}"]\`（每次最多 1 个；这一项在 settings 外面，放进 settings 会 400）。\`mori_quote_image\` 只收 settings，**不要**给它带风格。`,
+        // Auto overrules the panel per image, but only BEFORE it renders: the
+        // failure this prevents is shipping a whole first board through a
+        // mismatch, seeing it was wrong, and only then dropping the style.
+        // Manual stays a hard command — see styleRules() for the per-image test.
+        policy === 'auto'
+          ? '**自动模式：风格按每张图的用途定。** 面板这个是**默认值**，不是命令——多数图照它走；要求中性的图（形态比较、白底三视图、CMF 对照）这一次就不带这个字段；需要另一种观感的图（场景、包装）可以换成库里更合适的那个，并说明为什么。**开工前就把"哪几张带、哪几张不带"想清楚**，一句话交代清楚再往下走。**绝不许先用它出一版、看到不对再回头纠正**：那版图白花积分，用户还会以为是你判断错了。'
+          : '**手动模式：这就是命令**，这一轮每张图都用它，不替换、不加第二个、也不按图区分——要按图分配风格就切到自动。看出不搭可以提一句，但照它出。',
         '风格只决定观感与质感，不替代 prompt 里对形态、结构、CMF 的描述——prompt 该怎么写还怎么写。',
         '风格库需要 `mori:library` 权限；报「请授权审美风格与智能工具库」时，是账号没开这个 scope，如实告诉用户，不要偷偷去掉风格重试。',
         styleRules(),
@@ -831,7 +879,7 @@ const HOST_NOTE = [
   '',
   '## WorkBuddy 宿主附注（不改变以上策略与流程）',
   '',
-  '- **「把下面三行原样给他」怎么理解**：三行的结构、「阶段 / 预估 / 请选」这三个标签、以及「请选」那行的文案原样保留；其中「阶段」和「预估」按本次任务**真实的阶段数与量级**给对，不要照抄模板里的示例数字。模板示例与实际任务不冲突，直接给对即可，不必反复权衡。',
+  '- **「把下面四行原样给他」怎么理解**：四行的结构、「阶段 / 素材 / 预估 / 请选」这四个标签、以及「请选」那行的文案原样保留。「阶段」里的工具名必须是这一轮 `mori_get_smart_tool` 现读出来的，不是模板里的示例；「素材」按每个候选的 `inputs` 里 `required && type === \'image\'` 的槽位逐项标 ✓/✗，缺的写清怎么补；「预估」按本次任务**真实的阶段数与量级**给对。这四行都必须是真查出来的，模板里是占位符，没有可照抄的答案。',
   '- 上面「控制条会在两秒内把它显示成缩略图」是 DSH 的宿主能力。本移植的面板只读本地快照，`artclaw-imagegen/pending/` 的投递文件**只落盘**；画廊缩略图要等 MCP 侧生成完成、点面板顶部「刷新快照」后才会出现。**逐张贴图照做，但不要承诺面板两秒内可见**。',
   '- 上面「插件在生成完成后会自动把原图存到本地」同样是 DSH 的宿主能力；**本移植不会自动落盘**。需要交付原件时直接用 `mori_read_image` 的 `mode:"original"` 主动导出，或按面板下载目录取回，不要花时间核对是否已有自动落盘文件。',
   '- 参数与 MCP 就绪状态来自本地文件 / `--ready`，不会在用户拨动面板的瞬间推送；下一次生图前重新读取即为最新值。',

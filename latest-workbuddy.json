@@ -1,14 +1,14 @@
 {
-  "version": "0.1.4",
-  "tag": "workbuddy-v0.1.4",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.4/artclaw-imagegen-workbuddy-0.1.4.zip",
+  "version": "0.1.5",
+  "tag": "workbuddy-v0.1.5",
+  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.4/artclaw-imagegen-workbuddy-0.1.4.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.4/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.4.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.4/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.4.zip"
+    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.1.5/artclaw-imagegen-workbuddy-0.1.5.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.1.5/releases/workbuddy/artclaw-imagegen-workbuddy-0.1.5.zip"
   ],
-  "sha256": "614bd828126739776046111abb0dd6d4638b41dd6ac0ee34d7b05bcd2399f656",
-  "size": 336416,
-  "publishedAt": "2026-12-04T10:42:44.651Z",
-  "notes": "WorkBuddy v0.1.4：更新成功后显式提示重启，运行版本落后时持续显示；侧栏启动器改为单实例（先 wb.windows.list/focus，再 open）；清掉 start-bridge.cmd 误导文案；修复更新时用户级 Skill 的 assets/extension/bridge-service.json 未保留 workspace，导致 hook 读错工作区。自测 43/43。"
+  "sha256": "a379563bee11ab42cc7f5756c85b2e98607d3ed6ce4db316baa17ae1b11f46e5",
+  "size": 351721,
+  "publishedAt": "2026-12-05T06:48:59.445Z",
+  "notes": "WorkBuddy v0.1.5：提示词层按 DSH 0.15.1 语义同步——出清单前逐个 mori_get_smart_tool 读表单；闸门改四行模板（阶段/素材/预估/请选，工具名现查、素材标 ✓✗），闸门在第一个扣积分动作前（analyze 也扣）；清单前自查理由改为省一轮往返（平台 prepare 已会拦缺图槽）；执行中范围/预算/审核方式不变可直接换工具；智能工具与风格改为 opt-in；auto 模式风格是默认值、按图决定带或不带并逐张交代，manual 不变；补 9 条锚点断言，自测 52/52。"
 }

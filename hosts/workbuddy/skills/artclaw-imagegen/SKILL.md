@@ -15,12 +15,17 @@ agent_created: true
 - DSH 直连 MCP 的 `/quote` `/canvases` `/styles` 路由 → 直接调用已连接的 `mcp__ArtClaw__*` / `mcp__mori__*` 工具
 - 浏览器浮层 → `assets/panel.html` + WorkBuddy 扩展独立窗口；面板**每次打开只读本地快照** `cache/panel-data.js`（不实时连 MCP），并通过**参数同步桥**把参数写入工作区 `artclaw-imagegen/panel-state.json`（手动导出 JSON 的 UI 已移除）
 
-提示词正文与上游逐字一致：`scripts/check_parity.mjs` 对 **v0.12.0 与最新 v0.12.9** 各跑 12 个状态组合，两版的 `promptText` / `moriPrompt` / `paramLines` / `tailSection` / `systemPrompt.section` 注册代码完全相同，升级动的是自动更新与风格封面 API，没有改动注入层。仅允许四处 host 专属差异，**`promptText()` 函数本体一处未改**：
+提示词正文的来源分两段看：
+
+- **v0.12.0 / v0.12.9 的逐字 parity**：`scripts/check_parity.mjs` 对这两版各跑 12 个状态组合，`promptText` / `moriPrompt` / `paramLines` / `tailSection` / `systemPrompt.section` 注册代码逐字相同。这个脚本只针对 0.12.x 基准，不要拿它去比 0.13+ 的注入层。
+- **v0.15.1 起的语义同步**：智能工具与风格语义已按 DSH 0.15.1 对齐（读表单先行、四行闸门、按图算风格、工具 opt-in），但**不是逐字照搬**——WorkBuddy 面板强制风格单选、模板是占位行、宿主附注不同。逐字 parity 在这些段落不适用，改由 `tests/prompt.test.mjs` 的锚点断言覆盖。
+
+v0.12.x 时代仅允许四处 host 专属差异：
 
 - `$d = ...` 目录由 `$DSH_HOME/artclaw-imagegen/pending` 改为本工作区 `artclaw-imagegen/pending`（并跟随面板「下载目录」`saveDir`）；
 - `session=$env:DSH_SESSION_ID` 改为 `session=<会话id>`（WorkBuddy 没有 DSH 会话环境变量）；
 - 参数来源由 DSH 的「面板 PATCH 写 `state.json`」改为「面板写 `panel-state.json`，由 `scripts/params.mjs` 合并」，`prompt.mjs` 与 `effective.mjs` 共用它；
-- CLI 输出末尾追加一段「WorkBuddy 宿主附注」，说明 DSH 原文里「控制条两秒内显示缩略图」「生成完自动落盘原图」在本移植不成立（`pending/` 只落盘、画廊要点「刷新快照」、原件要主动导出）、三行模板的「原样」与「阶段/预估必须对」如何消歧、以及参数不实时推送。**`policy=off` 时连附注也不输出**，保持「如同没装插件」。
+- CLI 输出末尾追加一段「WorkBuddy 宿主附注」，说明 DSH 原文里「控制条两秒内显示缩略图」「生成完自动落盘原图」在本移植不成立（`pending/` 只落盘、画廊要点「刷新快照」、原件要主动导出）、四行闸门模板的「原样」与「工具名现查 / 素材标 ✓✗ / 预估必须对」如何消歧、以及参数不实时推送。**`policy=off` 时连附注也不输出**，保持「如同没装插件」。
 
 > 注意：上游由 cordis Host 把面板状态直接注入 Agent 提示词，并用 `probeTools()` 动态探测 MCP 是否接入。WorkBuddy 用「面板 → 本地同步桥 → 工作区文件 → `UserPromptSubmit` hook 每轮重读并注入」复刻前者；MCP 就绪仍由 `--ready` / `ARTCLAW_MCP_READY` 显式声明。Agent **不会在用户拨动参数的瞬间主动反馈**，但下一条用户消息到来时注入文本必然是面板最新参数，且与实际生效参数一致。
 
