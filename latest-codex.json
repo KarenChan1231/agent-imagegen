@@ -1,13 +1,13 @@
 {
-  "version": "0.7.4",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.4/artclaw-imagegen-codex-0.7.4.zip",
+  "version": "0.7.5",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.5/agent-imagegen-codex-0.7.5.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.4/artclaw-imagegen-codex-0.7.4.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.4/releases/codex/artclaw-imagegen-codex-0.7.4.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.4/releases/codex/artclaw-imagegen-codex-0.7.4.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.5/agent-imagegen-codex-0.7.5.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.5/releases/codex/agent-imagegen-codex-0.7.5.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.5/releases/codex/agent-imagegen-codex-0.7.5.zip"
   ],
-  "sha256": "df5f99c9e8268ef3f6dc8850ad9a6628f6f3ebf1d68e9471701fd3c7cd72451e",
-  "size": 722907,
-  "publishedAt": "2026-12-05T07:01:30.568Z",
-  "notes": "自动模式按每张普通图的用途决定风格：沿用面板、本次省略、或换成库里一个，一次仍只用一个，并逐张说明用了哪种；白底视图与本色对照通常省略。智能工具改成先按交付项查表单与素材、再承诺阶段——prepare 免费，analyze 与 run 都付费，付费识别先核准；执行中可在已批准的范围、预算与审核方式内换工具并说明原因。"
+  "sha256": "b8bfd7fd21ddc64c0f22e6d3056212d9f44e5fea30083d5e31136e77794e4457",
+  "size": 723416,
+  "publishedAt": "2026-12-05T07:26:38.736Z",
+  "notes": "改名为 Agent ImageGen：插件名、MCP 条目、钩子、安装目录、技能目录与资产名全部换掉，旧的 artclaw-imagegen 会在安装时迁移。参数、预算、待办与历史文件保留，功能与 0.7.4 一致。"
 }
