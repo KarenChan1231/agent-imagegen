@@ -1,13 +1,13 @@
 {
-  "version": "0.7.3",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
+  "version": "0.7.4",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.4/artclaw-imagegen-codex-0.7.4.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.3/artclaw-imagegen-codex-0.7.3.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.3/releases/codex/artclaw-imagegen-codex-0.7.3.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.4/artclaw-imagegen-codex-0.7.4.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.4/releases/codex/artclaw-imagegen-codex-0.7.4.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.4/releases/codex/artclaw-imagegen-codex-0.7.4.zip"
   ],
-  "sha256": "7ce70027ac64a65b376102a9f3129d4a213d35cd48cc446419ff578e639e6f6d",
-  "size": 723902,
-  "publishedAt": "2026-12-04T09:23:18.873Z",
-  "notes": "风格一次只用一个：面板已选就只用面板那一个，不替换、不叠加；面板没选时，只有自动模式才会自己挑一个，手动模式一律走平台默认观感，并请用户去面板选。浮窗上直接给钩子信任提醒，安装脚本不再只把这句话写在文档里。"
+  "sha256": "df5f99c9e8268ef3f6dc8850ad9a6628f6f3ebf1d68e9471701fd3c7cd72451e",
+  "size": 722907,
+  "publishedAt": "2026-12-05T07:01:30.568Z",
+  "notes": "自动模式按每张普通图的用途决定风格：沿用面板、本次省略、或换成库里一个，一次仍只用一个，并逐张说明用了哪种；白底视图与本色对照通常省略。智能工具改成先按交付项查表单与素材、再承诺阶段——prepare 免费，analyze 与 run 都付费，付费识别先核准；执行中可在已批准的范围、预算与审核方式内换工具并说明原因。"
 }
