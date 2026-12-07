@@ -11,19 +11,26 @@
 
 边界：本版**不复制** DSH 的 `index.js` / `client.js`，也不使用任何 cordis 服务名。只对齐产品行为（三档策略、参数口径、长任务闸门、审美风格单选、智能工具流程）与发版契约。
 
-## 从 artclaw-imagegen 改名（v0.2.0）
+## 单一身份：agent-imagegen（v0.3.0 起）
 
-项目已随 DSH 主线更名为 **Agent Imagegen**（`agent-imagegen`）：包名、extension id、显示名、skill 目录、工作区状态目录、仓库 URL 都换成新名。三处**刻意保留旧名**以保证 0.1.x 能原地升级（用户看不到这些内部标识）：
+项目随 DSH 主线更名为 **Agent Imagegen**（`agent-imagegen`）：包名、extension id、显示名、skill 目录、工作区状态目录、仓库 URL、feed 三源与 zip 资产名**全部使用同一个新名**。v0.3.0 之前为 0.1.x 原地升级保留的旧 npm 名、旧 feed/zip 前缀和双资产已在正式发布前移除——本宿主尚未正式发布，不背兼容包袱。
 
-- **npm 包名**仍是 `@local/artclaw-imagegen-workbuddy`——0.1.x 更新器的 `defaultInstall` 硬校验这个字符串。用户可见身份由 extension id（`agent-imagegen`）与显示名（Agent Imagegen）承担。
-- **feed 三源与 zip 资产名**仍是 `KarenChan1231/artclaw-imagegen` + `artclaw-imagegen-workbuddy-<v>.zip`——旧版更新器硬校验这三个字符串，GitHub 会把旧仓库 301 到新仓库。同一版本也发布字节相同的 `agent-imagegen-workbuddy-<v>.zip` 供新装/手动下载。
-- **hook 旧路径不再保留**（0.2.1 起）：`~/.workbuddy/skills/artclaw-imagegen/` 整棵目录已移除，包里也不再带转发 shim。0.1.x 就地升级的用户重跑一次下面「装法」里的安装步骤，hook 会被重写到 `agent-imagegen` 新路径；不重跑的话旧 hook 找不到脚本，提示词注入会静默停止。
-- **状态与面板参数**：新代码优先读 `agent-imagegen/`，文件不存在时回退读旧的 `artclaw-imagegen/`，首次写入迁到新路径。本机已选的画布、下载目录、风格不会因改名丢失。
+- **升级路径**：0.2.x → 0.3.x 走面板「下载并更新」即可（feed 与更新器校验的是同一组新 URL）。更早的 0.1.x 安装请用 `install.ps1` 重装一次；它会备份旧文件并重写 hook，不要手工改目录名。
+- **目录名必须等于 id**：bundled 扩展装进 `extensions/agent-imagegen/`。宿主按目录名扫描，名字和 `extension.json.id` 不一致会直接跳过注册，表现是重启后侧栏没有入口。
+- **状态与面板参数**：新代码优先读 `agent-imagegen/`，文件不存在时回退读旧的 `artclaw-imagegen/`，首次写入迁到新路径（保护开发机上的旧参数，新装机器不会触发）。
 - **协议标识不动**：MCP 平台名 `artclaw` / `mori`、`mcp__ArtClaw__*`、`aci-` CSS 前缀、bridge token 与端口都不是插件身份，保持原样。
 
 ## 装法
 
-> **给 agent**：发行包里的 [`INSTALL-FOR-AGENT.md`](INSTALL-FOR-AGENT.md) 才是完整安装说明——三处拷贝、hook 合并、工作区配置、重启、只读验收，以及「装完说这一句」。用户让你装这个包时先读它；下面这段只是给人看的概览。
+> **给 agent**：发行包里的 [`INSTALL-FOR-AGENT.md`](INSTALL-FOR-AGENT.md) 才是完整安装说明。用户让你装这个包时先读它；下面这段只是给人看的概览。
+
+首选一键安装（从解压后的 `hosts/workbuddy/` 目录执行）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Workspace 'D:\real\workspace'
+```
+
+脚本自动完成三处拷贝、hook 合并、两份 workspace 配置和备份；支持 `-DryRun` 预演。装完**重启一次 WorkBuddy** 再做验收。手工步骤与验收命令见 INSTALL-FOR-AGENT.md。
 
 包内是 `hosts/workbuddy/` 这一棵目录：
 

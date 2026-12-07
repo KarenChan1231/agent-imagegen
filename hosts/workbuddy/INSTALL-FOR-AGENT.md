@@ -14,9 +14,25 @@
 - WorkBuddy 桌面版已装；Node 由宿主自带，hook 会在运行时解析**当前**版本，不要把 `binaries/node/versions/<版本号>/node.exe` 写死进任何配置。
 - 从同一版本发行页取 `agent-imagegen-workbuddy-<version>.zip` 与 `latest-workbuddy.json`，先核对 sha256 与字节数再解压。
 - 包内顶层是 `hosts/workbuddy/`，含 `extension/`、`skills/`、`scripts/`、`tests/` 与文档。
-- MCP 已接好（用户确认过就不要再问一遍）。
+- **先确认 MCP 已接好**（`~/.workbuddy/mcp.json` 里有 `artclaw` 与 `mori`）。插件包本身不含 MCP 配置；没接的话面板和刷新快照都拿不到数据。用户确认过就不要再问一遍。
 
-## 2. 三处拷贝
+## 2. 首选：一键安装脚本
+
+解压后先跑 `hosts/workbuddy/install.ps1`，它一次做完下面第 3、4 节的三处拷贝、hook 合并与 workspace 配置，并在 `<workspace>/agent-imagegen/install-backup/<版本>-<时间>/` 留完整备份；失败会按逆序回滚。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\hosts\workbuddy\install.ps1 -Workspace 'D:\real\workspace'
+```
+
+- `-Workspace` 必填（脚本会在缺失时用当前目录，但**明确传**才不会装错工作区）。该目录必须真实存在；面板参数、上传、快照、日志都落在它的 `agent-imagegen/` 下。
+- 脚本自动找两代扩展目录（`versions/<v>/resources/...` 或旧布局），并把 `extension/` 装进**与 id 同名**的 `extensions/agent-imagegen/`。目录名与 `extension.json.id` 不一致会让宿主跳过注册——重启后侧栏就没有入口。
+- 它只合并 `hooks.UserPromptSubmit`，保留其它 hook 和所有顶层键；`mcp.json` 只读不写。
+- 支持 `-DryRun` 预演、`-WorkBuddyRoot` / `-HomeDir` 覆盖安装位置（给非标准布局或测试用）。
+- 跑完**必须重启一次 WorkBuddy**，再做第 5 节的只读验收。脚本会警告仍存在的旧 `extensions/artclaw-imagegen/` 目录，确认新安装正常后由你手工清掉。
+
+下面第 3、4 节是脚本失败时的手工兜底，正常安装不用逐条做。
+
+## 3. 三处拷贝
 
 | 包内 | 目标 |
 |---|---|
@@ -58,7 +74,7 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8')
 
 `inject-prompt.cmd` 会读 `~/.workbuddy/binaries/node/versions/current` 找当前 node.exe，找不到再回退 PATH 的 `node`；它不写 stderr、永远返回 0，所以 hook 永远不会阻塞用户消息。
 
-## 3. 工作区：两份配置必须一致
+## 4. 工作区：两份配置必须一致
 
 `extension/bridge-service.json` 与 `~/.workbuddy/skills/agent-imagegen/assets/extension/bridge-service.json` 的 `workspace` 都要指向**同一个真实存在的目录**：面板参数、上传、快照、日志都落在该目录下的 `agent-imagegen/`。包里默认是发版机的工作区，装到别的机器 / 工作区要**同时改这两份**，改完重启。
 
@@ -66,7 +82,7 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8')
 
 > **参数是全局一份，不是会话级。** 在任意对话里切平台 / 模式 / 模型 / 选风格，会影响之后所有对话、所有工作区的下一次生图。这不是待修项，见 [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)。
 
-## 4. 重启 + 验收
+## 5. 重启 + 验收
 
 **装完必须重启一次 WorkBuddy**：bundled 扩展和 `UserPromptSubmit` hook 都只在启动时扫描。重启后做只读验收，不生图、不报价、不扣积分：
 
@@ -82,7 +98,7 @@ node -e "const s=require('C:/Users/<user>/.workbuddy/settings.json'.replace(/\\/
 
 面板「下载并更新」会把包内 `extension/` 覆盖到扩展目录、`skills/agent-imagegen/` 覆盖到用户级 Skill，并保留两份 `bridge-service.json` 里已有的 `workspace`；旧版本备份在扩展目录的 `.backup/<旧版本>/`。**更新后还要重启一次 WorkBuddy**，运行中的桥不会热加载新代码；面板会在更新成功和运行版本落后时明确提示重启。侧栏只保留一个面板实例：重复点开只会切到已有窗口，不会并存多个。
 
-## 5. 装完说这一句（只一次）
+## 6. 装完说这一句（只一次）
 
 安装并验收通过后，**在安装这次会话里向用户回复一次**；之后不再重复，也不要把它写进 hook / SKILL.md / 系统提示词（那是每轮都占 token 的重复噪音）。照抄下面这段，别加长、别加限制清单（限制在 `KNOWN-LIMITATIONS.md`）：
 

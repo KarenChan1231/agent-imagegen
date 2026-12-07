@@ -25,7 +25,7 @@
  * details (WorkBuddy has no always-loaded Skill).
  */
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -69,6 +69,10 @@ function resolveWorkspace() {
 function writeLog(workspace, record) {
   try {
     const file = join(workspace, 'agent-imagegen', 'inject-hook.log')
+    // A fresh install has no state directory yet. Without this the first
+    // injection logs nothing, and INSTALL's read-only acceptance step looks
+    // like a failed injection even though the prompt was emitted.
+    mkdirSync(dirname(file), { recursive: true })
     try {
       if (statSync(file).size > LOG_MAX_BYTES) {
         const old = readFileSync(file, 'utf8')

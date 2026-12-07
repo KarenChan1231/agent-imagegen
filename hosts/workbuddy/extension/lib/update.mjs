@@ -37,23 +37,22 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 
 /**
- * Rename to agent-imagegen (repo + plugin identity) while keeping the
- * workbuddy-v tag line and the legacy feed/zip contract. The GitHub repo was
- * renamed in place: old URLs 301 to the new one, so keeping the legacy names
- * in feed sources is what lets a 0.1.x updater discover and install 0.2.0.
+ * One identity everywhere: agent-imagegen. The 0.1.x legacy names (old repo,
+ * old zip prefix, second npm identity) were deliberately dropped in 0.3.0 —
+ * this host had not been released yet, so there is no installed base to bridge.
+ * Keeping one repo/prefix makes validateFeed() and the release script agree by
+ * construction instead of by a compatibility table.
  *
- *   REPO / PACK_PREFIX  -> LEGACY values used ONLY to build/validate feed URLs.
- *   DISCOVERY_REPO      -> current repo, used for the releases API.
- *   PACKAGE_NAMES       -> both npm identities are accepted during install.
+ * The workbuddy-v tag line and latest-workbuddy.json feed name stay: they are
+ * per-host version channels, not the old plugin identity.
  */
-export const REPO = 'KarenChan1231/artclaw-imagegen'
-export const DISCOVERY_REPO = 'KarenChan1231/agent-imagegen'
+export const REPO = 'KarenChan1231/agent-imagegen'
 export const TAG_PREFIX = 'workbuddy-v'
 export const FEED_NAME = 'latest-workbuddy.json'
-export const PACK_PREFIX = 'artclaw-imagegen-workbuddy-'
-export const PACKAGE_NAMES = ['@local/agent-imagegen-workbuddy', '@local/artclaw-imagegen-workbuddy']
-export const RELEASE_API = `https://api.github.com/repos/${DISCOVERY_REPO}/releases/latest`
-export const RELEASE_LIST_API = `https://api.github.com/repos/${DISCOVERY_REPO}/releases?per_page=100`
+export const PACK_PREFIX = 'agent-imagegen-workbuddy-'
+export const PACKAGE_NAMES = ['@local/agent-imagegen-workbuddy']
+export const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`
+export const RELEASE_LIST_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`
 export const VERSION_PATTERN = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/
 export const MAX_PACK_SIZE = 64 * 1024 * 1024
 const AGENT = 'artclaw-workbuddy'
@@ -302,11 +301,9 @@ export function installPack(packRoot, layout, version) {
   const savedSkill = readBridgeConfig(layout.skillRoot)
   if (!copyTree(ext, layout.extensionRoot)) throw new Error('pack missing extension/')
   if (existsSync(skill)) copyTree(skill, layout.skillRoot)
-  // No compatibility shim since 0.2.1: the old skills/artclaw-imagegen/ tree is
-  // gone from the pack, so an in-place update no longer plants a forwarding
-  // launcher under the legacy path. A 0.1.x settings.json that still pins the
-  // hook to that path has to be rewritten once by install.ps1; until then the
-  // old hook finds no script and prompt injection stays off.
+  // No legacy shim: the only supported install path is install.ps1, which also
+  // rewrites the hook. An update can only ever replace files under these two
+  // roots; it cannot fix a host-level settings.json pointing at an old path.
   writeBridgeConfig(layout.extensionRoot, savedExt)
   writeBridgeConfig(layout.skillRoot, savedSkill)
   mkdirSync(layout.extensionRoot, { recursive: true })

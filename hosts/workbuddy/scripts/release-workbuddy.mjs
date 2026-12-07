@@ -7,14 +7,12 @@
  *   node hosts/workbuddy/scripts/release-workbuddy.mjs --pack-only <out.zip>
  *
  * Outputs:
- *   releases/workbuddy/artclaw-imagegen-workbuddy-<version>.zip  (legacy feed asset)
- *   releases/workbuddy/agent-imagegen-workbuddy-<version>.zip    (renamed brand asset)
+ *   releases/workbuddy/agent-imagegen-workbuddy-<version>.zip
  *   latest-workbuddy.json          <- repo root, this host's own feed
  *
- * Both zips are byte-identical (same sha256). The LEGACY name is what the feed
- * points at: a 0.1.x updater hard-validates that exact URL and would never see
- * this release otherwise. The renamed name is published alongside it so a
- * fresh install / manual download sees the Agent Imagegen brand.
+ * One identity everywhere since 0.3.0: the feed points at the same zip a fresh
+ * install downloads. The old artclaw-imagegen repo/prefix pair was dropped
+ * when the 0.1.x line was retired (this host had not been released yet).
  *
  * Reproducible by construction: entries sorted by path, fixed DOS timestamp,
  * fixed deflate level. Two runs over the same tree produce the same sha256,
@@ -32,13 +30,12 @@ const repoRoot = resolve(hostDir, '..', '..')
 const packDir = join(repoRoot, 'releases', 'workbuddy')
 const pkgPath = join(hostDir, 'package.json')
 const markerPath = join(hostDir, 'installed-version.json')
+const extManifestPath = join(hostDir, 'extension', 'extension.json')
+const distManifestPath = join(hostDir, 'extension', 'distribution.json')
 const feedPath = join(repoRoot, 'latest-workbuddy.json')
-// The feed URL keeps the legacy repo + legacy pack prefix: 0.1.x updaters
-// validate sources against exactly those strings. GitHub 301s old -> new.
-const FEED_REPO = 'KarenChan1231/artclaw-imagegen'
-const REPO = 'KarenChan1231/agent-imagegen' // brand asset URL only
-const LEGACY_PACK_PREFIX = 'artclaw-imagegen-workbuddy-'
+const REPO = 'KarenChan1231/agent-imagegen'
 const TAG_PREFIX = 'workbuddy-v'
+const PACK_PREFIX = 'agent-imagegen-workbuddy-'
 const PREFIX_IN_ZIP = 'hosts/workbuddy/'
 
 const packOnlyAt = process.argv.indexOf('--pack-only')
@@ -52,10 +49,18 @@ if (wanted) {
   pkg.version = wanted
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8')
   writeFileSync(markerPath, JSON.stringify({ version: wanted }, null, 2) + '\n', 'utf8')
+  // Keep the bundled extension's own manifests in step. Forgetting this used
+  // to leave the running extension reporting the previous version even after
+  // a successful update.
+  for (const p of [extManifestPath, distManifestPath]) {
+    const m = JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''))
+    m.version = wanted
+    writeFileSync(p, JSON.stringify(m, null, 2) + '\n', 'utf8')
+  }
 }
 const version = pkg.version
 const tag = TAG_PREFIX + version
-const zipName = `agent-imagegen-workbuddy-${version}.zip`
+const zipName = `${PACK_PREFIX}${version}.zip`
 
 /** Runtime state is never committed; the pack ships an empty but valid skeleton. */
 const SKELETON = `window.__ARTCLAW_PANEL_DATA__ = ${JSON.stringify({
@@ -161,16 +166,15 @@ function buildZip(entries) {
 
 /**
  * Pinned to @<tag>. @main is a 12h jsDelivr snapshot and 404s for a new tag.
- * Uses the LEGACY repo + LEGACY pack prefix on purpose: validateFeed() in a
- * 0.1.x updater regenerates exactly these three strings before accepting a
- * feed. GitHub redirects the old repo name, so the URLs stay live.
+ * The repo and zip prefix here are the same constants update.mjs validates,
+ * so a feed can never disagree with the asset it advertises.
  */
 function sources(tagName, v) {
-  const legacyFile = `${LEGACY_PACK_PREFIX}${v}.zip`
+  const file = `${PACK_PREFIX}${v}.zip`
   return [
-    `https://github.com/${FEED_REPO}/releases/download/${tagName}/${legacyFile}`,
-    `https://cdn.jsdelivr.net/gh/${FEED_REPO}@${tagName}/releases/workbuddy/${legacyFile}`,
-    `https://raw.githubusercontent.com/${FEED_REPO}/${tagName}/releases/workbuddy/${legacyFile}`,
+    `https://github.com/${REPO}/releases/download/${tagName}/${file}`,
+    `https://cdn.jsdelivr.net/gh/${REPO}@${tagName}/releases/workbuddy/${file}`,
+    `https://raw.githubusercontent.com/${REPO}/${tagName}/releases/workbuddy/${file}`,
   ]
 }
 
@@ -197,12 +201,8 @@ if (packOnlyAt >= 0) {
 }
 
 mkdirSync(packDir, { recursive: true })
-// Brand asset + legacy feed asset are the same bytes; the feed deliberately
-// names the legacy one so pre-rename updaters can still verify and install.
-const legacyName = `${LEGACY_PACK_PREFIX}${version}.zip`
-const zipPath = join(packDir, legacyName)
+const zipPath = join(packDir, zipName)
 writeFileSync(zipPath, bytes)
-writeFileSync(join(packDir, zipName), bytes)
 
 const feed = {
   version,
@@ -218,7 +218,6 @@ writeFileSync(feedPath, JSON.stringify(feed, null, 2) + '\n', 'utf8')
 
 console.log(`version ${version}`)
 console.log(`zip     ${zipPath}`)
-console.log(`brand   ${join(packDir, zipName)} (identical bytes)`)
 console.log(`size    ${size} B (${(size / 1024).toFixed(1)} KB)`)
 console.log(`sha256  ${sha}`)
 console.log(`feed    ${feedPath}`)

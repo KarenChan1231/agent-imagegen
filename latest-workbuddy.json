@@ -1,14 +1,14 @@
 {
-  "version": "0.2.1",
-  "tag": "workbuddy-v0.2.1",
-  "url": "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.1/artclaw-imagegen-workbuddy-0.2.1.zip",
+  "version": "0.3.0",
+  "tag": "workbuddy-v0.3.0",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.0/agent-imagegen-workbuddy-0.3.0.zip",
   "sources": [
-    "https://github.com/KarenChan1231/artclaw-imagegen/releases/download/workbuddy-v0.2.1/artclaw-imagegen-workbuddy-0.2.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/artclaw-imagegen@workbuddy-v0.2.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/artclaw-imagegen/workbuddy-v0.2.1/releases/workbuddy/artclaw-imagegen-workbuddy-0.2.1.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.0/agent-imagegen-workbuddy-0.3.0.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.0/releases/workbuddy/agent-imagegen-workbuddy-0.3.0.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.0/releases/workbuddy/agent-imagegen-workbuddy-0.3.0.zip"
   ],
-  "sha256": "5ddf56e296f39150a6d1f5b831bf9076bac87f87997bd893c710060fb2942603",
-  "size": 346652,
-  "publishedAt": "2026-12-05T07:38:19.543Z",
-  "notes": "WorkBuddy v0.2.1：`skills/artclaw-imagegen/` 整棵移除、包里不再带 hook 转发 shim —— 旧名兼容从四处减到三处（npm 包名 / feed 三源与 zip 名 / 状态回退保持不变）。0.1.x 就地升级的用户重跑一次安装步骤把 hook 重写到 agent-imagegen；不重跑则旧 hook 找不到脚本、提示词注入静默停止。自测 61/61，其中两条断言改为「包内没有旧 skill 目录」「安装器不再写 shim」。"
+  "sha256": "106cf75c49d8213b2d63eb83a68c839a5f2fc3ed7ebde87b0de84555ab0cfb3d",
+  "size": 350375,
+  "publishedAt": "2026-12-07T17:07:38.746Z",
+  "notes": "WorkBuddy v0.3.0：正式发布前的干净断代——包名 / 仓库 / feed 三源 / zip 资产 / 显示名统一为 agent-imagegen，移除 0.1.x 兼容契约与双资产；新增 install.ps1 一键安装（三处拷贝 + hook 合并 + 两份 workspace + 备份回滚 + DryRun），目录名与 id 强一致；修复新机注入日志目录缺失导致验收误判；发布脚本自动同步 extension manifest 版本。0.2.x 可面板更新，0.1.x 需重装。"
 }

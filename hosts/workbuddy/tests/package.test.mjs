@@ -11,9 +11,8 @@ const read = (p) => readFileSync(join(H, p), 'utf8')
 test('本版自己持有版本号，与 installed-version.json 一致', () => {
   const pkg = JSON.parse(read('package.json'))
   const marker = JSON.parse(read('installed-version.json'))
-  // Frozen for 0.1.x updaters: their defaultInstall hard-checks this exact
-  // npm name. The user-visible identity is the extension id / display name.
-  assert.equal(pkg.name, '@local/artclaw-imagegen-workbuddy')
+  // One identity since 0.3.0: no legacy npm name kept for 0.1.x updaters.
+  assert.equal(pkg.name, '@local/agent-imagegen-workbuddy')
   assert.match(pkg.version, VERSION_PATTERN)
   assert.equal(marker.version, pkg.version)
   assert.equal(pkg.workbuddy.tagPrefix, TAG_PREFIX)
