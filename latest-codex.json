@@ -1,13 +1,13 @@
 {
-  "version": "0.7.5",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.5/agent-imagegen-codex-0.7.5.zip",
+  "version": "0.7.6",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.6/agent-imagegen-codex-0.7.6.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.5/agent-imagegen-codex-0.7.5.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.5/releases/codex/agent-imagegen-codex-0.7.5.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.5/releases/codex/agent-imagegen-codex-0.7.5.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/codex-v0.7.6/agent-imagegen-codex-0.7.6.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@codex-v0.7.6/releases/codex/agent-imagegen-codex-0.7.6.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/codex-v0.7.6/releases/codex/agent-imagegen-codex-0.7.6.zip"
   ],
-  "sha256": "b8bfd7fd21ddc64c0f22e6d3056212d9f44e5fea30083d5e31136e77794e4457",
-  "size": 723416,
-  "publishedAt": "2026-12-05T07:26:38.736Z",
-  "notes": "改名为 Agent ImageGen：插件名、MCP 条目、钩子、安装目录、技能目录与资产名全部换掉，旧的 artclaw-imagegen 会在安装时迁移。参数、预算、待办与历史文件保留，功能与 0.7.4 一致。"
+  "sha256": "aeda76ec055f9cf28e7760f39590a77b6492abc166df9164b526024725beb4e3",
+  "size": 736028,
+  "publishedAt": "2026-12-09T11:41:00.000Z",
+  "notes": "面板「最近生成」显示本会话 agent 产出图（每会话 40 张、全局 240 张），图槽默认取会话图、画布素材兜底；新增 agent-images.mjs 从 Codex 的 McpToolCall 图片块采集。参数、预算与历史文件不变。"
 }
