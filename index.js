@@ -2281,7 +2281,7 @@ function pipelineGateSection() {
     '',
     '```',
     '阶段：（每阶段写：做什么 · 用哪个工具 · 它要求什么输入 · 我现在有没有）',
-    '素材：（每个阶段工具的必填图槽，标 ✓/✗，并写清怎么补：画布已有 / mori_import_image / 等上一阶段产出）',
+    '素材：（每个阶段工具的必填图槽，标 ✓/✗，并写清怎么补：画布已有 / 本会话已产出（面板「最近生成」里能直接选到 assetId）/ mori_import_image / 等上一阶段产出）',
     '预估：（每阶段写：大概几分 · 合计）· 预计多久',
     '请选：1 全自动 ｜ 2 审核首张锚图 ｜ 3 审核每轮',
     '```',
@@ -2290,7 +2290,7 @@ function pipelineGateSection() {
     '',
     '**闸门给在第一个扣积分的动作之前**：`prepare` 零积分，`analyze` 与 `run` 都扣。普通工具：读表单 → prepare 算价 → 三选 → run；带 `analysisTasks` 的：读表单 → **三选** → `analyze` → `prepare` → `run`。别为拿准价先 analyze，那是把付费挪到闸门前。',
     '',
-    '**prepare 之前逐槽核对素材。** 平台会在 `prepare` 时拦下缺的必填图槽并报「请添加 XX」。清单里的「素材：」行不是复述上面的模板，是从每个候选工具的 `inputs` 里把 `required && type === \'image\'` 的槽位抄出来，逐个标 ✓/✗，缺的写明怎么补（画布已有 / `mori_import_image` / 等上一阶段产出）。**补不上的阶段不要写进清单**——承诺一个素材拿不到的阶段，比少给一项更糟。',
+    '**prepare 之前逐槽核对素材。** 平台会在 `prepare` 时拦下缺的必填图槽并报「请添加 XX」。清单里的「素材：」行不是复述上面的模板，是从每个候选工具的 `inputs` 里把 `required && type === \'image\'` 的槽位抄出来，逐个标 ✓/✗，缺的写明怎么补（画布已有 / 本会话已产出、面板「最近生成」里能直接选 / `mori_import_image` / 等上一阶段产出）。**补不上的阶段不要写进清单**——承诺一个素材拿不到的阶段，比少给一项更糟。',
     '',
     '**执行中可以换工具。** 跑起来发现不匹配，**只要交付范围、预算、审核方式没变**，可以直接换并说明换了什么、为什么；加预算或改范围才回来问。',
     '',
@@ -3520,6 +3520,10 @@ export const __test = {
   canvasCandidates,
   youngCanvasIds,
   tailNewest,
+  // The second source `/img` is allowed to serve: host attachment objects.
+  // Exported because the boundary (a 64-hex leaf *inside* objects/) is the
+  // whole safety argument, and a boundary nobody tests is a guess.
+  isAttachmentObject,
   unzipTo,
   cmpVersion,
   // Update discovery: the order of the stages, the immutable tag path, and the

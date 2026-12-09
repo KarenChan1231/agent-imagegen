@@ -15,9 +15,9 @@
  */
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
@@ -105,7 +105,7 @@ function readJson(file) {
 const pkg = readJson(join(root, 'package.json'))
 const mod = await import('../index.js')
 const __test = mod.__test ?? {}
-const { canvasCandidates, youngCanvasIds, tailNewest, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
+const { canvasCandidates, youngCanvasIds, tailNewest, isAttachmentObject, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
 const { readState, writeState, settingsOf } = mod.__test ?? {}
 
 // ---------------------------------------------------------------------------
@@ -1261,6 +1261,148 @@ await check('card: the enum table is grouped by designKind, not one flat map', a
   return 'grouped per designKind, single options printed as text'
 })
 
+
+// ---------------------------------------------------------------------------
+// 12. 「最近生成」 — attribution, and the boundary /img now serves
+//
+// lib/agent-images.js answers one question: which results are *the agent's own
+// output*. Every rule below was wrong at least once while building 0.17.0 — a
+// bare `read_image` leaked in as "generated", `"assetId"` was parsed as if it
+// were the plural list, attachment objects got 403'd on display. One assertion
+// per rule, each naming the mistake it prevents.
+// ---------------------------------------------------------------------------
+const agentImages = await import('../lib/agent-images.js')
+
+await check('image tools: namespaced suffix, never by the bare read_image name', () => {
+  assert(agentImages.isImageTool('mcp__mori__mori_get_job'), 'polling a job delivers the image')
+  assert(agentImages.isImageTool('mcp__artclaw__generation_result'), 'fetching a result delivers it too')
+  assert(agentImages.isImageTool('mcp__mori__mori_run_smart_tool'), 'a smart tool run is a producer')
+  // `mori_read_image` deliberately is NOT in the table: reading is how you look
+  // at an image, not how you make one. It earns its place through the assetId
+  // in its arguments having been produced by this session — the second rule,
+  // tested below — which is exactly what keeps a reference image out.
+  assert(!agentImages.isImageTool('mcp__mori__mori_read_image'), 'reading is not producing')
+  assert(!agentImages.isImageTool('read_image'), "the built-in read_image reads the user's file, not ours")
+  assert(!agentImages.isImageTool('mcp__mori__mori_list_assets'), 'listing assets yields no pixels')
+  assert(!agentImages.isImageTool('mcp__mori__mori_search_assets'), 'searching neither')
+  assert(!agentImages.isImageTool(''), 'an empty name is not an image tool')
+  return 'suffix matched, readers excluded'
+})
+
+await check('asset ids: the plural array only, deduped', () => {
+  assertEqual(agentImages.extractAssetIds('{"assetIds":["a1","a2"]}').join(','), 'a1,a2', 'a plain list')
+  assertEqual(agentImages.extractAssetIds('{"assetIds": ["x"]}').join(','), 'x', 'whitespace tolerated')
+  assertEqual(
+    agentImages.extractAssetIds('{"assetIds":["a"]} noise {"assetIds":["b","a"]}').join(','),
+    'a,b',
+    'several results accumulate, duplicates collapse',
+  )
+  assertEqual(agentImages.extractAssetIds('{"assetId":"solo"}').length, 0, 'a singular assetId is not the list')
+  assertEqual(agentImages.extractAssetIds('').length, 0, 'empty text yields nothing')
+  return 'plural key, deduped'
+})
+
+await check('attachment ids map into the store, junk maps nowhere', () => {
+  const hex = 'abcdef'.repeat(10) + 'abcd'
+  const path = agentImages.attachmentFile('/home/u', `sha256:${hex.toUpperCase()}`)
+  assert(path !== '', 'a real sha256 maps to a path')
+  assert(path.endsWith(join('attachments', 'v1', 'objects', 'ab', hex)), path)
+  assertEqual(agentImages.attachmentFile('/home/u', 'not-a-digest'), '', 'garbage maps to nothing')
+  assertEqual(agentImages.attachmentFile('/home/u', 'sha256:abc'), '', 'a short digest is refused')
+  assertEqual(agentImages.attachmentFile('/home/u', ''), '', 'empty is refused')
+  return 'lowercased, sharded by first byte'
+})
+
+await check('/img boundary: only bare 64-hex objects inside the store', () => {
+  const store = join(scratch, 'attachments', 'v1', 'objects')
+  const hex = 'deadbeef'.repeat(8)
+  assert(isAttachmentObject(join(store, 'de', hex)), 'an object file is servable')
+  assert(!isAttachmentObject(store), 'the store root itself is not a file')
+  assert(!isAttachmentObject(join(store, 'de', 'CALLSHEET')), 'a name that is not a digest is refused')
+  assert(!isAttachmentObject(join(store, 'de', hex.slice(0, 63))), 'a short digest is refused')
+  assert(!isAttachmentObject(join(store, '..', 'secret', hex)), 'a traversal out of the store is refused')
+  assert(!isAttachmentObject(join(scratch, 'agent-imagegen', 'state.json')), 'a plugin file is refused')
+  assert(!isAttachmentObject(join(store, 'de') + sep + hex + '.png'), 'a suffixed digest is refused')
+  return 'leaf must be a bare 64-hex name under objects/'
+})
+
+await check('recent images: dedupe, newest first, capped, survives restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aci-recent-'))
+  const file = join(dir, 'agent-images.json')
+  const book = agentImages.createAgentImageLog({ file, home: dir, perSession: 3, total: 9 })
+  const row = (n, at) => ({ attachmentId: `sha256:${String(n).padEnd(64, '0')}`, at, file: join(dir, `${n}.png`) })
+
+  assertEqual(book.record('', row(1, 1)), false, 'no session, no row')
+  book.record('s1', row(1, 100))
+  book.record('s1', row(2, 300))
+  book.record('s1', row(3, 200))
+  assertEqual(book.read('s1').map((r) => r.at).join(','), '300,200,100', 'newest first regardless of arrival order')
+
+  // The same image seen twice (a job polled again) keeps one row, newer time.
+  book.record('s1', row(2, 400))
+  assertEqual(book.read('s1').length, 3, 'the same attachment is one row')
+  assertEqual(book.read('s1')[0].at, 400, 'and the newer time wins')
+
+  book.record('s1', row(5, 500))
+  assertEqual(book.read('s1').length, 3, 'perSession caps the table')
+  assertEqual(book.read('s1')[0].at, 500, 'the cap keeps the newest')
+
+  const again = agentImages.createAgentImageLog({ file, home: dir })
+  assertEqual(again.read('s1').length, 3, 'the table survives a panel restart')
+  again.clear('s1')
+  assertEqual(again.read('s1').length, 0, 'clear empties just that session')
+  rmSync(dir, { recursive: true, force: true })
+  return 'dedupe, ordering, cap, persistence, clear'
+})
+
+await check('backfill: a session with no log on disk replays zero, never throws', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aci-ensure-'))
+  const book = agentImages.createAgentImageLog({ file: join(dir, 'agent-images.json'), home: dir })
+  assertEqual(await book.ensure('session-not-there'), 0, 'nothing to replay')
+  assertEqual(await book.ensure('session-not-there'), 0, 'and asking again is still zero')
+  assertEqual(await book.ensure(''), 0, 'an empty session id is refused')
+  rmSync(dir, { recursive: true, force: true })
+  return 'no log means no replay'
+})
+
+await check('attribution: pixels count only when this session produced the asset', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aci-attrib-'))
+  const hex = (c) => c.repeat(64)
+  for (const c of ['a', 'b', 'c']) {
+    const p = join(dir, 'attachments', 'v1', 'objects', c + c, hex(c))
+    mkdirSync(dirname(p), { recursive: true })
+    writeFileSync(p, 'x')
+  }
+  const book = agentImages.createAgentImageLog({ file: join(dir, 'agent-images.json'), home: dir })
+  const handlers = []
+  book.attach({ on(_event, fn) { handlers.push(fn); return () => {} } })
+  const emit = (event) => handlers.forEach((fn) => fn({ header: { id: 'S' } }, event))
+  const call = (callId, name, args) => emit({ type: 'tool/call', data: { callId, name, arguments: args } })
+  const result = (toolCallId, content, time = 1000) =>
+    emit({ type: 'tool/result', time, data: { message: { toolCallId, content } } })
+  const pic = (leaf) => ({ type: 'image', attachment: { attachmentId: `sha256:${leaf}`, width: 8, height: 6 } })
+
+  // ① a producer announces an asset, then a read hands back its pixels.
+  call('c1', 'mcp__mori__mori_generate_image', '{}')
+  result('c1', [{ type: 'text', text: '{"assetIds":["A1"]}' }])
+  call('c2', 'mcp__mori__mori_read_image', '{"assetId":"A1"}')
+  result('c2', [pic(hex('a'))])
+  assertEqual(book.read('S').length, 1, 'the produced asset is claimed')
+  assertEqual(book.read('S')[0].asset, 'A1', 'and it keeps the platform asset id a slot needs')
+
+  // ② reading an asset this session never produced is somebody else's picture.
+  call('c3', 'mcp__mori__mori_read_image', '{"assetId":"Z9"}')
+  result('c3', [pic(hex('b'))])
+  assertEqual(book.read('S').length, 1, 'a foreign assetId does not sneak in')
+
+  // ③ a producer that hands pixels back directly needs no assetId at all.
+  call('c4', 'mcp__artclaw__generation_result', '{}')
+  result('c4', [pic(hex('c'))], 2000)
+  assertEqual(book.read('S').length, 2, 'a producer counts on its own')
+  assertEqual(book.read('S')[0].asset, '', 'no assetId was named, so none is invented')
+  rmSync(dir, { recursive: true, force: true })
+  return 'announced asset -> pixels claimed; unknown asset stays out'
+})
 
 // ---------------------------------------------------------------------------
 // summary

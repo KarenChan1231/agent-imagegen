@@ -1,14 +1,14 @@
 {
-  "version": "0.17.0",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.0/agent-imagegen-0.17.0.zip",
+  "version": "0.17.1",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.1/agent-imagegen-0.17.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.0/agent-imagegen-0.17.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.17.0/releases/agent-imagegen-0.17.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.17.0/releases/agent-imagegen-0.17.0.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.1/agent-imagegen-0.17.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.17.1/releases/agent-imagegen-0.17.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.17.1/releases/agent-imagegen-0.17.1.zip"
   ],
-  "sha256": "7c016949cc7f9bb6ecaf5aa0d3af7f4e4de1caf1cdd7dbaaebe5b0b653d07689",
-  "size": 153805,
-  "publishedAt": "2026-12-09T10:27:01.810Z",
-  "notes": "新增「最近生成」：只显示本会话里 agent 自己产出的图（按产出型工具或 assetId 归因判定，用户上传的图和画布素材不进），首次打开时从会话日志回填一次，重启后也不会空着；智能工具图片槽默认从这些图取，没有才回落到所选画布。修掉附件对象经 /img 显示时的 403（白名单加「内容寻址对象」第二来源，仍限 64 位 hex 且必须在 objects 根内）。lib/ 已进 files 与打包白名单。",
+  "sha256": "8a6b24764fc05e35d5f86f5c776e9f4fb4caca106d2b8554149d9618af36e3df",
+  "size": 155669,
+  "publishedAt": "2026-12-09T10:48:26.495Z",
+  "notes": "文档与自测补齐：KNOWN-LIMITATIONS 的「最近生成」整节重写（原来还写着轮询画布、agentCanvasId，方向已反），README 正文补上它到底收哪些图；自测 58 -> 65，补的工具名归因、assetIds 解析、附件路径、/img 边界、去重与上限、回填不炸、像素归因端到端七组，全是 0.17.0 新代码此前一条没测的部分；提示词里「素材怎么补」多了「本会话已产出」这条来源，免得 agent 让你 mori_import_image 重传一张它刚生成的图。",
   "minDsh": ""
 }
