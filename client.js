@@ -554,6 +554,9 @@ window.__ModuleLoader__.load({
 .aci-job-state.is-done{color:var(--aci-ok)}
 .aci-job-state.is-failed{color:var(--aci-err)}
 .aci-thumbs{display:flex;gap:5px;flex-wrap:wrap}
+/* 会话内 agent 出图：一条横向带，滚而不是换行，免得十几张把面板撑长 */
+.aci-shots{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.aci-shots .aci-thumb{flex:none}
 .aci-thumb{width:52px;height:52px;border-radius:7px;object-fit:cover;border:1px solid var(--aci-thumb-line);background:var(--aci-thumb-bg);display:block}
 .aci-thumb.slot{border-style:dashed;opacity:.5;display:flex;align-items:center;justify-content:center;
   color:var(--aci-faint);font-size:10px}
@@ -1183,7 +1186,7 @@ window.__ModuleLoader__.load({
         || '',
       ).trim()
       const [data, setData] = useState(null)
-      const [gallery, setGallery] = useState({ jobs: [] })
+      const [gallery, setGallery] = useState({ jobs: [], images: [] })
       const [open, setOpen] = useState(false)
       const [modelOpen, setModelOpen] = useState(false)
       const [error, setError] = useState(null)
@@ -1331,7 +1334,9 @@ window.__ModuleLoader__.load({
       const loadGallery = useCallback(async () => {
         try {
           const value = await call('gallery', { session: sessionId })
-          setGallery(value && Array.isArray(value.jobs) ? value : { jobs: [] })
+          setGallery(value && Array.isArray(value.jobs)
+            ? { jobs: value.jobs, images: Array.isArray(value.images) ? value.images : [] }
+            : { jobs: [], images: [] })
         } catch {
           /* a missing gallery is not an error worth surfacing */
         }
@@ -1936,11 +1941,14 @@ window.__ModuleLoader__.load({
       }, [toolId])
 
       useEffect(() => {
-        if (!toolDetail || toolCanvasId === '') return undefined
+        if (!toolDetail) return undefined
         const needsImage = (toolDetail.inputs || []).some((input) => input && input.type === 'image')
         if (!needsImage) return undefined
         let alive = true
-        call('assets', { canvasId: toolCanvasId })
+        // No canvas is required any more: the slot's default source is what this
+        // conversation already generated. A canvas is only consulted when there is
+        // nothing of our own to offer.
+        call('assets', { canvasId: toolCanvasId, session: sessionId })
           .then((value) => {
             if (!alive) return
             const payload = value && typeof value === 'object' ? value : null
@@ -1952,7 +1960,7 @@ window.__ModuleLoader__.load({
         return () => {
           alive = false
         }
-      }, [toolDetail, toolCanvasId])
+      }, [toolDetail, toolCanvasId, sessionId])
 
       const toolRunning = Boolean(toolRun && toolRun.runId && !['completed', 'failed', 'cancelled', 'interrupted', 'escalated'].includes(toolRun.status))
 
@@ -2282,10 +2290,10 @@ window.__ModuleLoader__.load({
           control = h('div', { className: 'aci-tk-picks' },
             picked.map((assetId) => {
               const asset = candidates.find((item) => item.id === assetId)
-              // Uploaded files carry a local data URL; canvas assets do not, so
-              // they fall back to the host's /preview route, which asks mori for
-              // a ≤1024 px copy and caches it.
-              const shot = (asset && asset.preview)
+              // Uploaded files carry a local data URL; conversation images carry
+              // the host's own /img route; canvas assets carry neither and fall
+              // back to /preview, which asks mori for a ≤1024 px copy.
+              const shot = (asset && (asset.preview || asset.thumbnail))
                 || previewSrc(assetId, toolCanvasId)
               return h('button', {
                 key: assetId,
@@ -2341,7 +2349,7 @@ window.__ModuleLoader__.load({
                           disabled: picked.length >= max,
                           onMouseEnter: () => setToolHover({
                             field: input.id,
-                            src: asset.preview || previewSrc(asset.id, toolCanvasId),
+                            src: asset.preview || asset.thumbnail || previewSrc(asset.id, toolCanvasId),
                           }),
                           onMouseLeave: () => setToolHover(null),
                           onClick: () => toolPatch(input.id, max > 1 ? [...picked, asset.id] : [asset.id]),
@@ -3406,14 +3414,14 @@ window.__ModuleLoader__.load({
           h('div', { className: 'aci-gal' },
             h('div', { className: 'aci-gal-head' },
               h('span', { className: 'aci-label', style: { letterSpacing: '.08em' } }, t('panel.gallery')),
-              (gallery.jobs && gallery.jobs.length)
+              (gallery.jobs && gallery.jobs.length) || (gallery.images && gallery.images.length)
                 ? h('button', {
                     type: 'button',
                     className: 'aci-link',
                     onClick: async () => {
                       try {
                         const value = await call('clear', { session: sessionId })
-                        setGallery({ jobs: value.jobs || [] })
+                        setGallery({ jobs: value.jobs || [], images: [] })
                       } catch {
                         /* ignore */
                       }
@@ -3421,6 +3429,21 @@ window.__ModuleLoader__.load({
                   }, t('panel.gallery.clear'))
                 : null,
             ),
+            /* 这个会话里 agent 自己产出的图。一条横带，最新的在最前面 —— 不需要
+               往上翻聊天记录。它和下面的 job 列表是两回事：那些是插件驱动的运行。 */
+            (gallery.images && gallery.images.length)
+              ? h('div', { className: 'aci-shots' },
+                  gallery.images.slice(0, 16).map((image, index) => h('img', {
+                    key: `${image.attachmentId}:${index}`,
+                    className: 'aci-thumb',
+                    src: imageSrc(image.file),
+                    // The tool name belongs in the tooltip, not in the tile: as the
+                    // alt text it painted "mori_read_image" across a broken image.
+                    alt: `#${index + 1}`,
+                    title: image.tool || '',
+                    loading: 'lazy',
+                  })))
+              : null,
             (gallery.jobs && gallery.jobs.length)
               /* Every run the store keeps is listed; the panel scrolls. A cap here
                  hid the newest batch whenever an older one was still on record. */
@@ -3448,7 +3471,9 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'aci-thumbs' }, slots),
                   )
                 })
-              : h('span', { className: 'aci-empty' }, t('panel.gallery.empty')),
+              : ((gallery.images && gallery.images.length)
+                  ? null
+                  : h('span', { className: 'aci-empty' }, t('panel.gallery.empty'))),
           ),
         )
         : null

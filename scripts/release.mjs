@@ -109,6 +109,7 @@ function packEntries() {
     }
   }
   // 显式列目录，不要用 'releases' 或工作区通配：那会把已发布的包再打进新包，体积翻倍。
+  walk('lib')
   walk('locale')
   walk('docs')
   names.sort()

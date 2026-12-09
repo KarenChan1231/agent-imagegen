@@ -28,9 +28,11 @@ import {
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { spawn } from 'node:child_process'
-import { dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+
+import { createAgentImageLog } from './lib/agent-images.js'
 
 export const inject = ['webServer', 'connection', 'systemPrompt']
 
@@ -665,17 +667,42 @@ async function readCanvasState(canvasId) {
   return { ok: true, revision: Number(call.value.revision) || 0, nodes }
 }
 
-/** Image slots are filled from what already lives on this canvas, plus whatever the panel uploads. */
-async function listAssets(canvasId) {
+/**
+ * How many canvas images an image slot offers.
+ *
+ * A board with a year of work holds hundreds of assets, and a dropdown of all
+ * of them is worse than useless: the picture the user actually wants to edit is
+ * the one they just made. Ten is enough to cover a run and still be scannable.
+ */
+const ASSET_SLOT_LIMIT = 10
+
+/**
+ * The newest `limit` entries of a platform-ordered asset list, newest first.
+ *
+ * `mori_list_assets` returns assets in the order they were added (checked
+ * against `mori_read_canvas`'s `appliedCommandIds`), so the tail is the newest —
+ * the opposite of what a picker wants to show first. A list at or under the
+ * limit keeps the platform's own order: that order is a platform fact, and
+ * reversing a short list would only be churn.
+ */
+function tailNewest(all, limit) {
+  const rows = Array.isArray(all) ? all : []
+  if (!(limit > 0) || rows.length <= limit) return { rows: rows.slice(), truncated: false }
+  return { rows: rows.slice(-limit).reverse(), truncated: true }
+}
+
+/**
+ * Image slots are filled from what already lives on this canvas, plus whatever the panel uploads.
+ */
+async function listAssets(canvasId, limit = 0) {
   const call = await moriCall('mori_list_assets', { canvasId }, TOOL_TIMEOUT_MS)
   if (!call.ok) return { ok: false, reason: call.reason, detail: call.detail ?? '' }
   const rows = Array.isArray(call.value.assets) ? call.value.assets : []
-  return {
-    ok: true,
-    assets: rows
-      .map((row) => ({ id: String(row.assetId ?? row.id ?? ''), name: String(row.name ?? ''), url: String(row.url ?? '') }))
-      .filter((row) => row.id !== ''),
-  }
+  const all = rows
+    .map((row) => ({ id: String(row.assetId ?? row.id ?? ''), name: String(row.name ?? ''), url: String(row.url ?? '') }))
+    .filter((row) => row.id !== '')
+  const picked = tailNewest(all, limit)
+  return { ok: true, assets: picked.rows, total: all.length, truncated: picked.truncated }
 }
 
 /**
@@ -2550,6 +2577,22 @@ function sniffMedia(file) {
   return null
 }
 
+/**
+ * `<home>/attachments/v1/objects/ab/ab12…` — the host's own content-addressed
+ * store for images the agent saw or made.
+ *
+ * Why this has to be readable: 最近生成 shows images that never passed through
+ * this panel's gallery, so the old "must be a gallery item" whitelist refused
+ * every one of them (403, and an <img> that renders as a broken icon). The store
+ * is safe to expose because it is not a directory walk: the leaf must be a
+ * 64-hex object name, and the path must resolve inside that exact root.
+ */
+function isAttachmentObject(target) {
+  const root = resolve(homeDir(), 'attachments', 'v1', 'objects')
+  if (!target.startsWith(root + sep)) return false
+  return /^[0-9a-f]{64}$/i.test(basename(target))
+}
+
 function allowedImageMedia(file, gallery) {
   let target
   try {
@@ -2573,7 +2616,12 @@ function allowedImageMedia(file, gallery) {
     }
     if (member) break
   }
-  if (!member) return null
+  // An attachment object carries no extension, so the filename table cannot name
+  // its type; sniff the bytes instead.
+  if (!member) {
+    if (!isAttachmentObject(target)) return null
+    return sniffMedia(target)
+  }
   const byExtension = IMAGE_MEDIA[extname(file).toLowerCase()]
   return byExtension ?? sniffMedia(target)
 }
@@ -2621,6 +2669,14 @@ function serveImage(req, res, file, gallery) {
 export function apply(ctx, config) {
   let state = readState()
   let gallery = readGallery()
+
+  // 「最近生成」的第二个来源，也是更准的那个：这个会话里 agent 自己产出的图。
+  // 与上面的 gallery 分开存 —— 那是插件自己发起的运行，这是 agent 的 MCP 调用，
+  // 两者各自成表，谁也不覆盖谁。
+  const agentImages = createAgentImageLog({
+    file: join(dataDir(), 'agent-images.json'),
+    home: homeDir(),
+  })
 
   // Probing the tool registry on every assemble is wasteful; half a minute of
   // staleness is plenty for a value that only changes when an MCP is wired up.
@@ -3062,11 +3118,47 @@ export function apply(ctx, config) {
       if (method === 'assets') {
         const body = await readJsonBody(req)
         const canvasId = String(body?.canvasId ?? '')
-        if (canvasId === '') {
-          return send(res, 400, { ok: false, error: { code: 'bad-request', message: 'canvasId required' } })
+        const session = String(body?.session ?? '')
+
+        // 先看这个会话里 agent 自己产出过什么。那才是"我要改这张"的默认来源：
+        // 用户若把图扔进画布，说明他打算在画布上动手，那不该由这里替他决定。
+        // 行里带着平台 assetId，所以能直接填进 mori 的图片槽。
+        if (session !== '') {
+          try {
+            await agentImages.ensure(session)
+          } catch {
+            /* a failed backfill still leaves whatever the table already holds */
+          }
+          const rows = agentImages
+            .read(session)
+            .filter((row) => typeof row.asset === 'string' && row.asset !== '')
+            .slice(0, ASSET_SLOT_LIMIT)
+          if (rows.length > 0) {
+            return send(res, 200, {
+              ok: true,
+              value: {
+                ok: true,
+                source: 'session',
+                assets: rows.map((row) => ({
+                  id: row.asset,
+                  name: row.tool,
+                  url: '',
+                  thumbnail: `/agent-imagegen/api/img?f=${encodeURIComponent(row.file)}`,
+                })),
+                total: rows.length,
+                truncated: false,
+              },
+            })
+          }
         }
-        const value = await listAssets(canvasId)
-        return send(res, 200, { ok: true, value })
+
+        if (canvasId === '') {
+          // Nothing generated in this conversation and no canvas picked: an empty
+          // picker is the honest answer, not an error.
+          return send(res, 200, { ok: true, value: { ok: true, source: 'none', assets: [], total: 0, truncated: false } })
+        }
+        const value = await listAssets(canvasId, ASSET_SLOT_LIMIT)
+        return send(res, 200, { ok: true, value: { ...value, source: 'canvas' } })
       }
 
       if (method === 'asset/import') {
@@ -3294,7 +3386,18 @@ export function apply(ctx, config) {
           // with in-memory append order (oldest first), so a fresh run could slip
           // past the visible cap while older ones stayed on screen.
           .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
-        return send(res, 200, { ok: true, value: { jobs, updatedAt: gallery.updatedAt } })
+        // `images` is this conversation's agent-made output, newest first. It is
+        // separate from `jobs` on purpose: those are runs this plugin drove, these
+        // are the agent's own MCP calls, and mixing them would put two different
+        // things under one "recent runs" heading.
+        //
+        // ensure() backfills from the session's own log the first time this
+        // conversation is asked about — session/event only reports what happens
+        // after the plugin starts, and the images a user wants to see first are
+        // usually the ones already in the transcript.
+        if (wanted) await agentImages.ensure(wanted)
+        const images = wanted ? agentImages.read(wanted) : []
+        return send(res, 200, { ok: true, value: { jobs, images, updatedAt: gallery.updatedAt } })
       }
 
       if (method === 'push') {
@@ -3315,9 +3418,10 @@ export function apply(ctx, config) {
           // Without a session id this wipes every conversation's history.
           const wanted = typeof body?.session === 'string' && body.session !== '' ? body.session : null
           gallery.jobs = wanted ? gallery.jobs.filter((job) => job.session !== wanted) : []
+          agentImages.clear(wanted ?? '')
         }
         writeGallery(gallery)
-        return send(res, 200, { ok: true, value: { jobs: gallery.jobs } })
+        return send(res, 200, { ok: true, value: { jobs: gallery.jobs, images: [] } })
       }
 
       return send(res, 404, { ok: false, error: { code: 'not-found', message: `unknown method: ${method}` } })
@@ -3340,6 +3444,10 @@ export function apply(ctx, config) {
     drainPending()
     return () => clearInterval(timer)
   }, 'agent-imagegen gallery drain')
+
+  // Observing the session stream is the whole of 最近生成 for agent-made images:
+  // no canvas reads, no polling, naturally scoped to one conversation.
+  ctx.effect(() => agentImages.attach(ctx), 'agent-imagegen agent images')
 
   // How many agents managed to register their own section. Stays 0 only when the
   // scope API is missing for every agent, which is exactly when the fallback above
@@ -3411,6 +3519,7 @@ export const __test = {
   promptText,
   canvasCandidates,
   youngCanvasIds,
+  tailNewest,
   unzipTo,
   cmpVersion,
   // Update discovery: the order of the stages, the immutable tag path, and the

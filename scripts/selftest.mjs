@@ -105,7 +105,7 @@ function readJson(file) {
 const pkg = readJson(join(root, 'package.json'))
 const mod = await import('../index.js')
 const __test = mod.__test ?? {}
-const { canvasCandidates, youngCanvasIds, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
+const { canvasCandidates, youngCanvasIds, tailNewest, normalize, promptText, cmpVersion, unzipTo, DEFAULTS } = mod.__test ?? {}
 const { readState, writeState, settingsOf } = mod.__test ?? {}
 
 // ---------------------------------------------------------------------------
@@ -690,6 +690,25 @@ await check('youngCanvasIds: only recently created boards', () => {
   assert(!ids.has('future'), 'a board from the future is not young')
   assertEqual(youngCanvasIds({ ok: false, reason: 'no-credential' }, now).size, 0, 'a failed listing yields none')
   return '2 of 6 young'
+})
+
+// `mori_list_assets` answers in append order, so the *last* entry is the newest
+// picture and the one a user editing something wants first. Ten keeps a long
+// board scannable without hiding the run they just made.
+await check('tailNewest: newest first, capped, platform order kept when short', () => {
+  assert(typeof tailNewest === 'function', 'tailNewest is not exported')
+  const rows = Array.from({ length: 12 }, (_, index) => ({ id: 'a' + (index + 1) }))
+  const capped = tailNewest(rows, 10)
+  assertEqual(capped.rows.length, 10, 'ten at most')
+  assertEqual(capped.rows[0].id, 'a12', 'the last appended asset comes first')
+  assertEqual(capped.rows[9].id, 'a3', 'and the list stops ten back')
+  assertEqual(capped.truncated, true, 'a shortened list says so')
+  const short = tailNewest(rows.slice(0, 3), 10)
+  assertEqual(short.rows.map((row) => row.id).join(','), 'a1,a2,a3', 'under the cap nothing is reordered')
+  assertEqual(short.truncated, false, 'and nothing is claimed to be cut')
+  assertEqual(tailNewest(rows, 0).rows.length, 12, 'no limit means everything, in platform order')
+  assertEqual(tailNewest(null, 10).rows.length, 0, 'a junk list is empty, not a throw')
+  return '12 → newest 10, short lists untouched'
 })
 
 await check('normalize: agentCanvasId is sanitised, never invented', () => {

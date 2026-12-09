@@ -1,14 +1,14 @@
 {
-  "version": "0.16.1",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.1/agent-imagegen-0.16.1.zip",
+  "version": "0.17.0",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.0/agent-imagegen-0.17.0.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.16.1/agent-imagegen-0.16.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.16.1/releases/agent-imagegen-0.16.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.16.1/releases/agent-imagegen-0.16.1.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/v0.17.0/agent-imagegen-0.17.0.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@v0.17.0/releases/agent-imagegen-0.17.0.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/v0.17.0/releases/agent-imagegen-0.17.0.zip"
   ],
-  "sha256": "5c166977943c32f4411f6d2be51b1b445878d29b1776a8931bd493b6d27484c7",
-  "size": 144691,
-  "publishedAt": "2026-12-05T08:25:46.222Z",
-  "notes": "README 第 2 步补上必须装依赖：只改 package.json 不会把包放进 profile，DSH 解析不到就报「包不可用」；装完跑一次 pnpm install（或用插件页的安装/启用）。release.mjs 现在拒绝覆盖已发布版本的字节，除非 --force。",
+  "sha256": "7c016949cc7f9bb6ecaf5aa0d3af7f4e4de1caf1cdd7dbaaebe5b0b653d07689",
+  "size": 153805,
+  "publishedAt": "2026-12-09T10:27:01.810Z",
+  "notes": "新增「最近生成」：只显示本会话里 agent 自己产出的图（按产出型工具或 assetId 归因判定，用户上传的图和画布素材不进），首次打开时从会话日志回填一次，重启后也不会空着；智能工具图片槽默认从这些图取，没有才回落到所选画布。修掉附件对象经 /img 显示时的 403（白名单加「内容寻址对象」第二来源，仍限 64 位 hex 且必须在 objects 根内）。lib/ 已进 files 与打包白名单。",
   "minDsh": ""
 }
