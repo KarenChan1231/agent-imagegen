@@ -64,6 +64,10 @@ test('面板：风格上限提示、置灰、更新失败可见 + 重试按钮',
     assert.match(html, /更新失败/, f)
     assert.match(html, /\/styles\/cover\?styleId=/, f)
     assert.match(html, /\/update\/check|\/update\/' \+ action/, f)
+    assert.match(html, /UPDATE_CHECK_TTL_MS/, f)
+    assert.match(html, /freshCheck\(s\)/, f)
+    assert.match(html, /return updateCall\('check'\)/, f)
+    assert.match(html, /已检查/, f)
   }
 })
 

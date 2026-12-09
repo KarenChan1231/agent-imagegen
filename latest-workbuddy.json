@@ -1,14 +1,14 @@
 {
-  "version": "0.3.0",
-  "tag": "workbuddy-v0.3.0",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.0/agent-imagegen-workbuddy-0.3.0.zip",
+  "version": "0.3.1",
+  "tag": "workbuddy-v0.3.1",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.1/agent-imagegen-workbuddy-0.3.1.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.0/agent-imagegen-workbuddy-0.3.0.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.0/releases/workbuddy/agent-imagegen-workbuddy-0.3.0.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.0/releases/workbuddy/agent-imagegen-workbuddy-0.3.0.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.1/agent-imagegen-workbuddy-0.3.1.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.1/releases/workbuddy/agent-imagegen-workbuddy-0.3.1.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.1/releases/workbuddy/agent-imagegen-workbuddy-0.3.1.zip"
   ],
-  "sha256": "106cf75c49d8213b2d63eb83a68c839a5f2fc3ed7ebde87b0de84555ab0cfb3d",
-  "size": 350375,
-  "publishedAt": "2026-12-07T17:07:38.746Z",
-  "notes": "WorkBuddy v0.3.0：正式发布前的干净断代——包名 / 仓库 / feed 三源 / zip 资产 / 显示名统一为 agent-imagegen，移除 0.1.x 兼容契约与双资产；新增 install.ps1 一键安装（三处拷贝 + hook 合并 + 两份 workspace + 备份回滚 + DryRun），目录名与 id 强一致；修复新机注入日志目录缺失导致验收误判；发布脚本自动同步 extension manifest 版本。0.2.x 可面板更新，0.1.x 需重装。"
+  "sha256": "596595b764073b83926e67c4ebfd581a2f0361abb46368c30006a49e5545bb5c",
+  "size": 352231,
+  "publishedAt": "2026-12-09T06:46:34.681Z",
+  "notes": "面板启动即自查：6 小时内有检查缓存直接显示检查时间与结论，无缓存自动检查；检查失败落盘并显示原因与重试，手动「检查更新」强制刷新。"
 }

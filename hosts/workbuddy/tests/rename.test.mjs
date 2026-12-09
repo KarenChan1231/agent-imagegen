@@ -66,13 +66,14 @@ test('feed 三源钉在新仓库 + 新 zip 名，发现 API 用同一仓库', ()
 })
 
 test('发布脚本只产出一个新名 zip，feed 指向它', () => {
+  const version = JSON.parse(read('package.json')).version
   const rel = resolve(H, '..', '..', 'releases', 'workbuddy')
-  const pack = join(rel, 'agent-imagegen-workbuddy-0.3.0.zip')
+  const pack = join(rel, `agent-imagegen-workbuddy-${version}.zip`)
   assert.ok(existsSync(pack), '新名 zip 必须存在')
-  assert.ok(!existsSync(join(rel, 'artclaw-imagegen-workbuddy-0.3.0.zip')), '不得再发布旧名资产')
+  assert.ok(!existsSync(join(rel, `artclaw-imagegen-workbuddy-${version}.zip`)), '不得再发布旧名资产')
   const feed = JSON.parse(readFileSync(resolve(H, '..', '..', 'latest-workbuddy.json'), 'utf8'))
-  assert.equal(feed.version, '0.3.0')
-  assert.ok(feed.sources.every((u) => u.includes('agent-imagegen-workbuddy-0.3.0.zip')))
+  assert.equal(feed.version, version)
+  assert.ok(feed.sources.every((u) => u.includes(`agent-imagegen-workbuddy-${version}.zip`)))
   assert.ok(feed.sources.every((u) => u.includes('KarenChan1231/agent-imagegen')))
 })
 

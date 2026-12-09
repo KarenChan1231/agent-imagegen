@@ -80,7 +80,7 @@ WorkBuddy 给不出「稳定且跨进程可用的会话标识」，而参数桥�
 
 ## 更新
 
-面板在「刷新快照」下方有「检查更新 / 下载并更新 / 重试」。四条硬契约与 DSH、Codex 两版共用一套：
+面板在「刷新快照」下方有「检查更新 / 下载并更新 / 重试」。**面板启动即自查**：6 小时内有检查结果就直接显示「已检查（…）· 最新 vX」，没有就自动查一次；手动「检查更新」永远强制重查。失败会显示原因和重试按钮，不会再把上次成功的「已是最新」当成当前结论。四条硬契约与 DSH、Codex 两版共用一套：
 
 1. **发现版本**：默认走 `api.github.com/.../releases/latest` 拿 `tag_name`，但**必须按 `workbuddy-v` 前缀校验**。`releases/latest` 按发布时间排序，Codex 或 DSH 发版后可能返回 `codex-v0.7.2` / `v0.13.4`；非本宿主的 tag 一律标 `ignored` 并跳过，绝不拿它拼 feed 路径。
 2. **zip 地址用 `@workbuddy-v<tag>` 钉死**，不用 `@main`（jsDelivr 的 `@main` 是 12h 快照，新 tag 会 404）。feed 里的 `sources` 三条逐字写死到该版本；`validateFeed()` 见到 `@main` / `@latest` 直接报错。

@@ -2151,12 +2151,58 @@ try {
   }
 } catch (_) {}
 
-/* ===== 自更新：失败必须可见（原因 + 重试），绝不静默吞掉 ===== */
+/* ===== 自更新：失败必须可见（原因 + 重试），绝不静默吞掉 =====
+ * 面板启动即自查：先看 /update/status 里有没有 6 小时内的 check 结果，
+ * 没有就自动 POST /update/check。手动「检查更新」永远强制重查并覆盖缓存。
+ */
+const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
 let updateLastAction = 'check';
 function setUpdateLine(text, bad, warn) {
   const el = $('updateLine'); if (!el) return;
   el.textContent = text;
   el.style.color = bad ? '#ff9b9b' : (warn ? '#f0b429' : 'var(--aci-dim)');
+}
+function fmtCheckAge(at) {
+  const t = Date.parse(at);
+  if (!Number.isFinite(t)) return '';
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (min < 1) return '刚刚';
+  if (min < 60) return min + ' 分钟前';
+  if (min < 1440) return Math.round(min / 60) + ' 小时前';
+  return Math.round(min / 1440) + ' 天前';
+}
+function freshCheck(s) {
+  const last = s && s.last;
+  if (!last || last.action !== 'check' || typeof last.at !== 'string') return false;
+  const age = Date.now() - Date.parse(last.at);
+  return Number.isFinite(age) && age >= 0 && age < UPDATE_CHECK_TTL_MS;
+}
+function renderUpdateStatus(s, p) {
+  if (!s || !s.current) return false;
+  const running = (p && p.update && p.update.version) || s.running || s.current;
+  if (s.restartNeeded || (running && running !== s.current)) {
+    setUpdateLine('已更新到 v' + s.current + ' · 请重启 WorkBuddy 生效', false, true);
+    return true;
+  }
+  const last = s.last || null;
+  const age = last && typeof last.at === 'string' ? fmtCheckAge(last.at) : '';
+  if (last && last.action === 'check') {
+    if (last.ok === false) {
+      setUpdateLine('更新检查失败 · ' + (last.message || last.reason || '未知原因') + ' · 点「检查更新」重试', true);
+      $('updateRetry').hidden = false;
+    } else {
+      setUpdateLine('当前 v' + s.current + ' · 已检查' + (age ? '（' + age + '）' : '') + ' · 最新 v'
+        + (last.latest || '?') + (last.newer ? ' · 有更新，点「下载并更新」' : ' · 已是最新'), false);
+      $('updateApply').hidden = !last.newer;
+      const line = $('updateLine'); if (line && last.detail) line.title = String(last.detail);
+    }
+  } else if (last && last.applied) {
+    setUpdateLine('当前版本 v' + s.current + ' · 上次更新成功 v' + (last.latest || s.current)
+      + (age ? '（' + age + '）' : '') + ' · 正在复查…', false);
+  } else {
+    setUpdateLine('当前版本 v' + s.current + ' · 正在检查更新…', false);
+  }
+  return true;
 }
 async function updateCall(action) {
   updateLastAction = action;
@@ -2181,7 +2227,7 @@ async function updateCall(action) {
       setUpdateLine(msg, true);
       $('updateRetry').hidden = false;
     } else if (action === 'check') {
-      setUpdateLine('当前 v' + (r.current || '?') + ' · 最新 v' + (r.latest || '?') + ' · '
+      setUpdateLine('当前 v' + (r.current || '?') + ' · 刚刚检查 · 最新 v' + (r.latest || '?') + ' · '
         + (r.newer ? '有更新，点「下载并更新」' : '已是最新'), false);
       $('updateApply').hidden = !r.newer;
     } else {
@@ -2204,14 +2250,17 @@ Promise.all([
   fetch(BRIDGE_URL + '/update/status').then((r) => r.json()).catch(() => null),
   fetch(BRIDGE_URL + '/ping').then((r) => r.json()).catch(() => null),
 ]).then(([s, p]) => {
-  if (!s || !s.current) return;
-  var running = (p && p.update && p.update.version) || s.running || s.current;
-  if (s.restartNeeded || (running && running !== s.current)) {
-    setUpdateLine('已更新到 v' + s.current + ' · 请重启 WorkBuddy 生效', false, true);
-  } else {
-    setUpdateLine('当前版本 v' + s.current + (s.last && s.last.applied ? ' · 已是最新' : ''), false);
+  if (!renderUpdateStatus(s, p)) {
+    setUpdateLine('更新检查失败 · 连不上本地参数桥', true);
+    $('updateRetry').hidden = false;
+    return;
   }
-}).catch(() => {});
+  if (freshCheck(s)) return;
+  return updateCall('check');
+}).catch(() => {
+  setUpdateLine('更新检查失败 · 连不上本地参数桥', true);
+  $('updateRetry').hidden = false;
+});
 
 applyCache();
 render();

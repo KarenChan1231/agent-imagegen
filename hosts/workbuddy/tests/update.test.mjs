@@ -134,9 +134,40 @@ test('check：外国 tag 标 ignored；三源全试，取 version 最大者而�
   assert.equal(feeds.length, 3, 'every mirror must be probed')
 })
 
+test('check 结果必须落盘：面板启动才知道上次检查时间与结论', async () => {
+  const { updater, root } = await fixture()
+  const r = await updater.check()
+  const saved = JSON.parse(await readFile(join(root, 'update-result.json'), 'utf8'))
+  assert.equal(saved.action, 'check')
+  assert.equal(saved.ok, true)
+  assert.equal(saved.latest, r.latest)
+  assert.equal(saved.at, r.at)
+  assert.match(saved.at, /^\d{4}-\d{2}-\d{2}T/)
+})
+
+test('check 失败也落盘并带可读原因，重开面板不会再假装已是最新', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aci-wb-checkfail-'))
+  await writeFile(join(root, 'installed-version.json'), JSON.stringify({ version: '0.2.0' }))
+  const u = createUpdater({
+    installRoot: root,
+    request: async () => { throw new Error('offline') },
+    install: async () => {},
+  })
+  const r = await u.check()
+  assert.equal(r.ok, false)
+  assert.equal(r.action, 'check')
+  assert.match(r.message, /连不上更新源/)
+  const saved = JSON.parse(await readFile(join(root, 'update-result.json'), 'utf8'))
+  assert.equal(saved.action, 'check')
+  assert.equal(saved.ok, false)
+  assert.equal(saved.message, r.message)
+  assert.ok(saved.at)
+})
+
 test('apply：三源全试、逐源回退、备份旧目录、报告命中源', async () => {
   const { updater, root, calls, installs } = await fixture({ zipByHost: { 'raw.githubusercontent.com': 'fail' } })
   const r = await updater.apply()
+  assert.equal(r.action, 'apply')
   assert.equal(r.applied, true)
   assert.equal(r.current, '0.2.0')
   assert.equal(r.previous, '0.1.0')

@@ -355,15 +355,16 @@ export function createUpdater({
   }
 
   function saveResult(result) {
+    const stamped = { ...result, at: new Date().toISOString() }
     try {
       mkdirSync(root, { recursive: true })
       const tmp = resultFile + '.tmp'
-      writeFileSync(tmp, JSON.stringify({ ...result, at: new Date().toISOString() }, null, 2) + '\n', 'utf8')
+      writeFileSync(tmp, JSON.stringify(stamped, null, 2) + '\n', 'utf8')
       renameSync(tmp, resultFile)
     } catch {
       /* a read-only install must not turn a successful update into a failure */
     }
-    return result
+    return stamped
   }
 
   /** Try every mirror, keep every reason, pick the HIGHEST version. */
@@ -432,33 +433,42 @@ export function createUpdater({
     }
   }
 
+  /**
+   * Persist every check, not just successful applies. The panel reads this on
+   * startup: without a persisted check it can only repeat the last apply's
+   * stale "已是最新" forever. `action` lets the UI tell a check from an apply,
+   * and `message` keeps a network failure visible after a panel reload.
+   */
   async function check() {
     const current = installedVersion()
     const found = await discover()
-    if (!found.ok) return { ok: false, current, ...found }
-    const { feed } = found
-    return {
-      ok: true,
-      current,
-      latest: feed.version,
-      newer: compareVersions(feed.version, current) > 0,
-      url: feed.url,
-      sources: feed.sources,
-      notes: feed.notes,
-      publishedAt: feed.publishedAt,
-      source: found.source,
-      ignored: found.ignored,
-      detail: found.detail,
-    }
+    const result = found.ok
+      ? {
+          ok: true,
+          action: 'check',
+          current,
+          latest: found.feed.version,
+          newer: compareVersions(found.feed.version, current) > 0,
+          url: found.feed.url,
+          sources: found.feed.sources,
+          notes: found.feed.notes,
+          publishedAt: found.feed.publishedAt,
+          source: found.source,
+          ignored: found.ignored,
+          detail: found.detail,
+        }
+      : { ok: false, action: 'check', current, ...found }
+    if (!result.ok) result.message = failureMessage(result)
+    return saveResult(result)
   }
 
   async function apply() {
     const current = installedVersion()
     const found = await discover()
-    if (!found.ok) return saveResult({ ok: false, current, ...found, applied: false })
+    if (!found.ok) return saveResult({ ok: false, action: 'apply', current, ...found, applied: false })
     const feed = found.feed
     if (compareVersions(feed.version, current) <= 0) {
-      return saveResult({ ok: true, current, latest: feed.version, newer: false, applied: false, detail: found.detail })
+      return saveResult({ ok: true, action: 'apply', current, latest: feed.version, newer: false, applied: false, detail: found.detail })
     }
 
     const staging = join(root, '.update-' + Date.now())
@@ -492,7 +502,7 @@ export function createUpdater({
       if (!verified) {
         const checksum = attempts.some((a) => a.detail.includes('checksum'))
         return saveResult({
-          ok: false, current, latest: feed.version, applied: false,
+          ok: false, action: 'apply', current, latest: feed.version, applied: false,
           reason: checksum ? 'checksum' : 'network', detail, attempts,
         })
       }
@@ -511,17 +521,17 @@ export function createUpdater({
           roots.forEach((item, index) => restoreInstall(item, backup + (index ? `.extra-${index}` : '')))
         } catch (restoreError) {
           return saveResult({
-            ok: false, current: installedVersion(), latest: feed.version, applied: false,
+            ok: false, action: 'apply', current: installedVersion(), latest: feed.version, applied: false,
             reason: 'restore', detail: detail + '\nrestore: ' + String(restoreError?.message || restoreError), attempts,
           })
         }
         return saveResult({
-          ok: false, current: installedVersion(), latest: feed.version, applied: false,
+          ok: false, action: 'apply', current: installedVersion(), latest: feed.version, applied: false,
           reason: 'install', detail: detail + '\n' + String(error?.message || error), attempts,
         })
       }
       return saveResult({
-        ok: true, current: feed.version, previous: current, latest: feed.version,
+        ok: true, action: 'apply', current: feed.version, previous: current, latest: feed.version,
         applied: true, newer: true, source: verified.host, backup, detail, attempts,
       })
     } finally {

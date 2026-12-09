@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.workbuddy.ai/extension-distribution.v1.json",
   "extensionId": "agent-imagegen",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "kind": "builtin",
   "grantedPermissions": [
     "*"
