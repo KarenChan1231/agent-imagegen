@@ -38,6 +38,35 @@ const NO_SYNC = process.argv.includes('--no-sync')
 const STATUS_ONLY = process.argv.includes('--status')
 const LOCALAPPDATA = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
 
+/**
+ * The panel loads ./cache/panel-data.js relative to the extension it is
+ * running from. WorkBuddy now installs under versions/<v>/resources/...; the
+ * old unversioned path still exists on some machines. Copying only to the
+ * unversioned path left the live panel with zero styles/tools after a refresh.
+ */
+function workbuddyExtensionCaches() {
+  const found = []
+  const ownExt = dirname(SKILL_SCRIPTS)
+  if (/[\\/]resources[\\/]extensions[\\/]agent-imagegen$/i.test(ownExt.replace(/[\\/]+$/, ''))) {
+    found.push(join(ownExt, 'cache'))
+  }
+  const versionsDir = join(LOCALAPPDATA, 'Programs', 'WorkBuddy', 'versions')
+  if (existsSync(versionsDir)) {
+    for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      found.push(join(
+        versionsDir, entry.name, 'resources', 'app.asar.unpacked', 'resources',
+        'extensions', 'agent-imagegen', 'cache',
+      ))
+    }
+  }
+  found.push(join(
+    LOCALAPPDATA, 'Programs', 'WorkBuddy', 'resources', 'app.asar.unpacked',
+    'resources', 'extensions', 'agent-imagegen', 'cache',
+  ))
+  return [...new Set(found.map((p) => resolve(p)))]
+}
+
 function arg(name) {
   const i = process.argv.indexOf(name)
   return i >= 0 ? process.argv[i + 1] : null
@@ -395,7 +424,7 @@ function syncTo(target) {
 const targets = [
   join(WORKSPACE, '.workbuddy', 'skills', 'agent-imagegen', 'assets', 'cache'),
   join(homedir(), '.workbuddy', 'skills', 'agent-imagegen', 'assets', 'cache'),
-  join(LOCALAPPDATA, 'Programs', 'WorkBuddy', 'resources', 'app.asar.unpacked', 'resources', 'extensions', 'agent-imagegen', 'cache'),
+  ...workbuddyExtensionCaches(),
 ]
 if (!NO_SYNC) {
   for (const t of targets) {

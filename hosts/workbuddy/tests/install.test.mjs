@@ -56,6 +56,17 @@ test('hook 模板走自适应 launcher，不写死 node 版本路径', () => {
   assert.match(cmd, /exit \/b 0/)
 })
 
+test('刷新快照同步到版本化 WorkBuddy 扩展目录', () => {
+  const src = read('extension/scripts/refresh-snapshot.mjs')
+  assert.match(src, /workbuddyExtensionCaches\(\)/)
+  assert.match(src, /readdirSync\(versionsDir, \{ withFileTypes: true \}\)/)
+  assert.match(src, /'versions'/)
+  assert.match(src, /'app\.asar\.unpacked'/)
+  assert.match(src, /'extensions', 'agent-imagegen', 'cache'/)
+  const panel = read('extension/panel.html')
+  assert.match(panel, /<script src="\.\/cache\/panel-data\.js"><\/script>/)
+})
+
 test('两份 bridge-service.json 指向同一个工作区', () => {
   const a = JSON.parse(read('extension/bridge-service.json'))
   const b = JSON.parse(read('skills/agent-imagegen/assets/extension/bridge-service.json'))

@@ -1,14 +1,14 @@
 {
-  "version": "0.3.1",
-  "tag": "workbuddy-v0.3.1",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.1/agent-imagegen-workbuddy-0.3.1.zip",
+  "version": "0.3.2",
+  "tag": "workbuddy-v0.3.2",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.2/agent-imagegen-workbuddy-0.3.2.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.1/agent-imagegen-workbuddy-0.3.1.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.1/releases/workbuddy/agent-imagegen-workbuddy-0.3.1.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.1/releases/workbuddy/agent-imagegen-workbuddy-0.3.1.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.2/agent-imagegen-workbuddy-0.3.2.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.2/releases/workbuddy/agent-imagegen-workbuddy-0.3.2.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.2/releases/workbuddy/agent-imagegen-workbuddy-0.3.2.zip"
   ],
-  "sha256": "596595b764073b83926e67c4ebfd581a2f0361abb46368c30006a49e5545bb5c",
-  "size": 352231,
-  "publishedAt": "2026-12-09T06:46:34.681Z",
-  "notes": "面板启动即自查：6 小时内有检查缓存直接显示检查时间与结论，无缓存自动检查；检查失败落盘并显示原因与重试，手动「检查更新」强制刷新。"
+  "sha256": "91f9f9e17dfaf6eb79468c8f5286fd78e1095a70d2fabe19a5d46bc60e5f95a4",
+  "size": 352751,
+  "publishedAt": "2026-12-09T07:41:42.112Z",
+  "notes": "修复刷新快照只同步旧路径导致面板风格/工具显示 0：现在枚举 WorkBuddy versions/* 下的扩展缓存目录；保留旧路径兼容。启动自查行为沿用 v0.3.1。"
 }
