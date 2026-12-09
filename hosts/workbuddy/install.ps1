@@ -24,7 +24,10 @@ foreach ($required in @(
     'extension\extension.json', 'extension\distribution.json', 'extension\bridge-service.json',
     'extension\server\index.cjs', 'skills\agent-imagegen\SKILL.md',
     'skills\agent-imagegen\scripts\inject-prompt.cmd',
+    'skills\agent-imagegen\scripts\observe-tool.cmd',
+    'skills\agent-imagegen\scripts\observe-tool.mjs',
     'skills\agent-imagegen\assets\hooks\UserPromptSubmit.settings.json',
+    'skills\agent-imagegen\assets\hooks\PostToolUse.settings.json',
     'skills\agent-imagegen\assets\extension\bridge-service.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $hostDir $required) -PathType Leaf)) {
         throw "Missing package file: $required"
@@ -115,14 +118,20 @@ try {
     # and panel both write into it.
     if (-not $DryRun) { New-Item -ItemType Directory -Path (Join-Path $Workspace 'agent-imagegen') -Force | Out-Null }
 
-    # Merge only hooks.UserPromptSubmit. Keep every other hook and top-level key.
-    $tpl = Get-Content -Raw -LiteralPath (Join-Path $hostDir 'skills\agent-imagegen\assets\hooks\UserPromptSubmit.settings.json') -Encoding UTF8 | ConvertFrom-Json
-    $entry = $tpl.hooks.UserPromptSubmit[0]
-    foreach ($h in $entry.hooks) {
-        # Literal replacement: backslashes in a Windows home path are not regex
-        # escapes, and ConvertFrom-Json gives us a plain string here.
-        $h.command = $h.command.Replace('%USERPROFILE%', $wbHome)
-        if ($h.PSObject.Properties['_note']) { $h.PSObject.Properties.Remove('_note') }
+    # Merge only our two hook arrays. Keep every other hook and top-level key.
+    $hookPairs = @(
+        @{ Name = 'UserPromptSubmit'; Template = 'UserPromptSubmit.settings.json' },
+        @{ Name = 'PostToolUse'; Template = 'PostToolUse.settings.json' }
+    )
+    $entries = @{}
+    foreach ($pair in $hookPairs) {
+        $tpl = Get-Content -Raw -LiteralPath (Join-Path $hostDir ('skills\agent-imagegen\assets\hooks\' + $pair.Template)) -Encoding UTF8 | ConvertFrom-Json
+        $entry = $tpl.hooks.($pair.Name)[0]
+        foreach ($h in $entry.hooks) {
+            $h.command = $h.command.Replace('%USERPROFILE%', $wbHome)
+            if ($h.PSObject.Properties['_note']) { $h.PSObject.Properties.Remove('_note') }
+        }
+        $entries[$pair.Name] = $entry
     }
     if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {
         $settings = Get-Content -Raw -LiteralPath $settingsFile -Encoding UTF8 | ConvertFrom-Json
@@ -132,14 +141,16 @@ try {
             $script:treeOrder.Add($settingsFile)
         }
         if (-not $settings.hooks) { $settings | Add-Member -MemberType NoteProperty -Name hooks -Value ([pscustomobject]@{}) -Force }
-        $kept = @()
-        $existing = $settings.hooks.UserPromptSubmit
-        if ($existing) {
-            foreach ($g in $existing) {
-                if (-not ((ConvertTo-Json -Depth 20 -Compress $g) -match 'agent-imagegen|artclaw-imagegen')) { $kept += $g }
+        foreach ($pair in $hookPairs) {
+            $kept = @()
+            $existing = $settings.hooks.($pair.Name)
+            if ($existing) {
+                foreach ($g in $existing) {
+                    if (-not ((ConvertTo-Json -Depth 20 -Compress $g) -match 'agent-imagegen|artclaw-imagegen')) { $kept += $g }
+                }
             }
+            $settings.hooks | Add-Member -MemberType NoteProperty -Name ($pair.Name) -Value (@($kept) + @($entries[$pair.Name])) -Force
         }
-        $settings.hooks | Add-Member -MemberType NoteProperty -Name UserPromptSubmit -Value (@($kept) + @($entry)) -Force
         if (-not $DryRun) {
             [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 30), [Text.UTF8Encoding]::new($false))
         }
@@ -165,7 +176,7 @@ try {
         dryRun = [bool]$DryRun
         restartRequired = $true
     } | ConvertTo-Json -Compress
-    Write-Output 'Installed. Restart WorkBuddy once: bundled extensions and UserPromptSubmit hooks are scanned only at startup.'
+    Write-Output 'Installed. Restart WorkBuddy once: bundled extensions and UserPromptSubmit/PostToolUse hooks are scanned only at startup.'
 } catch {
     $failure = $_
     if (-not $DryRun) {

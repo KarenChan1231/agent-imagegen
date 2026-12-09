@@ -179,6 +179,9 @@
 .aci-job-state.is-done{color:var(--aci-ok)}
 .aci-job-state.is-failed{color:var(--aci-err)}
 .aci-thumbs{display:flex;gap:5px;flex-wrap:wrap}
+/* 会话内 agent 出图：一条横向带，滚动而不是换行，免得十几张把面板撑长 */
+.aci-shots{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.aci-shots .aci-thumb{flex:none}
 .aci-thumb{width:52px;height:52px;border-radius:7px;object-fit:cover;border:1px solid var(--aci-thumb-line);background:var(--aci-thumb-bg);display:block}
 .aci-thumb.slot{border-style:dashed;opacity:.5;display:flex;align-items:center;justify-content:center;
   color:var(--aci-faint);font-size:10px}
@@ -893,9 +896,11 @@ body.wb-view .aci-tk-scroll { max-height:none; }
 
     <div class="aci-gal">
       <div class="aci-gal-head">
-        <span class="aci-label" style="letter-spacing:.08em">最近生成</span>
-        <button class="aci-link" id="galleryReload" title="重新读取扩展 cache 里的本地快照文件（不会连 MCP）">重新载入本地快照</button>
+        <span class="aci-label" style="letter-spacing:.08em">最近生成 · 本会话</span>
+        <button class="aci-link" id="galleryReload" title="重新读取本会话生成记录（面板每 2 秒自动轮询本地桥）">重新载入</button>
+        <button class="aci-link" id="galleryClear" title="同时清空本会话的投递记录与 agent 产出图">清空记录</button>
       </div>
+      <div class="aci-hint" id="galleryStatus" style="margin:0 0 6px"></div>
       <div id="galleryJobs"></div>
     </div>
 
@@ -1028,7 +1033,9 @@ let s = Object.assign({}, DEFAULT, JSON.parse(store.getItem('artclaw-imagegen-pa
 s.libraryStyleIds = (Array.isArray(s.libraryStyleIds) ? s.libraryStyleIds : [])
   .filter((x) => typeof x === 'string' && x).slice(0, STYLE_LIMIT);
 let remembered = JSON.parse(store.getItem('artclaw-imagegen-remembered') || '{}');
-let canvases = [], styles = [], tools = [], toolDetails = {}, galleryJobs = [], liveJobs = [];
+let canvases = [], styles = [], tools = [], toolDetails = {}, galleryJobs = [], galleryImages = [], liveJobs = [];
+/* 最近生成 = 本会话投递历史（/gallery.jobs）+ agent 自己产出的图（/gallery.images）；图槽候选来自后者或画布快照。 */
+let gallerySessionId = '', galleryError = '', galleryLoadedAt = 0;
 let quotes = null, dirPresets = [], snapshotAt = null, styleCovers = {};
 let pinned = false, openT = null, closeT = null, modelOpen = false, styleOpen = false;
 let toolCat = '', toolId = '', toolQuery = '', toolDescOpen = false;
@@ -1055,7 +1062,7 @@ function applyCache() {
   styles = (c.stylesResponse || {}).styles || [];
   tools = (c.smartToolsResponse || {}).tools || [];
   toolDetails = (pd && pd.toolDetails) || {};
-  galleryJobs = (pd && pd.gallery && pd.gallery.jobs) || [];
+  /* galleryJobs 不再来自画布快照，改由 loadSessionGallery() 读本会话投递。 */
   liveJobs = (pd && pd.live && pd.live.jobs) || [];
   quotes = (pd && pd.quotes) || null;
   dirPresets = (pd && pd.dirs && pd.dirs.presets) || [];
@@ -1071,8 +1078,9 @@ function applyCache() {
   $('cacheStatus').textContent = (stale ? '快照较旧，建议刷新 · ' : '')
     + '数据抓取于 ' + when + (age ? '（' + age + '）' : '') + ' · ' + canvases.length + ' 画布 / ' + styles.length + ' 风格（'
     + Object.keys(styleCovers).length + ' 张封面）/ '
-    + tools.length + ' 工具（' + Object.keys(toolDetails).length + ' 张工具卡）/ ' + galleryJobs.length + ' 条画廊 / '
-    + ((quotes && quotes.artclaw && quotes.artclaw.length) || 0) + ' 行价目表。面板不实时连 MCP；点上方「刷新快照」即可只读重拉并自动重载。';
+    + tools.length + ' 工具（' + Object.keys(toolDetails).length + ' 张工具卡）/ '
+    + ((pd.gallery && pd.gallery.jobs) || []).length + ' 张画布资产快照 / '
+    + ((quotes && quotes.artclaw && quotes.artclaw.length) || 0) + ' 行价目表。面板不实时连 MCP；点上方「刷新快照」即可只读重拉并自动重载。「最近生成」单独轮询本地桥，只显示本会话出图。';
 }
 function ago(iso) {
   if (!iso) return '';
@@ -1404,14 +1412,30 @@ function jsonRowsHTML(key, val, fieldId) {
   }
   return rows.length ? '<div class="aci-tk-json">' + rows.join('') + '</div>' : '';
 }
-/* ===== Image slots: local snapshot assets + locally uploaded files ===== */
+/* ===== Image slots: THIS SESSION's agent output first, canvas second =====
+ * DSH parity: what this conversation already generated is the default source;
+ * a canvas is consulted only when there is nothing of our own. Uploaded local
+ * files stay available. Every candidate keeps its platform assetId when known. */
 function imageCandidates() {
   const pd = window.__ARTCLAW_PANEL_DATA__ || {};
   const out = [];
+  const canvasId = String(s.canvasId || '');
+  (galleryImages || []).forEach((img) => {
+    if (!img || !img.asset || !img.file || out.some((x) => x.id === img.asset)) return;
+    out.push({ id: img.asset, name: String(img.tool || '本会话产出'), src: img.file, file: img.file,
+      kind: 'session', persisted: true, assetId: String(img.asset) });
+  });
+  if (out.length) return out;
   ((pd.gallery && pd.gallery.jobs) || []).forEach((job) => {
+    if (!canvasId || String(job.canvasId || '') !== canvasId) return;
     (job.items || []).forEach((it) => {
       if (!it || !it.file || out.some((x) => x.id === it.file)) return;
-      out.push({ id: it.file, name: String(it.name || it.file), src: it.file, file: it.file, kind: 'snapshot', persisted: true });
+      out.push({
+        id: it.file, name: String(it.name || it.file), src: it.file, file: it.file,
+        kind: 'snapshot', persisted: true,
+        canvasId: String(job.canvasId || it.canvasId || ''),
+        assetId: String(it.assetId || ''),
+      });
     });
   });
   toolUploads.forEach((u) => out.push({
@@ -1516,9 +1540,11 @@ function toolHandoffText(d, vals) {
       ids.forEach((id) => {
         const c = cands.find((x) => x.id === id);
         if (!c) { lines.push('    ⚠ 未知图片 ' + id); return; }
-        if (c.kind === 'upload' && c.persisted) lines.push('    本地上传：' + c.file + '（Agent 请读取后转 dataUrl 传给 mori_import_image）');
+        if (c.kind === 'upload' && c.persisted) lines.push('    本地上传：' + c.file + '（Agent 请读取后转 dataUrl 传给 mori_import_image，把返回的 assetId 填进槽位）');
         else if (c.kind === 'upload') lines.push('    ⚠ 未落盘：' + c.name + '（参数桥不可用，请让用户在对话里重新附图）');
-        else lines.push('    本地快照缩略图：' + c.file + '（仅作参考）');
+        else if (c.assetId && c.canvasId) lines.push('    画布资产：assetId=' + c.assetId + '（canvasId=' + c.canvasId + '，缩略图 ' + c.file + '）。该图已在目标画布中，直接用此 assetId 填图槽 / 放进 mori_generate_image 的 references，无需再上传。');
+        else if (c.assetId && c.kind === 'session') lines.push('    本会话 agent 产出：assetId=' + c.assetId + '（缩略图 ' + c.file + '）。直接用此 assetId 填图槽 / references；该图可能同步吐像素但未报资产名，若工具不接受此 id 需让 Agent 重新上传。');
+        else lines.push('    旧快照缩略图：' + c.file + '（无 assetId，仅作参考；请用 mori_list_assets 现查该画布资产）');
       });
     });
   }
@@ -1614,7 +1640,7 @@ function renderToolForm() {
       + (desc.length > 180 ? '<button type="button" class="aci-tk-descmore" id="toolDescMore">' + (toolDescOpen ? '收起' : '展开全文') + '</button>' : '') + '</div>' : '') +
     (d.settings ? '<div class="aci-tk-hint">工具自带参数：' + esc([d.settings.model, d.settings.aspect, d.settings.resolution, d.settings.quality, (d.settings.count || 1) + '张'].filter(Boolean).join(' · ')) + (d.settingsEditable ? '（可覆盖）' : '（面板参数不生效）') + '</div>' : '') +
     (inputs.some((i) => i.type === 'image')
-      ? '<div class="aci-tk-hint aci-tk-uploadnote">' + esc(toolUploadNote || '图片槽支持本机上传（PNG/JPEG/WebP，单张 ≤8MB）；上传后由参数桥落到 agent-imagegen/uploads/，交接指令会带上路径。悬停图片名可看缩略图。') + '</div>'
+      ? '<div class="aci-tk-hint aci-tk-uploadnote">' + esc(toolUploadNote || '候选图优先取本会话 agent 自己产出的图（带平台 assetId），没有才回退到当前所选画布里最新的资产（刷新快照时抓取，最多 10 个画布各 1 张）；也支持本机上传（PNG/JPEG/WebP，单张 ≤8MB）。悬停图片名可看缩略图。') + '</div>'
       : '') +
     (inputs.length ? inputs.map((i) => toolFieldHTML(i, vals)).join('') : '<div class="aci-tk-empty">本地快照里没有这张工具卡的表单字段</div>') +
     '<div class="aci-tk-formactions">' +
@@ -1770,8 +1796,24 @@ function stepLightbox(delta) {
 }
 function renderGallery() {
   const host = $('galleryJobs');
-  if (!galleryJobs.length) { host.innerHTML = '<span class="aci-empty">还没有出图记录。开启后对我说一句要画什么就行。</span>'; return; }
-  host.innerHTML = galleryJobs.map((job, jobIdx) => {
+  const status = $('galleryStatus');
+  if (status) {
+    status.textContent = galleryError
+      ? galleryError
+      : (gallerySessionId ? '本会话 ' + gallerySessionId.slice(0, 8) + ' · 自动更新' : '等待会话开始…');
+    status.classList.toggle('is-stale', !!galleryError);
+  }
+  const shots = (galleryImages || []).slice(0, 16);
+  const shotHTML = shots.length
+    ? '<div class="aci-shots">' + shots.map((img, i) => '<img class="aci-thumb" src="' + esc(img.file) + '" alt="#' + (i + 1) + '" title="' + esc(img.tool || '本会话产出') + '" loading="lazy" />').join('') + '</div>'
+    : '';
+  if (!galleryJobs.length && !shotHTML) {
+    host.innerHTML = '<span class="aci-empty">' + (galleryError
+      ? '读不到本会话出图记录（' + esc(galleryError) + '）。'
+      : '本会话还没有出图记录。对我说一句要画什么，出图后会自动出现在这里。') + '</span>';
+    return;
+  }
+  host.innerHTML = shotHTML + galleryJobs.map((job, jobIdx) => {
     const items = job.items || [];
     const total = Math.min(4, Math.max(job.count || items.length || 1, items.length));
     const slots = [];
@@ -1885,6 +1927,35 @@ async function pingBridge() {
   else setSync('已同步', '#33cc7f');
 }
 setInterval(pingBridge, 4000);
+
+/* 最近生成：只读本地桥的 /gallery（按会话隔离），与图槽候选的画布快照互不影响。 */
+let galleryBusy = false;
+async function loadSessionGallery() {
+  if (galleryBusy) return;
+  galleryBusy = true;
+  try {
+    const res = await fetch(BRIDGE_URL + '/gallery', { cache: 'no-store' });
+    const r = await res.json();
+    if (!r || r.ok === false) throw new Error((r && r.message) || '桥未就绪');
+    gallerySessionId = String(r.sessionId || '');
+    galleryError = gallerySessionId ? '' : '当前会话尚未注入（发一句消息后自动绑定）';
+    galleryJobs = (r.jobs || []).map((job) => ({
+      ...job,
+      items: (job.items || []).map((it) => ({ ...it, file: BRIDGE_URL + it.file })),
+    }));
+    galleryImages = (r.images || []).map((img) => ({ ...img, file: BRIDGE_URL + img.file }));
+    galleryLoadedAt = Date.now();
+    renderGallery();
+  } catch (e) {
+    galleryError = '连不上本地参数桥';
+    galleryJobs = [];
+    galleryImages = [];
+    renderGallery();
+  } finally {
+    galleryBusy = false;
+  }
+}
+setInterval(loadSessionGallery, 2000);
 function save() { store.setItem('artclaw-imagegen-panel', JSON.stringify(s)); store.setItem('artclaw-imagegen-remembered', JSON.stringify(remembered)); queueSync(s); }
 function refreshSummary() {
   clamp();
@@ -2019,7 +2090,13 @@ $('saveDirPick').addEventListener('click', () => {
     ? '常用目录已展开：点一下即可切换；路径相对工作区，也可以直接在输入框里手输绝对路径。'
     : '常用目录已收起；路径仍可在输入框里直接改，回车或点别处生效。');
 });
-$('galleryReload').addEventListener('click', () => { try { window.location.reload(); } catch (_) { applyCache(); renderGallery(); renderLive(); } });
+$('galleryReload').addEventListener('click', () => { loadSessionGallery(); });
+$('galleryClear').addEventListener('click', async () => {
+  try {
+    await fetch(BRIDGE_URL + '/gallery/clear', { method: 'POST', headers: { 'X-ArtClaw-Token': 'artclaw-imagegen-bridge-v1' } });
+    galleryJobs = []; galleryImages = []; renderGallery();
+  } catch (e) { /* bridge offline: leave the existing list alone */ }
+});
 $('reset').addEventListener('click', () => {
   s = Object.assign({}, DEFAULT); remembered = {}; toolValues = {};
   modelOpen = false; styleOpen = false; toolId = ''; toolCat = ''; toolQuery = '';
@@ -2291,6 +2368,7 @@ Promise.all([
 
 applyCache();
 render();
+loadSessionGallery();
 queueSync(s); pingBridge();
 
 </script>

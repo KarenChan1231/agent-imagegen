@@ -19,13 +19,12 @@
  *   2. A hook must never break the user's message. Any error, timeout or
  *      `policy: off` produces empty stdout and exit code 0.
  *
- * The prompt body itself is NOT modified here: `prompt.mjs` stays the single
- * renderer, so parity with upstream DSH still holds. This file only adds a
- * short host-side preamble telling the agent to load the Skill for tool
- * details (WorkBuddy has no always-loaded Skill).
+ * The prompt body is still rendered by `prompt.mjs` alone (parity holds for
+ * every state; only the optional session id is passed in). This file adds the
+ * host-side preamble and persists that session id for the gallery bridge.
  */
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -65,6 +64,45 @@ function resolveWorkspace() {
   return configWorkspace() || resolve(process.cwd())
 }
 
+/**
+ * The panel is a webview and cannot see the current conversation. The CLI does
+ * give every UserPromptSubmit hook a `session_id` on stdin, so we persist it in
+ * the workspace: the bridge scopes gallery drops by it and the injected prompt
+ * stamps the same id into every pending/*.json. A best-effort write — a hook
+ * that cannot write must still inject the prompt and never block the message.
+ */
+function hookInput() {
+  try {
+    const raw = readFileSync(0, 'utf8').replace(/^\uFEFF/, '')
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeSession(workspace, sessionId, input) {
+  const id = String(sessionId || '').trim()
+  if (!id || !/^[A-Za-z0-9._:-]{1,160}$/.test(id)) return false
+  try {
+    const dir = join(workspace, 'agent-imagegen')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'session.json')
+    const value = {
+      sessionId: id,
+      transcriptPath: typeof input.transcript_path === 'string' ? input.transcript_path.slice(0, 600) : '',
+      cwd: typeof input.cwd === 'string' ? input.cwd.slice(0, 600) : '',
+      updatedAt: new Date().toISOString(),
+    }
+    const tmp = `${file}.tmp`
+    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    renameSync(tmp, file)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Best-effort diagnostic log; hook failure must never depend on it. */
 function writeLog(workspace, record) {
   try {
@@ -85,11 +123,16 @@ function writeLog(workspace, record) {
 
 function main() {
   const workspace = resolveWorkspace()
+  const input = hookInput()
+  const sessionId = String(input.session_id || '').trim()
+  const sessionWritten = writeSession(workspace, sessionId, input)
   let stdout = ''
   let error = null
 
   try {
-    const run = spawnSync(process.execPath, [PROMPT_SCRIPT], {
+    const args = [PROMPT_SCRIPT]
+    if (sessionId && /^[A-Za-z0-9._:-]{1,160}$/.test(sessionId)) args.push(`--session=${sessionId}`)
+    const run = spawnSync(process.execPath, args, {
       cwd: workspace,
       env: { ...process.env, ARTCLAW_WORKSPACE: workspace },
       encoding: 'utf8',
@@ -107,6 +150,8 @@ function main() {
   const body = stdout.trim()
   writeLog(workspace, {
     workspace,
+    sessionId: sessionId.slice(0, 40),
+    sessionWritten,
     policySource: 'panel-state.json > state.json > DEFAULTS',
     bytes: body.length,
     injected: Boolean(body) && !error,

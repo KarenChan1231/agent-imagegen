@@ -22,6 +22,9 @@ import { fileURLToPath } from 'node:url'
 import { clampStyleIds } from './lib/styles.mjs'
 import { createStyleCatalog } from './lib/styles.mjs'
 import { createUpdater, failureMessage, resolveInstallLayout, compareVersions } from './lib/update.mjs'
+import { buildGallery, clearGallery, readSession, resolveDropImage } from './lib/gallery.mjs'
+import { createImageStore, workbuddyHome } from './lib/image-store.mjs'
+import { isAttachmentObject, sniffMedia } from './lib/agent-images.mjs'
 
 const PORT = Number(process.env.ARTCLAW_BRIDGE_PORT || 17823)
 const HOST = '127.0.0.1'
@@ -83,6 +86,8 @@ const updater = createUpdater({
   installRoot: INSTALL_ROOT,
   extraRoots: existsSync(LAYOUT.skillRoot) ? [LAYOUT.skillRoot] : [],
 })
+/** 会话产出图：实时 hook 事件 + 首次日志回填，与 jobs 表分开存。 */
+const imageStore = createImageStore({ workspace: WORKSPACE })
 /** Version of the code this bridge process actually loaded, captured at boot. */
 const BRIDGE_VERSION = updater.installedVersion()
 let catalog = null
@@ -309,7 +314,7 @@ const server = createServer((req, res) => {
       workspace: WORKSPACE,
       stateFile: OUT_FILE,
       updatedAtMs: current?.updatedAtMs ?? null,
-      capabilities: ['state', 'upload', 'uploads', 'refresh', 'styles', 'update'],
+      capabilities: ['state', 'upload', 'uploads', 'refresh', 'styles', 'update', 'gallery', 'agent-images', 'assets'],
       update: { version: BRIDGE_VERSION, current: updater.installedVersion(), root: INSTALL_ROOT },
       refreshScript: existsSync(REFRESH_SCRIPT),
     })
@@ -407,6 +412,140 @@ const server = createServer((req, res) => {
           .map((f) => ({ file: `agent-imagegen/uploads/${f}`, bytes: statSync(join(UPLOAD_DIR, f)).size }))
       : []
     send(res, 200, { ok: true, files })
+    return
+  }
+
+  /* ---------- session-scoped generation gallery ----------
+   * The hook records the current session_id in agent-imagegen/session.json;
+   * pending/*.json drops are scoped to it. No session marker => empty gallery,
+   * never another conversation's images. Image bytes are served only through
+   * an opaque drop token belonging to this same session.
+   */
+  if (req.method === 'GET' && url.pathname === '/gallery') {
+    const sessionId = readSession(WORKSPACE)
+    imageStore.drain()
+    const result = buildGallery({ workspace: WORKSPACE, sessionId, panelState: readCurrent() })
+    const answer = imageStore.ensure(sessionId)
+      .then(() => {
+        const images = sessionId ? imageStore.read(sessionId) : []
+        send(res, 200, {
+          ...result,
+          images: images.map((row, i) => ({
+            attachmentId: row.attachmentId,
+            index: i + 1,
+            tool: row.tool || '',
+            asset: row.asset || '',
+            file: '/agent-image?f=' + encodeURIComponent(row.file),
+            at: row.at,
+            width: row.width ?? null,
+            height: row.height ?? null,
+          })),
+        })
+      })
+      .catch(() => send(res, 200, { ...result, images: [] }))
+    void answer
+    return
+  }
+
+  /* 智能工具图槽：本会话 agent 产出的图（带 assetId）优先，画布次之，都没有给空。 */
+  if (req.method === 'GET' && url.pathname === '/assets') {
+    const sessionId = readSession(WORKSPACE)
+    const canvasId = String(url.searchParams.get('canvasId') || '')
+    imageStore.drain()
+    const finish = () => {
+      const rows = sessionId
+        ? imageStore.read(sessionId).filter((row) => typeof row.asset === 'string' && row.asset !== '').slice(0, 10)
+        : []
+      if (rows.length) {
+        send(res, 200, {
+          ok: true,
+          value: {
+            ok: true,
+            source: 'session',
+            total: rows.length,
+            truncated: false,
+            assets: rows.map((row) => ({
+              id: row.asset,
+              name: row.tool || '',
+              url: '',
+              thumbnail: '/agent-image?f=' + encodeURIComponent(row.file),
+            })),
+          },
+        })
+        return
+      }
+      if (!canvasId) {
+        send(res, 200, { ok: true, value: { ok: true, source: 'none', assets: [], total: 0, truncated: false } })
+        return
+      }
+      // Canvas fallback is served by the local snapshot the panel already has;
+      // tell it to use that path instead of inventing assets here.
+      send(res, 200, { ok: true, value: { ok: true, source: 'canvas', assets: [], total: 0, truncated: false } })
+    }
+    imageStore.ensure(sessionId).then(finish).catch(finish)
+    return
+  }
+
+  /** 清空「最近生成」：插件 jobs 与会话产出图两边一起清。 */
+  if (req.method === 'POST' && url.pathname === '/gallery/clear') {
+    if (req.headers['x-artclaw-token'] !== TOKEN) {
+      send(res, 401, { ok: false, reason: 'bad token' })
+      return
+    }
+    const sessionId = readSession(WORKSPACE)
+    const removed = clearGallery({ workspace: WORKSPACE, sessionId, panelState: readCurrent() })
+    imageStore.clear(sessionId)
+    send(res, 200, { ok: true, removed, jobs: [], images: [] })
+    return
+  }
+
+  /**
+   * 会话产出图不是画廊投递，走独立的第二条合法来源：本宿主 blobs 根内的
+   * 64hex 对象。魔数判类型，不放开任何目录。
+   */
+  if (req.method === 'GET' && url.pathname === '/agent-image') {
+    const file = url.searchParams.get('f') || ''
+    const ok = isAttachmentObject(file, workbuddyHome())
+    if (!ok || !existsSync(file)) {
+      send(res, 403, { ok: false, reason: 'image outside allowed object root' })
+      return
+    }
+    const mime = sniffMedia(file)
+    if (!mime) {
+      send(res, 415, { ok: false, reason: 'not a supported image' })
+      return
+    }
+    const bytes = readFileSync(file)
+    res.writeHead(200, {
+      ...CORS,
+      'Content-Type': mime,
+      'Content-Length': bytes.length,
+      'Cache-Control': 'public, max-age=60',
+    })
+    res.end(bytes)
+    return
+  }
+
+  if (req.method === 'GET' && url.pathname === '/gallery/image') {
+    const sessionId = readSession(WORKSPACE)
+    const hit = resolveDropImage({
+      workspace: WORKSPACE,
+      sessionId,
+      panelState: readCurrent(),
+      drop: url.searchParams.get('drop') || '',
+    })
+    if (!hit.ok) {
+      send(res, hit.status || 400, { ok: false, reason: hit.reason })
+      return
+    }
+    res.writeHead(200, {
+      ...CORS,
+      'Content-Type': hit.mime,
+      'Content-Length': hit.bytes.length,
+      'X-ArtClaw-Gallery-Job': String(hit.jobId || ''),
+      'Cache-Control': 'public, max-age=60',
+    })
+    res.end(hit.bytes)
     return
   }
 

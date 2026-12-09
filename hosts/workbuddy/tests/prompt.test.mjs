@@ -149,3 +149,25 @@ test('风格按图算：中性图不带、逐张交代、工具 opt-in', () => {
   assert.match(text, /风格：默认「X」／未用（形态比较）／换成「Y」/)
   assert.match(text, /说不出名字的观感就不带/)
 })
+
+const artReady = { artclaw: true, mori: false }
+const artState = (patch) => ({ ...DEFAULTS, platform: 'artclaw', ...patch })
+
+test('画廊投递：默认保留 <会话id> 占位符以维持历史 parity', () => {
+  const text = promptText(artState({ policy: 'auto' }), artReady)
+  assert.match(text, /session=<会话id>/)
+  assert.doesNotMatch(text, /session='sess-/)
+})
+
+test('画廊投递：传入 sessionId 时写真实会话值，且单引号包裹', () => {
+  const text = promptText(artState({ policy: 'auto' }), artReady, 'sess-abc-123')
+  assert.match(text, /session='sess-abc-123'/)
+  assert.doesNotMatch(text, /session=<会话id>/)
+  assert.match(text, /本会话 id 已由宿主写入投递片段/)
+  assert.match(text, /面板会轮询本地参数桥/)
+})
+
+test('画廊投递：sessionId 里的单引号被转义，不会破坏 PowerShell 片段', () => {
+  const text = promptText(artState({ policy: 'auto' }), artReady, "o'brien")
+  assert.match(text, /session='o''brien'/)
+})

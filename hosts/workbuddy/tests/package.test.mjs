@@ -81,8 +81,64 @@ test('桥：更新三个端点 + 按需封面端点 + capabilities', () => {
   assert.match(bridge, /clampStyleIds\(strings\)/)
 })
 
+test('桥：本会话画廊两个端点 + session 读取', () => {
+  const bridge = read('extension/bridge.mjs')
+  assert.match(bridge, /url\.pathname === '\/gallery'/)
+  assert.match(bridge, /url\.pathname === '\/gallery\/image'/)
+  assert.match(bridge, /readSession\(WORKSPACE\)/)
+  assert.match(bridge, /resolveDropImage\(/)
+  assert.match(bridge, /import \{ buildGallery, clearGallery, readSession, resolveDropImage \} from '\.\/lib\/gallery\.mjs'/)
+})
+
+test('面板：最近生成只读本会话桥路由，图槽候选仍用画布快照', () => {
+  for (const f of ['extension/window.html', 'extension/panel.html']) {
+    const html = read(f)
+    assert.match(html, /loadSessionGallery\(\)/, f)
+    assert.match(html, /fetch\(BRIDGE_URL \+ '\/gallery'/, f)
+    assert.match(html, /setInterval\(loadSessionGallery, 2000\)/, f)
+    assert.match(html, /gallerySessionId/, f)
+    assert.match(html, /最近生成 · 本会话/, f)
+    assert.match(html, /canvasId = String\(s\.canvasId \|\| ''\)/, f)
+    assert.match(html, /assetId: String\(it\.assetId \|\| ''\)/, f)
+  }
+})
+
 test('运行时缓存不进源码树', () => {
   assert.equal(existsSync(join(H, 'skills/agent-imagegen/assets/cache')), false)
   assert.equal(existsSync(join(H, 'node_modules')), false)
   assert.match(read('.gitignore'), /assets\/cache\//)
+})
+
+test('包内必须带会话产出图所需的新文件（lib 目录与双 hook）', () => {
+  const files = [
+    'extension/lib/agent-images.mjs',
+    'extension/lib/host-events.mjs',
+    'extension/lib/image-store.mjs',
+    'skills/agent-imagegen/scripts/observe-tool.mjs',
+    'skills/agent-imagegen/scripts/observe-tool.cmd',
+    'skills/agent-imagegen/assets/hooks/PostToolUse.settings.json',
+  ]
+  for (const f of files) {
+    assert.equal(existsSync(join(H, f)), true, f + ' missing from package')
+    assert.ok(read(f).length > 0, f + ' is empty')
+  }
+  const pkg = JSON.parse(read('package.json'))
+  assert.ok(Array.isArray(pkg.files) && pkg.files.includes('extension'), 'package.json files must include extension')
+  assert.ok(pkg.files.includes('skills'), 'package.json files must include skills')
+  const install = read('install.ps1')
+  assert.match(install, /PostToolUse\.settings\.json/)
+  assert.match(install, /observe-tool\.cmd/)
+})
+
+test('判定契约照抄 DSH：尾词匹配、资产集合、排除内置读图', () => {
+  const mod = read('extension/lib/agent-images.mjs')
+  assert.match(mod, /suffix === known \|\| suffix\.endsWith\('_' \+ known\)/)
+  assert.match(mod, /'generation_submit'/)
+  assert.match(mod, /'generation_result'/)
+  assert.match(mod, /assetIds/)
+  assert.match(mod, /slice\(-200\)/)
+  assert.match(mod, /perSession = 40, total = 240/)
+  const host = read('extension/lib/host-events.mjs')
+  assert.match(host, /unwrapTool/)
+  assert.match(host, /image_blob_ref/)
 })

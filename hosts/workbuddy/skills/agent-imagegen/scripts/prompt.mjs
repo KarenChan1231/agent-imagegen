@@ -317,12 +317,20 @@ function channelLabel(mode) {
   return mode === 'quality' ? 'quality（仅官方快速）' : 'speed（低价慢速，失败后仅在预算内转官方）'
 }
 
-function dropSnippet(jobId, index, dir) {
+/**
+ * `sessionId` is injected by the WorkBuddy UserPromptSubmit hook (the hook has
+ * `session_id` on stdin). With no id the upstream literal `<会话id>` is kept so
+ * check_parity still byte-matches the 0.12.x baseline; with a real id we write
+ * a quoted PowerShell string, which is what the bridge uses to scope gallery.
+ */
+function dropSnippet(jobId, index, dir, sessionId) {
+  const id = typeof sessionId === 'string' ? sessionId.trim() : ''
+  const sessionValue = id ? `'${id.replace(/'/g, "''")}'` : '<会话id>'
   return [
     '```powershell',
     `$d = ${JSON.stringify(dir)}`,
     `New-Item -ItemType Directory -Force -Path $d | Out-Null`,
-    `$j = @{ jobId='${jobId}'; index=${index}; count=<张数>; cost=<actualCost>; file='<该图本地路径>'; session=<会话id> } | ConvertTo-Json -Compress`,
+    `$j = @{ jobId='${jobId}'; index=${index}; count=<张数>; cost=<actualCost>; file='<该图本地路径>'; session=${sessionValue} } | ConvertTo-Json -Compress`,
     `[IO.File]::WriteAllText((Join-Path $d '${jobId}-${index}.json'), $j, [Text.UTF8Encoding]::new($false))`,
     '```',
     '',
@@ -331,7 +339,7 @@ function dropSnippet(jobId, index, dir) {
 }
 
 /** Shared tail for every mode that may actually spend credits. */
-function tailSection(dir) {
+function tailSection(dir, sessionId) {
   return [
     '',
     '## 逐张返图（重要，不要攒批）',
@@ -341,9 +349,11 @@ function tailSection(dir) {
     '1. `generation_result(jobId, index)` 取这一张，把图片直接贴进对话；',
     '2. 记下它返回的本地路径，写入画廊投递文件：',
     '',
-    dropSnippet('JOB_ID', 0, dir),
+    dropSnippet('JOB_ID', 0, dir, sessionId),
     '',
-    '   把 `<张数>`、`<该图本地路径>` 换成真实值，`<actualCost>` 用 generation_status 返回的本任务实际消耗积分（最后一张时给最终值，重复写同一个 jobId 不会重复计账）。`session` 必须原样保留——历史记录按会话隔离。控制条会在两秒内把它显示成缩略图，用户不必等整批结束。',
+    '   把 `<张数>`、`<该图本地路径>` 换成真实值，`<actualCost>` 用 generation_status 返回的本任务实际消耗积分（最后一张时给最终值，重复写同一个 jobId 不会重复计账）。`session` 必须原样保留——历史记录按会话隔离。' + (sessionId
+      ? '本会话 id 已由宿主写入投递片段，直接用，不要换成别的值。面板会轮询本地参数桥，约两秒内把它显示成缩略图，不必点「刷新快照」。'
+      : '控制条会在两秒内把它显示成缩略图，用户不必等整批结束。'),
     '3. 回去再查 generation_status，重复直到全部出完。',
     '',
     '全部完成后报告 jobId、实际消耗积分与图片落盘目录。',
@@ -402,7 +412,7 @@ function paramLines(state) {
   ].join('\n')
 }
 
-function promptText(state, ready = { artclaw: true, mori: false }) {
+function promptText(state, ready = { artclaw: true, mori: false }, sessionId = '') {
   // Converge a stale multi-selection BEFORE any consumer sees it, including
   // paramLines(): otherwise the parameter block would still list 3 ids while
   // the style section correctly shows only one.
@@ -459,7 +469,7 @@ function promptText(state, ready = { artclaw: true, mori: false }) {
       '',
       `**预算是硬约束。** 累计预计消耗不得超过 ${state.maxEstimatedCost} 积分；装不下就自己降档（减张数、降分辨率、换更便宜的模型），并在报告里说明降了什么。`,
       banned,
-      ...tailSection(saveDir),
+      ...tailSection(saveDir, sessionId),
     ].join('\n')
   }
 
@@ -506,7 +516,7 @@ function promptText(state, ready = { artclaw: true, mori: false }) {
     panelNoiseSection(),
     '',
     banned,
-    ...tailSection(saveDir),
+    ...tailSection(saveDir, sessionId),
   ].join('\n')
 }
 
@@ -863,8 +873,8 @@ function resolveReady(explicit) {
   return { artclaw: list.includes('artclaw'), mori: list.includes('mori') }
 }
 
-function renderPrompt(state, ready = { artclaw: true, mori: false }) {
-  return promptText(state, ready)
+function renderPrompt(state, ready = { artclaw: true, mori: false }, sessionId = '') {
+  return promptText(state, ready, sessionId)
 }
 
 /**
@@ -880,7 +890,7 @@ const HOST_NOTE = [
   '## WorkBuddy 宿主附注（不改变以上策略与流程）',
   '',
   '- **「把下面四行原样给他」怎么理解**：四行的结构、「阶段 / 素材 / 预估 / 请选」这四个标签、以及「请选」那行的文案原样保留。「阶段」里的工具名必须是这一轮 `mori_get_smart_tool` 现读出来的，不是模板里的示例；「素材」按每个候选的 `inputs` 里 `required && type === \'image\'` 的槽位逐项标 ✓/✗，缺的写清怎么补；「预估」按本次任务**真实的阶段数与量级**给对。这四行都必须是真查出来的，模板里是占位符，没有可照抄的答案。',
-  '- 上面「控制条会在两秒内把它显示成缩略图」是 DSH 的宿主能力。本移植的面板只读本地快照，`agent-imagegen/pending/` 的投递文件**只落盘**；画廊缩略图要等 MCP 侧生成完成、点面板顶部「刷新快照」后才会出现。**逐张贴图照做，但不要承诺面板两秒内可见**。',
+  '- 上面「两秒内显示成缩略图」在本移植同样成立：`agent-imagegen/pending/` 的投递文件由本地参数桥按本会话读取，面板每两秒轮询一次，写完投递文件即出现缩略图，不必点「刷新快照」。`session` 字段务必用片段里宿主注入的真实会话 id（不要写占位符、不要留空），否则画廊不会把这张图算进本会话。**逐张贴图照做**。',
   '- 上面「插件在生成完成后会自动把原图存到本地」同样是 DSH 的宿主能力；**本移植不会自动落盘**。需要交付原件时直接用 `mori_read_image` 的 `mode:"original"` 主动导出，或按面板下载目录取回，不要花时间核对是否已有自动落盘文件。',
   '- 参数与 MCP 就绪状态来自本地文件 / `--ready`，不会在用户拨动面板的瞬间推送；下一次生图前重新读取即为最新值。',
 ].join('\n')
@@ -891,7 +901,7 @@ if (process.argv[1] && process.argv[1].endsWith('prompt.mjs')) {
   // the next generation will actually use, not DEFAULTS out of state.json.
   const effective = resolveEffective({ session: args.session, extraPatch: args.patch })
   const ready = resolveReady(args.ready)
-  const text = renderPrompt(effective.params, ready)
+  const text = renderPrompt(effective.params, ready, args.session)
   // policy=off injects nothing at all — not even the footnote (DSH parity).
   process.stdout.write(text + (text.trim() ? HOST_NOTE : '') + '\n')
 }

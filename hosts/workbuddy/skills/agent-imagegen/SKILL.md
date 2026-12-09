@@ -25,7 +25,7 @@ v0.12.x 时代仅允许四处 host 专属差异：
 - `$d = ...` 目录由 `$DSH_HOME/agent-imagegen/pending` 改为本工作区 `agent-imagegen/pending`（并跟随面板「下载目录」`saveDir`）；
 - `session=$env:DSH_SESSION_ID` 改为 `session=<会话id>`（WorkBuddy 没有 DSH 会话环境变量）；
 - 参数来源由 DSH 的「面板 PATCH 写 `state.json`」改为「面板写 `panel-state.json`，由 `scripts/params.mjs` 合并」，`prompt.mjs` 与 `effective.mjs` 共用它；
-- CLI 输出末尾追加一段「WorkBuddy 宿主附注」，说明 DSH 原文里「控制条两秒内显示缩略图」「生成完自动落盘原图」在本移植不成立（`pending/` 只落盘、画廊要点「刷新快照」、原件要主动导出）、四行闸门模板的「原样」与「工具名现查 / 素材标 ✓✗ / 预估必须对」如何消歧、以及参数不实时推送。**`policy=off` 时连附注也不输出**，保持「如同没装插件」。
+- CLI 输出末尾追加一段「WorkBuddy 宿主附注」，说明 DSH 原文里「生成完自动落盘原图」在本移植不成立（原件要主动导出）、四行闸门模板的「原样」与「工具名现查 / 素材标 ✓✗ / 预估必须对」如何消歧、以及参数不实时推送。`pending/` 投递的画廊已改为**按会话实时可读**：面板每 2 秒轮询本地桥 `/gallery`，写完投递文件即显示缩略图，不必点「刷新快照」。**`policy=off` 时连附注也不输出**，保持「如同没装插件」。
 
 > 注意：上游由 cordis Host 把面板状态直接注入 Agent 提示词，并用 `probeTools()` 动态探测 MCP 是否接入。WorkBuddy 用「面板 → 本地同步桥 → 工作区文件 → `UserPromptSubmit` hook 每轮重读并注入」复刻前者；MCP 就绪仍由 `--ready` / `ARTCLAW_MCP_READY` 显式声明。Agent **不会在用户拨动参数的瞬间主动反馈**，但下一条用户消息到来时注入文本必然是面板最新参数，且与实际生效参数一致。
 
@@ -40,7 +40,7 @@ v0.12.x 时代仅允许四处 host 专属差异：
 
 ## 本地数据快照（面板不连 MCP）
 
-面板运行在 `wb-extension://` 独立窗口里，没有 MCP 通道。所有展示数据都来自扩展 `cache/panel-data.js` —— 一份由**只读** MCP 调用预先落盘的本地聚合快照，页面加载时由 `<script>` 直接读取。画廊缩略图是真实图片文件，放在 `cache/thumbs/`，不依赖网络或登录态。
+面板运行在 `wb-extension://` 独立窗口里，没有 MCP 通道。画布 / 风格 / 工具 / 图槽候选都来自扩展 `cache/panel-data.js` —— 一份由**只读** MCP 调用预先落盘的本地聚合快照，页面加载时由 `<script>` 直接读取。这份快照里的画廊只作**图槽候选**（按当前所选画布过滤，带 assetId）；面板底部「最近生成」另有数据源：本地桥 `/gallery` 按会话读 `agent-imagegen/pending/*.json`，每 2 秒轮询，图字节经 `/gallery/image?drop=<token>` 返回。两条链路互不混用。
 
 快照内容：
 
@@ -48,7 +48,7 @@ v0.12.x 时代仅允许四处 host 专属差异：
 |---|---|---|
 | `canvasesResponse` / `stylesResponse` / `smartToolsResponse` | `mori_list_canvases` / `mori_list_library_styles` / `mori_list_smart_tools` | 画布下拉、风格库、工具列表 |
 | `toolDetails` | `mori_get_smart_tool`（逐工具只读调用，22 个） | 智能工具**完整表单** `inputs`，面板按类型渲染 image / text / textarea / select / multiselect / range / number / JSON 配置；image 槽按 `maxImages` 限制（38 个槽中 34 个为 1 张） |
-| `gallery.jobs` | `mori_list_assets` + `mori_read_image(mode=preview)`，预览 blob 复制到 `cache/thumbs/` | 「最近生成」真实缩略图（`items[].file` 为相对路径） |
+| `gallery.jobs` | `mori_list_assets` + `mori_read_image(mode=preview)`，每画布取最新 1 张、最多 10 画布，预览 blob 复制到 `cache/thumbs/` | **智能工具图槽候选**（只显示 `s.canvasId` 对应画布，带 `canvasId` + `assetId`）；不用于「最近生成」 |
 | `live.jobs` | Agent 提交任务后写入 `{jobId,prompt,status:'running',count,done,startedAt}` | 打开面板时渲染 live 进度条；**不实时轮询**，每次重开读最新快照 |
 | `quotes` | 由 `build-panel-data.mjs` 从 `state.mjs` 的 PRICING 生成 | 「费用预估」卡；**不是实时报价**，真正出图前仍须调 `generation_quote` / `mori_quote_image` |
 | `styleCovers` | `mori_get_library_style`（取 `coverAssetId`）+ `mori_read_library_image(mode=preview)` | 审美风格缩略图；77 张小封面落在 `cache/thumbs/style-*.jpg`，列表行内小图 + **列表下方固定高度预览区**（不使用 fixed 浮层，绝不遮挡列表文字）。无封面时如实显示占位，不拿别的图冒充。**面板按用户要求强制单选**（`STYLE_LIMIT = 1`）：点新风格替换旧的、点已选的取消、计数「已选 n / 1」；旧 localStorage 里的多个风格在启动时截断为 1 个。平台本身仍允许最多 3 个，但面板只发 1 个 |
@@ -76,7 +76,7 @@ ARTCLAW_WORKSPACE="<工作区绝对路径>" node <skill-dir>/scripts/refresh-sna
 | 审美风格封面 | `mori_get_library_style` + `mori_read_library_image(mode=preview)` | `raw/style-covers.json` + `thumbs/style-*`，断点续跑只补新增/缺失 |
 | 模型目录（信息用） | `models_list` + `mori_models` | `raw/models.json` |
 
-之后自动跑 `scripts/build-panel-data.mjs --cache <ext>/cache` 聚合成 `panel-data.js/.json`，再把 `cache/` 同步到项目 Skill `assets/cache/`、用户级 Skill `assets/cache/`、bundled 扩展安装目录三处，并打印摘要。**某类失败时保留该类旧数据并列入 warnings，绝不用空列表冒充成功**；只有三类核心列表失败才返回非 0。按钮链路会自动重载；仅当用命令行跑完时才需要提醒用户点画廊「重新载入本地快照」（或重开面板窗口）。面板本身永远不实时连 MCP。
+之后自动跑 `scripts/build-panel-data.mjs --cache <ext>/cache` 聚合成 `panel-data.js/.json`，再把 `cache/` 同步到项目 Skill `assets/cache/`、用户级 Skill `assets/cache/`、bundled 扩展安装目录三处，并打印摘要。**某类失败时保留该类旧数据并列入 warnings，绝不用空列表冒充成功**；只有三类核心列表失败才返回非 0。按钮链路会自动重载；仅当用命令行跑完时才需要提醒用户重开面板窗口（「最近生成」会自动轮询本地桥，不必手动重载）。面板本身永远不实时连 MCP。
 
 **不属于快照、刷新不会改动**：`raw/live.json`（生成中进度，由 Agent 提交任务时写）、`raw/dirs.json`（本地静态目录预设）、`quotes`（来自 `state.mjs` 的静态价目表，不是实时报价）、`agent-imagegen/uploads/`（用户在工具卡上传的本地图）、`panel-state.json`（面板参数）。
 
@@ -132,6 +132,8 @@ curl -s http://127.0.0.1:17823/uploads
 - `POST /state`：只接受 `PATCH_KEYS` 白名单参数，body 上限 16 KiB。
 - `POST /upload`：`{name, dataUrl}`，仅 PNG/JPEG/WebP、单张 ≤8 MiB、校验文件魔数，写入 `agent-imagegen/uploads/<随机名>.<ext>`，返回工作区相对路径。body 上限 12 MiB。
 - `GET /uploads`：列出已落盘的本地图片。
+- `GET /gallery`：读 `agent-imagegen/session.json`（UserPromptSubmit hook 写入的真实 `session_id`）+ `pending/*.json`，只返回**本会话**的投递，按 jobId 聚合、时间倒序、最多 8 条；无会话标记时返回空，绝不显示别的会话。面板每 2 秒轮询一次。
+- `GET /gallery/image?drop=<文件名>`：按本会话 drop token 取图片字节，只允许落在保存目录内的 PNG/JPEG/WebP，路径不越界；面板缩略图与大图都走这个端点。
 - `POST /refresh`：`{skip:[]}`，可选 `["covers","gallery","tools"]` 跳过对应分类。桥只 spawn 同目录**固定**的 `refresh-snapshot.mjs`，不接任意路径或命令，5 分钟超时；同一时刻只允许一个刷新任务。
 - `GET /refresh/status`：返回当前/最近一次刷新任务的 `running` / `exitCode` / `summary` / `warnings` / 最近 40 行日志，供面板轮询进度。
 - `GET /ping`：返回 `capabilities`（含 `refresh`）与 `refreshScript`，面板据此判断桥是否支持刷新。
@@ -146,10 +148,10 @@ curl -s http://127.0.0.1:17823/uploads
 
 对齐 DSH 原插件 `client.js` 的 `image` 输入渲染：
 
-1. 每个图片槽显示已选 chips（点一下移除）、`＋ 上传本地图`（隐藏 `input[type=file]`，`accept=image/png,image/jpeg,image/webp`）、本地快照资产候选 chips，以及**槽位下方固定高度的缩略图预览区**——悬停任一图片名显示真实缩略图，预览区不覆盖任何表单文字。
+1. 每个图片槽显示已选 chips（点一下移除）、`＋ 上传本地图`（隐藏 `input[type=file]`，`accept=image/png,image/jpeg,image/webp`）、本地快照资产候选 chips，以及**槽位下方固定高度的缩略图预览区**——悬停任一图片名显示真实缩略图，预览区不覆盖任何表单文字。快照候选**只显示当前 UI 所选画布**（`s.canvasId`）里最新的图：刷新时按 `updatedAt` 取最近 10 个画布、每个取 `mori_list_assets` 末项（最新资产）,不拉全量。未选画布时快照候选为空，仍可上传本地图。
 2. 上限来自工具定义的 `input.maxImages`。38 个 image 槽里 34 个是 1 张、另有 2/6/7/8 张的 4 个。单图槽里再选或再上传一张会**替换**当前图；多图槽满额后禁用候选与上传。面板明确显示「本槽上限 N 张 · 已选 n/N」。
 3. 上传的字节先经 `FileReader` 变成 dataUrl 供即时预览，再由 `POST /upload` 落到 `agent-imagegen/uploads/`。桥不可用或只读预览时图片只留在面板内存，交接指令会写明「未落盘，请让用户在对话里重新附图」，**不要假装图片已可用**。
-4. 「生成交接指令」除参数 JSON 外，会列出每个图片槽的文件路径：本地上传的写「Agent 请读取后转 dataUrl 传给 `mori_import_image`」；快照缩略图标注「仅作参考」。Agent 执行时先读文件再组 `data:image/...;base64,...`，画布 id 取当前生效参数。
+4. 「生成交接指令」除参数 JSON 外，会列出每个图片槽：本地上传的写「Agent 请读取后转 dataUrl 传给 `mori_import_image`，把返回的 assetId 填进槽位」；快照候选写「画布资产：assetId=…（canvasId=…，缩略图 …）」，**该图已在目标画布中，直接用 assetId 填图槽 / 放进 `mori_generate_image.references`，无需再上传**。只有旧快照（无 assetId）才标注「仅作参考」。
 5. 工具卡小标题用加粗/亮色/左侧强调条与说明文字拉开层级，字段之间有分隔线；说明、提示用更弱的字号与底色。
 
 ### 下载目录（saveDir）的完整链路
@@ -286,7 +288,8 @@ mori 智能工具顺序：`list_smart_tools` → `get_smart_tool` 取 inputs/ver
 - `scripts/prompt.mjs`：逐字移植的提示词渲染器；可直接运行，输出本轮注入文本（自动读面板参数，与 `effective.mjs` 同源）。
 - `scripts/inject-prompt.mjs`：**`UserPromptSubmit` hook 入口**（见「提示词自动注入」）；从 `bridge-service.json` 解析固定工作区、设置 `ARTCLAW_WORKSPACE`、拉起 `prompt.mjs`，供 CLI 每轮自动注入；`assets/hooks/UserPromptSubmit.settings.json` 是可复用的配置片段。
 - `scripts/state.mjs`：逐字移植的状态/会话归一化与持久化；`get` / `set` / `reset` 三个子命令。
-- `scripts/bridge.mjs`：只监听 127.0.0.1 的参数同步桥；接收面板 patch（含 `saveDir`）并写入 `agent-imagegen/panel-state.json`；另提供 `POST /refresh` 与 `GET /refresh/status`，为面板「刷新快照」按钮拉起只读刷新脚本。
+- `scripts/bridge.mjs`：只监听 127.0.0.1 的参数同步桥；接收面板 patch（含 `saveDir`）并写入 `agent-imagegen/panel-state.json`；提供 `POST /refresh` 与 `GET /refresh/status` 拉起只读刷新脚本；提供 `GET /gallery` 与 `GET /gallery/image` 读本会话投递（聚合逻辑在 `extension/lib/gallery.mjs`）。
+- `scripts/inject-prompt.mjs`：UserPromptSubmit hook；每轮从 stdin 读 `session_id`，写入 `agent-imagegen/session.json`，并把同一 id 作为 `--session` 传给 `prompt.mjs` 注入投递片段。`prompt.mjs` 未收到 id 时保留上游 `<会话id>` 占位符，历史 parity 不受影响。
 - `assets/extension/server/index.cjs`：WorkBuddy 扩展 service 入口，宿主启动后自动拉起参数桥（详见「参数同步桥」）；另有 `extension.json` / `distribution.json` / `bridge-service.json` 作为可复用的声明与配置副本。
 - `scripts/refresh-snapshot.mjs`：只读白名单 MCP 重建 `cache/` 并同步到 4 个安装目录；面板按钮与命令行共用这一个脚本。
 - `scripts/params.mjs`：**参数唯一来源**，`panel-state.json > state.json（会话覆盖）> DEFAULTS`；`effective.mjs` 与 `prompt.mjs` 都调它，避免注入文本与生效参数漂移。

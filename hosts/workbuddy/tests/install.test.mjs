@@ -67,6 +67,32 @@ test('刷新快照同步到版本化 WorkBuddy 扩展目录', () => {
   assert.match(panel, /<script src="\.\/cache\/panel-data\.js"><\/script>/)
 })
 
+test('画廊快照：最近 10 个画布各取最新 1 张，条目带 canvasId/assetId', () => {
+  const src = read('extension/scripts/refresh-snapshot.mjs')
+  assert.match(src, /GALLERY_CANVAS_LIMIT\s*=\s*10/)
+  assert.match(src, /\.sort\(\(a, b\) => String\(b\.updatedAt \|\| b\.createdAt/)
+  assert.match(src, /\.slice\(0, GALLERY_CANVAS_LIMIT\)/)
+  assert.match(src, /assets\[assets\.length - 1\]/, 'last asset is the newest')
+  assert.match(src, /canvasId: c\.id, assetId: String\(newest\.id\)/)
+  assert.doesNotMatch(src, /assets\.slice\(0, 2\)/, 'no longer takes the first two assets')
+  assert.doesNotMatch(src, /shots >= 8/, 'no 8-thumbnail cap')
+})
+
+test('图槽候选只取当前所选画布，交接写 assetId 而不是仅作参考', () => {
+  const panel = read('extension/panel.html')
+  assert.match(panel, /const canvasId = String\(s\.canvasId \|\| ''\)/)
+  assert.match(panel, /String\(job\.canvasId \|\| ''\) !== canvasId\) return/)
+  assert.match(panel, /kind: 'snapshot', persisted: true,[\s\S]{0,160}assetId: String\(it\.assetId \|\| ''\)/)
+  assert.match(panel, /画布资产：assetId=' \+ c\.assetId/)
+  assert.match(panel, /直接用此 assetId 填图槽/)
+  assert.match(panel, /旧快照缩略图：/)
+  assert.doesNotMatch(panel, /本地快照缩略图：' \+ c\.file \+ '（仅作参考）/)
+
+  const skill = read('skills/agent-imagegen/SKILL.md')
+  assert.match(skill, /只显示当前 UI 所选画布/)
+  assert.match(skill, /直接用 assetId 填图槽/)
+})
+
 test('两份 bridge-service.json 指向同一个工作区', () => {
   const a = JSON.parse(read('extension/bridge-service.json'))
   const b = JSON.parse(read('skills/agent-imagegen/assets/extension/bridge-service.json'))

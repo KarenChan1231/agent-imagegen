@@ -72,7 +72,7 @@
 {"jobId":"<jobId>","index":0,"count":3,"cost":5,"file":"<该图本地路径>","session":"<会话id>"}
 ```
 
-PowerShell 5.1 下用 `[IO.File]::WriteAllText(..., [Text.UTF8Encoding]::new($false))`，不要用 `Set-Content -Encoding utf8`（会加 BOM）。同一 jobId 重复写不会重复计账。
+PowerShell 5.1 下用 `[IO.File]::WriteAllText(..., [Text.UTF8Encoding]::new($false))`，不要用 `Set-Content -Encoding utf8`（会加 BOM）。同一 jobId 重复写不会重复计账。WorkBuddy 里 `session` 由 UserPromptSubmit hook 注入真实会话 id（不是占位符）；面板每 2 秒读本地桥 `/gallery`，按这个 id 过滤，只显示本会话的图。
 
 ## 已知边界（移植保留）
 

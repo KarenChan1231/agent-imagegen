@@ -1,14 +1,14 @@
 {
-  "version": "0.3.2",
-  "tag": "workbuddy-v0.3.2",
-  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.2/agent-imagegen-workbuddy-0.3.2.zip",
+  "version": "0.3.3",
+  "tag": "workbuddy-v0.3.3",
+  "url": "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.3/agent-imagegen-workbuddy-0.3.3.zip",
   "sources": [
-    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.2/agent-imagegen-workbuddy-0.3.2.zip",
-    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.2/releases/workbuddy/agent-imagegen-workbuddy-0.3.2.zip",
-    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.2/releases/workbuddy/agent-imagegen-workbuddy-0.3.2.zip"
+    "https://github.com/KarenChan1231/agent-imagegen/releases/download/workbuddy-v0.3.3/agent-imagegen-workbuddy-0.3.3.zip",
+    "https://cdn.jsdelivr.net/gh/KarenChan1231/agent-imagegen@workbuddy-v0.3.3/releases/workbuddy/agent-imagegen-workbuddy-0.3.3.zip",
+    "https://raw.githubusercontent.com/KarenChan1231/agent-imagegen/workbuddy-v0.3.3/releases/workbuddy/agent-imagegen-workbuddy-0.3.3.zip"
   ],
-  "sha256": "91f9f9e17dfaf6eb79468c8f5286fd78e1095a70d2fabe19a5d46bc60e5f95a4",
-  "size": 352751,
-  "publishedAt": "2026-12-09T07:41:42.112Z",
-  "notes": "修复刷新快照只同步旧路径导致面板风格/工具显示 0：现在枚举 WorkBuddy versions/* 下的扩展缓存目录；保留旧路径兼容。启动自查行为沿用 v0.3.1。"
+  "sha256": "caa84527a147b759ba4958d8db98d13497049440dd5ba8ae628121a1f1b1df60",
+  "size": 385040,
+  "publishedAt": "2026-12-09T10:51:30.705Z",
+  "notes": "WorkBuddy v0.3.3：最近生成改为本会话 agent 自己产出的图（工具尾词匹配 + assetId 产出集合，排除用户上传图、内置读图工具与画布素材），新增 PostToolUse 实时采集与会话日志首次回填；图槽预置按本会话产出图 → 当前画布 → 空选择器的顺序取；面板加横向不换行缩略图带与清空记录（同时清两边）；图片路由新增本宿主附件对象根白名单（64 位 hex 叶子 + 魔数嗅探）；一并包含会话画廊与打包白名单修复。"
 }

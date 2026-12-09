@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd /c \"%USERPROFILE%\\.workbuddy\\skills\\agent-imagegen\\scripts\\observe-tool.cmd\"",
+            "timeout": 10,
+            "description": "Agent Imagegen：观察本会话 agent 产出的图（最近生成 + 智能工具图槽）。只读工具结果、写本地事件队列，不输出 stdout、不影响工具调用。",
+            "_note": "合并进 ~/.workbuddy/settings.json 时只合并 hooks.PostToolUse 这一个数组；保留用户已有的其他 hook。workbook 目录来自 bridge-service.json。"
+          }
+        ]
+      }
+    ]
+  }
+}

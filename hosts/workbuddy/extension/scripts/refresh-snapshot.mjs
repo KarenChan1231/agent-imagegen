@@ -252,54 +252,64 @@ if (!SKIP_TOOLS) {
   console.log('OK   tool cards', ok, 'refreshed /', report.toolCards, 'total, failed', fail)
 }
 
-/* 3. gallery: real preview thumbnails from each canvas' assets */
+/* 3. gallery: newest asset from the 10 most recently updated canvases.
+ * `mori_list_assets` returns assets in insertion order (verified against
+ * `mori_read_canvas.appliedCommandIds`), so the LAST entry is the newest.
+ * Each item keeps canvasId + assetId so the panel can hand a real platform
+ * asset to the agent instead of a "reference-only" local thumbnail. */
+const GALLERY_CANVAS_LIMIT = 10
 if (!SKIP_GALLERY) {
   const oldGallery = readJson(join(RAW, 'gallery.json'), { jobs: [] }) || { jobs: [] }
   try {
-    const canvases = ((base.canvasesResponse || {}).canvases || []).filter((c) => !c.deletedAt)
+    const canvases = ((base.canvasesResponse || {}).canvases || [])
+      .filter((c) => c && c.id && !c.deletedAt)
+      .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+      .slice(0, GALLERY_CANVAS_LIMIT)
     const jobs = []
     let shots = 0
     for (const c of canvases) {
-      if (shots >= 8) break
       let assets = []
       try {
         const a = await call(MORI, 'mori_list_assets', { canvasId: c.id })
-        assets = (a.assets || []).slice(0, 2)
+        assets = Array.isArray(a.assets) ? a.assets : []
       } catch (e) {
         warnings.push('mori_list_assets(' + c.id + '): ' + String(e.message || e))
         await sleep(120)
         continue
       }
+      if (!assets.length) continue
+      const newest = assets[assets.length - 1]
+      const short = String(newest.id).slice(0, 8)
       const items = []
-      for (const a of assets) {
-        if (shots >= 8) break
-        const short = String(a.id).slice(0, 8)
-        try {
-          const img = await call(MORI, 'mori_read_image', { canvasId: c.id, assetId: a.id, mode: 'preview' })
-          if (!img.__image) throw new Error('no image block')
-          const file = saveImage(img.__image, img.mime, 'asset-' + short)
-          items.push({ index: items.length, file, name: String(a.name || a.id).slice(0, 120) })
-          shots += 1
-        } catch (e) {
-          warnings.push('mori_read_image(' + short + '): ' + String(e.message || e))
-        }
-        await sleep(120)
+      try {
+        const img = await call(MORI, 'mori_read_image', { canvasId: c.id, assetId: newest.id, mode: 'preview' })
+        if (!img.__image) throw new Error('no image block')
+        const file = saveImage(img.__image, img.mime, 'asset-' + short)
+        items.push({
+          index: 0, file, name: String(newest.name || newest.id).slice(0, 120),
+          canvasId: c.id, assetId: String(newest.id),
+        })
+        shots += 1
+      } catch (e) {
+        warnings.push('mori_read_image(' + short + '): ' + String(e.message || e))
       }
       if (items.length) jobs.push({
         jobId: 'canvas-' + String(c.id).slice(0, 8),
         prompt: '画布资产快照 · ' + String(c.name || c.id.slice(0, 8)),
-        status: 'done', count: items.length, createdAt: c.updatedAt || c.createdAt || now, items,
+        canvasId: c.id, canvasName: String(c.name || c.id.slice(0, 8)),
+        updatedAt: c.updatedAt || c.createdAt || '',
+        status: 'done', count: 1, createdAt: c.updatedAt || c.createdAt || now, items,
       })
       await sleep(120)
     }
     if (!jobs.length) throw new Error('no gallery thumbnails fetched')
     writeJson(join(RAW, 'gallery.json'), {
-      _note: '由 mori_list_assets + mori_read_image(preview) 只读快照生成；缩略图已落盘到 cache/thumbs/。面板启动即读取，不实时连 MCP。',
+      _note: '最近 10 个画布各取最新 1 张资产：mori_list_assets 末项 + mori_read_image(preview)。条目带 canvasId/assetId，交接给 agent 可作为平台资产使用；缩略图落盘到 cache/thumbs/。本地快照，不实时连 MCP。',
       generatedAt: now, jobs,
     })
     report.galleryJobs = jobs.length
     report.galleryThumbs = shots
-    console.log('OK   gallery', jobs.length, 'jobs /', shots, 'real thumbnails')
+    console.log('OK   gallery', jobs.length, 'canvases /', shots, 'newest-asset thumbnails')
   } catch (e) {
     warnings.push('gallery: ' + String(e.message || e) + ' (kept previous gallery.json)')
     report.galleryJobs = (oldGallery.jobs || []).length + ' (kept)'
