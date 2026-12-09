@@ -1,6 +1,6 @@
 {
   "name": "agent-imagegen-codex",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "private": true,
   "type": "module",
   "description": "Global ArtClaw and Mori image controls, native floating capsule and Codex prompt hooks",
